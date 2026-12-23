@@ -1,8 +1,8 @@
 diff --git a/ChromiumBasedEditors/lib/src/cefwrapper/client_app.h b/ChromiumBasedEditors/lib/src/cefwrapper/client_app.h
-index df9b3a5..759d5d6 100644
+index df9b3a5..1473acb 100644
 --- a/ChromiumBasedEditors/lib/src/cefwrapper/client_app.h
 +++ b/ChromiumBasedEditors/lib/src/cefwrapper/client_app.h
-@@ -267,6 +267,12 @@ public:
+@@ -267,6 +267,20 @@ public:
  			command_line->AppendSwitch("--enable-color-correct-rendering");
  			command_line->AppendSwitchWithValue("--log-severity", "disable");
  			command_line->AppendSwitch("--disable-component-update");
@@ -12,6 +12,14 @@ index df9b3a5..759d5d6 100644
 +			command_line->AppendSwitch("--disable-domain-reliability");
 +			command_line->AppendSwitch("--disable-sync");
 +			command_line->AppendSwitch("--no-pings");
++			// Newer features don't look at these switches: Google's AI search and its clock.
++			// CEF has put its own list here before
++			std::string sDisabledFeatures = command_line->GetSwitchValue("disable-features").ToString();
++			if (!sDisabledFeatures.empty())
++				sDisabledFeatures += ",";
++			command_line->AppendSwitchWithValue("--disable-features", sDisabledFeatures + "AimEnabled,NetworkTimeServiceQuerying");
++			// Components are still installed on demand: let their updater look nowhere
++			command_line->AppendSwitchWithValue("--component-updater", "disable-pings,url-source=https://127.0.0.1:9/");
  			command_line->AppendSwitch("--disable-spell-checking");
  
  

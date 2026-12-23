@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Giả lập UniKey: với mỗi phím Telex hoặc VNI, gửi đúng chuỗi sự kiện mà bộ gõ gửi cho cửa sổ,
+// tức là vài phím xóa lùi rồi chèn chữ có dấu. Chạy được khi cửa sổ nằm dưới cửa sổ khác.
+//   node tests/m0/typing_sim.mjs <phần địa chỉ của trang> <telex|vni> <tệp phím> [mili giây giữa hai phím]
+// Đây không thay cho gõ thật bằng UniKey, mà để bắt lỗi mất hoặc lặp chữ một cách tự động.
+import fs from 'node:fs';
+import { Page } from './cdp.mjs';
+
+const VOWELS = { a: 'aàáảãạ', ă: 'ăằắẳẵặ', â: 'âầấẩẫậ', e: 'eèéẻẽẹ', ê: 'êềếểễệ', i: 'iìíỉĩị', o: 'oòóỏõọ', ô: 'ôồốổỗộ', ơ: 'ơờớởỡợ', u: 'uùúủũụ', ư: 'ưừứửữự', y: 'yỳýỷỹỵ' };
+const TONE = { telex: { f: 1, s: 2, r: 3, x: 4, j: 5 }, vni: { 2: 1, 1: 2, 3: 3, 4: 4, 5: 5 } };
+const same = (like, ch) => like === like.toUpperCase() && like !== like.toLowerCase() ? ch.toUpperCase() : ch;
+
+// Vị trí đặt dấu thanh kiểu cũ (hòa, thủy), như UniKey khi ModernStyle = 0
+function tonePlace(w) {
+  const low = w.toLowerCase(), v = [];
+  for (let i = 0; i < low.length; i++) if (VOWELS[low[i]]) v.push(i);
+  if (!v.length) return -1;
+  if (v.length > 1 && ((low[0] === 'q' && low[1] === 'u') || (low[0] === 'g' && low[1] === 'i'))) v.shift();
+  const marked = v.filter(i => 'ăâêôơư'.includes(low[i]));
+  if (marked.length) return marked.at(-1);
+  if (v.length === 1) return v[0];
+  return low.length - 1 > v.at(-1) ? v.at(-1) : v.length === 3 ? v[1] : v[0];
+}
+
+// Chữ hiện trên màn hình sau khi đã gõ một dãy phím của một từ
+export function compose(raw, method) {
+  let w = '', tone = 0;
+  for (const k of raw) {
+    const c = k.toLowerCase(), last = w.at(-1)?.toLowerCase();
+    if (TONE[method][c] && [...w.toLowerCase()].some(x => VOWELS[x])) { tone = TONE[method][c]; continue; }
+    if (method === 'telex') {
+      if (c === 'd' && last === 'd') { w = w.slice(0, -1) + same(w.at(-1), 'đ'); continue; }
+      const roof = { a: 'â', e: 'ê', o: 'ô' }[c];
+      if (roof && last === c) { w = w.slice(0, -1) + same(w.at(-1), roof); continue; }
+      const horn = { a: 'ă', o: 'ơ', u: 'ư' }[last];
+      if (c === 'w' && horn) { w = w.slice(0, -1) + same(w.at(-1), horn); continue; }
+    } else {
+      const to = c === '9' ? { d: 'đ' }[last] : c === '6' ? { a: 'â', e: 'ê', o: 'ô' }[last] : c === '7' ? { o: 'ơ', u: 'ư' }[last] : c === '8' ? { a: 'ă' }[last] : null;
+      if (to) { w = w.slice(0, -1) + same(w.at(-1), to); continue; }
+    }
+    w += k;
+  }
+  const at = tone ? tonePlace(w) : -1;
+  return at < 0 ? w : w.slice(0, at) + same(w[at], VOWELS[w[at].toLowerCase()][tone]) + w.slice(at + 1);
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+export async function press(page, key, code, vk, modifiers = 0) {
+  await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, modifiers });
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, modifiers });
+}
+
+export async function put(page, ch) {
+  // UniKey gửi chữ bằng KEYEVENTF_UNICODE: Chromium nhận phím VK_PACKET (231) kèm một ký tự
+  await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: ch, windowsVirtualKeyCode: 231 });
+  await page.send('Input.dispatchKeyEvent', { type: 'char', text: ch, unmodifiedText: ch, key: ch, windowsVirtualKeyCode: 231 });
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ch, windowsVirtualKeyCode: 231 });
+}
+
+export async function typeLine(page, line, method, delay = 0) {
+  let keys = 0;
+  for (const part of line.split(/([^\p{L}\d]+)/u)) {
+    const word = /[\p{L}]/u.test(part);
+    let shown = '';
+    for (let i = 1; i <= part.length; i++) {
+      const next = word ? compose(part.slice(0, i), method) : part.slice(0, i);
+      let same = 0;
+      while (same < shown.length && shown[same] === next[same]) same++;
+      for (let b = shown.length; b > same; b--) await press(page, 'Backspace', 'Backspace', 8);
+      for (const ch of next.slice(same)) await put(page, ch);
+      shown = next;
+      keys++;
+      if (delay) await sleep(delay);
+    }
+  }
+  return keys;
+}
+
+if (process.argv[1]?.endsWith('typing_sim.mjs')) {
+  const [match, method, file, delay = '0'] = process.argv.slice(2);
+  const page = await Page.open(match, /^[0-9A-F]{32}$/.test(match));
+  await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean), start = Date.now();
+  let keys = 0;
+  for (const line of lines) {
+    keys += await typeLine(page, line, method, +delay);
+    await press(page, 'Enter', 'Enter', 13);
+    await page.send('Input.dispatchKeyEvent', { type: 'char', text: '\r', key: 'Enter', windowsVirtualKeyCode: 13 }).catch(() => {});
+  }
+  console.log(`${lines.length} câu, ${keys} phím, ${Math.round(keys / ((Date.now() - start) / 1000))} phím mỗi giây`);
+  page.close();
+}

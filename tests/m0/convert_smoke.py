@@ -43,7 +43,7 @@ def text_of(path):
         with zipfile.ZipFile(path) as z:
             return "\n".join(re.sub(r"<[^>]+>", "", z.read(n).decode("utf-8", "ignore")) for n in z.namelist() if n.endswith(".xml"))
     if data[:5] == b"{\\rtf":
-        return re.sub(r"\\u(-?\d+)\??", lambda m: chr(int(m[1]) % 65536), data.decode("latin-1"))
+        return re.sub(r"\\u(-?\d+)[?*]?", lambda m: chr(int(m[1]) % 65536), data.decode("latin-1"))
     return None
 
 
