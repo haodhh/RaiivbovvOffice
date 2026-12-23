@@ -1,0 +1,4 @@
+# Công cụ và bản vá luôn dùng LF; ảnh là nhị phân
+* text=auto eol=lf
+*.png binary
+*.ico binary

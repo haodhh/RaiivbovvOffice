@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Dựng RaiivbovvOffice cho Windows x64: lấy mã Euro-Office đã ghim, áp thương hiệu
+# và bản vá trong kho này, rồi dựng theo script gốc. Không cần khóa bí mật nào.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+    inputs:
+      core:
+        description: "Gói lõi dựng sẵn: require = phải có, off = tự dựng lõi (nhiều giờ)"
+        type: choice
+        options: ["require", "auto", "off"]
+        default: "require"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EO_CORE_CACHE: ${{ inputs.core || 'require' }}
+
+jobs:
+  check:
+    name: Kiểm tra bản vá
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      editors: ${{ steps.meta.outputs.editors }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Đọc phiên bản
+        id: meta
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          brand = json.load(open("brand/brand.json", encoding="utf-8"))
+          print("version=" + brand["version"])
+          print("editors=" + brand["editors_version"])
+          PY
+      - name: Chạy bộ thử của công cụ
+        run: python3 -m unittest discover -s tests -v
+      - name: Lấy phần mã sẽ vá
+        run: bash tools/fetch_upstream.sh "$RUNNER_TEMP/up" --light
+      - name: Thử áp thương hiệu, không ghi
+        run: python3 tools/apply_brand.py "$RUNNER_TEMP/up" --check
+
+  common:
+    name: Phần soạn thảo
+    needs: check
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Lấy mã gốc
+        run: bash tools/fetch_upstream.sh "$RUNNER_TEMP/up"
+      - name: Ghi lại commit của bản dựng
+        working-directory: ${{ runner.temp }}/up
+        run: |
+          parts=$(git submodule foreach --quiet 'echo $name=$(git rev-parse HEAD)' | tr '\n' ' ')
+          echo "BUILD_COMMITS=RaiivbovvOffice=$GITHUB_SHA DesktopEditors=$(git rev-parse HEAD) $parts" | tee -a "$GITHUB_ENV"
+          echo "BUILD_DATE=$(date -u +%F)" >> "$GITHUB_ENV"
+      - name: Lấy gói WebAssembly dựng sẵn của lõi
+        working-directory: ${{ runner.temp }}/up
+        run: |
+          ./build/fetch-core-wasm.sh
+          if [ -d build/core-wasm-package ]; then
+            echo "CORE_WASM_PACKAGE=./core-wasm-package" >> "$GITHUB_ENV"
+          fi
+      - name: Áp thương hiệu và bản vá
+        run: python3 tools/apply_brand.py "$RUNNER_TEMP/up"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Dựng
+        working-directory: ${{ runner.temp }}/up/build
+        env:
+          PRODUCT_VERSION: ${{ needs.check.outputs.editors }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          BUILD_ROOT: /package
+          NUGET_CACHE: local
+          COMPANY_NAME: RaiivbovvOffice
+          PRODUCT_NAME: RaiivbovvOffice
+          # Ngữ cảnh build nằm ở thư mục cha, bake mới hỏi quyền đọc nếu không tắt
+          BUILDX_BAKE_ENTITLEMENTS_FS: "0"
+        run: |
+          df -h / | tail -1
+          docker buildx bake -f docker-bake.hcl desktop-common --progress plain \
+            --set "desktop-common.output=type=tar,dest=./common.tar"
+          ls -l common.tar
+      - name: Kiểm tra nội dung
+        run: python3 tools/check_package.py --common "$RUNNER_TEMP/up/build/common.tar"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: common
+          path: ${{ runner.temp }}/up/build/common.tar
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 1
+
+  windows:
+    name: Windows x64
+    needs: [check, common]
+    runs-on: windows-2022
+    timeout-minutes: 350
+    env:
+      PYTHONUTF8: "1"
+      VCPKG_ROOT: C:\vcpkg
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Lấy mã gốc
+        shell: bash
+        run: bash tools/fetch_upstream.sh /d/u
+      - name: Áp thương hiệu và bản vá
+        shell: pwsh
+        run: python tools/apply_brand.py D:\u
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: common
+          path: D:\u
+      - name: Giải nén phần soạn thảo
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force D:\u\common | Out-Null
+          & "$env:SystemRoot\System32\tar.exe" -xf D:\u\common.tar -C D:\u\common
+          if ($LASTEXITCODE -ne 0) { throw "tar: $LASTEXITCODE" }
+          Remove-Item D:\u\common.tar
+      # Không đưa Cygwin vào PATH: script gốc tự xếp thứ tự
+      - uses: cygwin/cygwin-install-action@006ad0b0946ca6d0a3ea2d4437677fa767392401 # v4
+        with:
+          install-dir: C:\cygwin64
+          add-to-path: false
+          packages: automake cmake make git python3 python3-devel
+      - name: Dựng và đóng gói
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          D:\u\build\windows\build.ps1 `
+            -CommonDir D:\u\common `
+            -ProductVersion '${{ needs.check.outputs.version }}' `
+            -BuildNumber '${{ github.run_number }}' `
+            -Arch x64 -WinSdkVersion 10.0.22621.0 -Target community `
+            -CompanyName RaiivbovvOffice -ProductName RaiivbovvOffice
+      - name: Kiểm tra gói
+        shell: pwsh
+        run: |
+          python tools/check_package.py D:\u\desktopeditors
+          if ($LASTEXITCODE -ne 0) { throw 'check_package' }
+          foreach ($f in 'editors.exe', 'DesktopEditors.exe') {
+            $v = (Get-Item "D:\u\desktopeditors\$f").VersionInfo
+            Write-Host "$f | $($v.ProductName) | $($v.FileDescription) | $($v.CompanyName) | $($v.FileVersion)"
+            if ($v.ProductName -ne 'RaiivbovvOffice' -or $v.FileDescription -ne 'RaiivbovvOffice') { throw "$f mang sai tên" }
+          }
+          Get-ChildItem D:\u\desktop-apps\package\zip\*.zip, D:\u\desktop-apps\package\inno\RaiivbovvOffice*.exe |
+            Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path -Leaf $_.Path)" } |
+            Tee-Object -FilePath D:\u\SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: RaiivbovvOffice-windows-x64-zip
+          path: |
+            D:\u\desktop-apps\package\zip\*.zip
+            D:\u\SHA256SUMS.txt
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: RaiivbovvOffice-windows-x64-installer
+          path: |
+            D:\u\desktop-apps\package\inno\RaiivbovvOffice*.exe
+            D:\u\SHA256SUMS.txt
+          compression-level: 0
+          retention-days: 14

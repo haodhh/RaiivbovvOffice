@@ -1,0 +1,108 @@
+diff --git a/package/inno/_code.iss b/package/inno/_code.iss
+index 25dbdbd..3b14904 100644
+--- a/package/inno/_code.iss
++++ b/package/inno/_code.iss
+@@ -417,7 +417,8 @@ begin
+       OnAudioClick := False;
+       ChlbAudio.OnClickCheck := @ChlbAudioClickCheck;
+ 
+-      ChlbAudio.Checked[1] := True;
++      // Take over no file type unless the user picks one
++      ChlbAudio.Checked[0] := True;
+       ChlbAudioClickCheck(ChlbAudio);
+   end else begin
+     associatePage := nil
+@@ -438,6 +439,27 @@ begin
+     Result := ChlbAudio.Checked[1] or (ChlbAudio.Checked[2] and ChlbAudio.Checked[index + 3]);
+ end;
+ 
++// ext with its dot, as in '.docx'
++function isAssociateFileType(ext: String): Boolean;
++var
++  i: Integer;
++begin
++  Result := False;
++  for i := 0 to GetArrayLength(AudioExts) - 1 do
++    if CompareText('.' + AudioExts[i], ext) = 0 then
++      Result := isAssociateExtension(i);
++end;
++
++function isAnyExtensionAssociated: Boolean;
++var
++  i: Integer;
++begin
++  Result := False;
++  for i := 0 to GetArrayLength(AudioExts) - 1 do
++    if isAssociateExtension(i) then
++      Result := True;
++end;
++
+ // The ProgId the file type opens with for the current user. Newer Windows 11
+ // builds keep the user's choice in UserChoiceLatest, older ones in
+ // UserChoice; without a choice, Windows falls back to the class registration.
+@@ -558,7 +580,9 @@ begin
+        RegWriteStringValue(HKEY_LOCAL_MACHINE, regpath, 'MenuText', ExpandConstant('@{app}\{#iconsExe},-' + values[4]));
+        RegWriteStringValue(HKEY_LOCAL_MACHINE, regpath, 'ItemName', ExpandConstant('@{app}\{#iconsExe},-' + values[5]));
+      end;
+-     if version.Major = 10 then begin
++     // Windows shows the New menu item of a file type's default program only.
++     // Become that program just for the types the user picked.
++     if (version.Major = 10) and isAssociateFileType(values[1]) then begin
+        RegWriteStringValue(HKEY_LOCAL_MACHINE, 'Software\Classes\' + values[1], '', '{#ASCC_REG_PREFIX}' + values[2]);
+        if RegValueExists(HKEY_CURRENT_USER, 'Software\Classes\' + values[1], '') then
+          RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Classes\' + values[1], '', '{#ASCC_REG_PREFIX}' + values[2]);
+@@ -632,13 +656,20 @@ begin
+         end;
+       end else
+       begin
+-        //RegWriteStringValue(HKEY_LOCAL_MACHINE, 'Software\Classes\.' + ext + '\OpenWithProgids', argsArray[0], '');
++        // Only offer the app under "Open with", without becoming the default
++        RegWriteStringValue(HKEY_LOCAL_MACHINE, 'Software\Classes\.' + ext + '\OpenWithProgids', argsArray[0], '');
+       end;
+     end;
+ 
+     // Register the app first, so Settings can find it by name.
+     AddToDefaultPrograms;
+ 
++    // Without a file type to open, the app doesn't ask to become the default either
++    if isAnyExtensionAssociated then
++      RegDeleteValue(HKEY_LOCAL_MACHINE, '{#APP_REG_PATH}', 'ignoreAssocMsg')
++    else
++      RegWriteStringValue(HKEY_LOCAL_MACHINE, '{#APP_REG_PATH}', 'ignoreAssocMsg', 'true');
++
+     if Length(assocArg) <> 0 then begin
+       // Wait, so the check below sees what --assoc wrote. Setup offers the
+       // Default apps page itself, at the end, so --assoc shouldn't open it.
+diff --git a/package/inno/common.iss b/package/inno/common.iss
+index cbb2c3b..a24d3ef 100644
+--- a/package/inno/common.iss
++++ b/package/inno/common.iss
+@@ -36,8 +36,11 @@
+ #include BRANDING_DIR + '\branding.iss'
+ #endif
+ 
++; A brand has its own: setup refuses to run next to an MSI with this code
++#ifndef sMsiUpgradeCode
+ #define sMsiUpgradeCode              "{613C8B55-AD85-48EB-AB7B-4DF735A9945F}"
+ #define sUpgradeCode                 "55B8C31658DABE84BAB7D47F539A49F5"
++#endif
+ 
+ [Setup]
+ AppName                   ={#sAppName}
+@@ -78,7 +81,7 @@ PrivilegesRequired        =admin
+ AppMutex                  ={code:getAppMutex}
+ ChangesAssociations       =yes
+ ChangesEnvironment        =yes
+-SetupMutex                =EuroOffice-DesktopEditors-Setup
++SetupMutex                ={#APP_MUTEX_NAME}-Setup
+ 
+ #if Ver < EncodeVer(6,0,0) & ARCH == "x64"
+ ArchitecturesAllowed              = x64
+@@ -246,6 +249,7 @@ Root: HKLM; Subkey: {#APP_REG_PATH};  ValueType: qword;    ValueName: timestamp;
+ Root: HKLM; Subkey: "{#APP_REG_PATH}"; ValueType: "string"; ValueName: "PackageArch";    ValueData: "{#ARCH}";            Flags: uninsdeletevalue;
+ Root: HKLM; Subkey: "{#APP_REG_PATH}"; ValueType: "string"; ValueName: "PackageEdition"; ValueData: "{#PACKAGE_EDITION}"; Flags: uninsdeletevalue;
+ Root: HKLM; Subkey: "{#APP_REG_PATH}"; ValueType: "string"; ValueName: "PackageType";    ValueData: "inno";               Flags: uninsdeletevalue;
++Root: HKLM; Subkey: "{#APP_REG_PATH}"; ValueType: none; ValueName: "ignoreAssocMsg"; Flags: uninsdeletevalue;
+ 
+ Root: HKLM; Subkey: Software\Classes\{#ASSOC_PROG_ID};                      Flags: uninsdeletekey
+ Root: HKLM; Subkey: Software\Classes\{#ASSOC_PROG_ID};                      ValueType: string; ValueName:; ValueData: {#ASSOC_APP_FRIENDLY_NAME};

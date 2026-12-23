@@ -1,0 +1,14 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * SPDX-FileCopyrightText: Euro-Office contributors
+ * SPDX-FileCopyrightText: 2026 RaiivbovvOffice contributors
+ */
+
+// Desktop About dialog logo, with its own drawing for dark themes
+.about-dlg .asc-about-office:before {
+    content: ~"url('@{common-image-const-path}/about/logo.svg')";
+
+    .theme-type-dark & {
+        content: ~"url('@{common-image-const-path}/about/logo-dark.svg')";
+    }
+}

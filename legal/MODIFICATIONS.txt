@@ -1,0 +1,16 @@
+Modifications to @name@
+@name@ is a modified version of Euro-Office Desktop Editors, commit
+@upstream_commit@.
+Euro-Office is based on the original ONLYOFFICE software developed by Ascensio System SIA.
+The modifications made by the @name@ contributors, with their dates:
+
+2026-12-23  Name, logo, icons, colours, About page, installer identity and web addresses are
+            those of @name@. Settings, registry keys and the installation folder are
+            separate from Euro-Office and ONLYOFFICE, so they can be installed side by side.
+2026-12-23  The installer takes over no file type unless the user picks one, and doesn't
+            change the default program for .docx, .xlsx, .pptx and .pdf on its own.
+2026-12-23  The start page contacts no template server unless one is configured.
+2026-12-23  The embedded browser makes no background requests of its own.
+2026-12-23  Only the English document templates are included.
+
+Full history: @repo@/commits

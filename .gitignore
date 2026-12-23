@@ -1,0 +1,5 @@
+# Mã Euro-Office và kết quả dựng tại máy
+/upstream/
+/out/
+__pycache__/
+*.pyc

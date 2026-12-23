@@ -1,0 +1,15 @@
+{
+  "name": "RaiivbovvOffice",
+  "repo": "https://github.com/haodhh/RaiivbovvOffice",
+  "version": "0.0.1",
+  "modified_since": "2026-12-23",
+  "theme": "raiivbovv",
+  "registry_dir": "RaiivbovvOffice",
+  "protocol": "raiivbovv-office",
+  "app_user_model_id": "RaiivbovvOffice.Documents.1",
+  "file_prefix": "raiivbovvoffice_",
+  "msi_upgrade_code": "C8D07E6F-9C72-440A-86F5-B63FB1C59B39",
+  "msi_upgrade_code_packed": "F6E70D8C27C9A044685F6BF31B5CB993",
+  "upstream_commit": "598efec62974fb61801ece6d417defed81fc864e",
+  "editors_version": "9.4.0"
+}

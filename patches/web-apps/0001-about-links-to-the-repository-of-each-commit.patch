@@ -1,0 +1,28 @@
+diff --git a/build/about-html.mjs b/build/about-html.mjs
+index dde1871..e4e3bbc 100644
+--- a/build/about-html.mjs
++++ b/build/about-html.mjs
+@@ -42,16 +42,18 @@ const link = (href, label) => `<a href="${href}" target="_blank" class="external
+ export const LOCAL_LICENCE_URL = '../../../LICENSE.txt';
+ 
+ export function aboutHtml(theme = process.env.THEME || 'euro-office', { localLicenceUrl } = {}) {
+-  const { sourceUrl, blocks } = JSON.parse(fs.readFileSync(path.join(rootDir, 'theme', theme, 'meta', 'about.json'), 'utf8'));
++  const { sourceUrl, repos = {}, blocks } = JSON.parse(fs.readFileSync(path.join(rootDir, 'theme', theme, 'meta', 'about.json'), 'utf8'));
+   const commits = buildCommits();
+   const date = buildDate();
+   const main = commits[0];
+-  const commitLink = ({ repo, sha }) => link(`${sourceUrl}/${repo}/commit/${sha}`, sha.slice(0, 7));
++  // Repositories outside sourceUrl are named in "repos"
++  const repoUrl = repo => repos[repo] || `${sourceUrl}/${repo}`;
++  const commitLink = ({ repo, sha }) => link(`${repoUrl(repo)}/commit/${sha}`, sha.slice(0, 7));
+   const urls = {
+-    licenceUrl: main ? `${sourceUrl}/${main.repo}/blob/${main.sha}/LICENSE` : `${sourceUrl}/web-apps/blob/main/LICENSE`,
+-    sourceUrl:  main ? `${sourceUrl}/${main.repo}/tree/${main.sha}` : sourceUrl,
++    licenceUrl: main ? `${repoUrl(main.repo)}/blob/${main.sha}/LICENSE` : `${sourceUrl}/web-apps/blob/main/LICENSE`,
++    sourceUrl:  main ? `${repoUrl(main.repo)}/tree/${main.sha}` : sourceUrl,
+     // The packages ship MODIFICATIONS.txt; the link shows the commit history
+-    modificationsUrl: main ? `${sourceUrl}/${main.repo}/commits/${main.sha}` : sourceUrl,
++    modificationsUrl: main ? `${repoUrl(main.repo)}/commits/${main.sha}` : sourceUrl,
+   };
+ 
+   const renderText = text => escape(text)

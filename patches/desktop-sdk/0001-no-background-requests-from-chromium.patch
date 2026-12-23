@@ -1,0 +1,17 @@
+diff --git a/ChromiumBasedEditors/lib/src/cefwrapper/client_app.h b/ChromiumBasedEditors/lib/src/cefwrapper/client_app.h
+index df9b3a5..759d5d6 100644
+--- a/ChromiumBasedEditors/lib/src/cefwrapper/client_app.h
++++ b/ChromiumBasedEditors/lib/src/cefwrapper/client_app.h
+@@ -267,6 +267,12 @@ public:
+ 			command_line->AppendSwitch("--enable-color-correct-rendering");
+ 			command_line->AppendSwitchWithValue("--log-severity", "disable");
+ 			command_line->AppendSwitch("--disable-component-update");
++			// No requests that Chromium makes on its own: the editors work offline
++			command_line->AppendSwitch("--disable-background-networking");
++			command_line->AppendSwitch("--disable-client-side-phishing-detection");
++			command_line->AppendSwitch("--disable-domain-reliability");
++			command_line->AppendSwitch("--disable-sync");
++			command_line->AppendSwitch("--no-pings");
+ 			command_line->AppendSwitch("--disable-spell-checking");
+ 
+ 

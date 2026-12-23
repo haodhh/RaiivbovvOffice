@@ -1,0 +1,35 @@
+diff --git a/common/loginpage/src/paneltemplates.js b/common/loginpage/src/paneltemplates.js
+index 40dcdd6..c7be9fc 100644
+--- a/common/loginpage/src/paneltemplates.js
++++ b/common/loginpage/src/paneltemplates.js
+@@ -370,6 +370,8 @@
+         };
+         
+         const _loadTemplates = function(nl, page_num = 0, fallBack = 0) {
++            // There is no template server by default, so don't contact one
++            if (!localStorage.templatesdomain) return;
+             if (isCloudTmplsLoading) return;
+ 
+             let locale = 'en';
+@@ -384,7 +386,7 @@
+             page_num++;
+             isCloudTmplsLoading = true;
+ 
+-            const _domain = localStorage.templatesdomain ? localStorage.templatesdomain : 'https://templates.eurooffice.example'; // https://oforms.teamlab.info
++            const _domain = localStorage.templatesdomain;
+             const _url = `${_domain}/dashboard/api/oforms?populate=*&locale=${locale}&pagination[page]=${page_num}`;
+             fetch(_url)
+                 .then(r => r.json())
+diff --git a/win-linux/src/cascapplicationmanagerwrapper.cpp b/win-linux/src/cascapplicationmanagerwrapper.cpp
+index 047e127..4219bd2 100644
+--- a/win-linux/src/cascapplicationmanagerwrapper.cpp
++++ b/win-linux/src/cascapplicationmanagerwrapper.cpp
+@@ -546,7 +546,7 @@ bool CAscApplicationManagerWrapper::processCommonEvent(NSEditorApi::CAscCefMenuE
+                 if ( _json_to_open.isEmpty() ) {
+                     QString _templates_url{QString::fromStdWString(InputArgs::argument_value(L"--templates-url"))};
+                     if ( _templates_url.isEmpty() )
+-                        _templates_url = "https://templates.onlyoffice.com/?desktop=true";
++                        return true;
+ 
+                     QJsonObject _json_obj{
+                         {"portal", _templates_url},
