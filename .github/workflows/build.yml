@@ -162,9 +162,11 @@ jobs:
             Write-Host "$f | $($v.ProductName) | $($v.FileDescription) | $($v.CompanyName) | $($v.FileVersion)"
             if ($v.ProductName -ne 'RaiivbovvOffice' -or $v.FileDescription -ne 'RaiivbovvOffice') { throw "$f mang sai tên" }
           }
-          Get-ChildItem D:\u\desktop-apps\package\zip\*.zip, D:\u\desktop-apps\package\inno\RaiivbovvOffice*.exe |
-            Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path -Leaf $_.Path)" } |
-            Tee-Object -FilePath D:\u\SHA256SUMS.txt
+          $sums = Get-ChildItem D:\u\desktop-apps\package\zip\*.zip, D:\u\desktop-apps\package\inno\RaiivbovvOffice*.exe |
+            Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path -Leaf $_.Path)" }
+          $sums
+          # Xuống dòng kiểu Unix, nếu không thì sha256sum -c không tìm thấy tệp
+          [IO.File]::WriteAllText('D:\u\SHA256SUMS.txt', ($sums -join "`n") + "`n")
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

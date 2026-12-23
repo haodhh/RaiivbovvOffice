@@ -28,6 +28,13 @@ class Kit(unittest.TestCase):
             for m in ("telex", "vni"):
                 self.assertTrue(T.keys(s, m).isascii(), s)
 
+    def test_dash_is_told_apart_from_wrong_letters(self):
+        want = "Độc lập - Tự do - Hạnh phúc"
+        self.assertTrue(T.only_dash(want, "Độc lập – Tự do – Hạnh phúc"))
+        self.assertFalse(T.only_dash(want, want))
+        self.assertFalse(T.only_dash(want, "Độc lập – Tự do – Hạnh phuc"))
+        self.assertFalse(T.only_dash(want, ""))
+
     def _zip(self, name, part, body):
         p = Path(self.tmp.name) / name
         with zipfile.ZipFile(p, "w") as z:

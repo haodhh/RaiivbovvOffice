@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Giả lập UniKey: với mỗi phím Telex hoặc VNI, gửi đúng chuỗi sự kiện mà bộ gõ gửi cho cửa sổ,
 // tức là vài phím xóa lùi rồi chèn chữ có dấu. Chạy được khi cửa sổ nằm dưới cửa sổ khác.
-//   node tests/m0/typing_sim.mjs <phần địa chỉ của trang> <telex|vni> <tệp phím> [mili giây giữa hai phím]
+//   node tests/m0/typing_sim.mjs <phần địa chỉ của trang> <telex|vni> <tệp phím> [mili giây giữa hai phím] [--enter]
+// --enter: xuống dòng trước câu đầu, dùng khi gõ tiếp vào đoạn đã có chữ.
 // Đây không thay cho gõ thật bằng UniKey, mà để bắt lỗi mất hoặc lặp chữ một cách tự động.
 import fs from 'node:fs';
 import { Page } from './cdp.mjs';
@@ -77,17 +78,28 @@ export async function typeLine(page, line, method, delay = 0) {
   return keys;
 }
 
-if (process.argv[1]?.endsWith('typing_sim.mjs')) {
-  const [match, method, file, delay = '0'] = process.argv.slice(2);
-  const page = await Page.open(match, /^[0-9A-F]{32}$/.test(match));
-  await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean), start = Date.now();
-  let keys = 0;
-  for (const line of lines) {
-    keys += await typeLine(page, line, method, +delay);
+// Gõ cả tệp phím, mỗi câu một dòng; enter: xuống dòng trước câu đầu
+export async function typeAll(page, lines, method, { delay = 0, enter = false } = {}) {
+  await page.focus();
+  const newLine = async () => {
     await press(page, 'Enter', 'Enter', 13);
     await page.send('Input.dispatchKeyEvent', { type: 'char', text: '\r', key: 'Enter', windowsVirtualKeyCode: 13 }).catch(() => {});
+  };
+  if (enter) await newLine();
+  let keys = 0;
+  for (const line of lines) {
+    keys += await typeLine(page, line, method, delay);
+    await newLine();
   }
+  return keys;
+}
+
+if (process.argv[1]?.endsWith('typing_sim.mjs')) {
+  const args = process.argv.slice(2), enter = args.includes('--enter');
+  const [match, method, file, delay = '0'] = args.filter(a => a !== '--enter');
+  const page = await Page.open(match, /^[0-9A-F]{32}$/.test(match));
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean), start = Date.now();
+  const keys = await typeAll(page, lines, method, { delay: +delay, enter });
   console.log(`${lines.length} câu, ${keys} phím, ${Math.round(keys / ((Date.now() - start) / 1000))} phím mỗi giây`);
   page.close();
 }

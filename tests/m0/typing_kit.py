@@ -3,12 +3,15 @@
 """Bộ thử gõ tiếng Việt của mốc M0.
 
     python tests/m0/typing_kit.py keys telex|vni        in ra phím phải gõ cho từng câu
-    python tests/m0/typing_kit.py check <tệp> ...       so tệp đã lưu với 20 câu mẫu
+    python tests/m0/typing_kit.py check [--app <thư mục cài>] <tệp> ...
+                                                        so tệp đã lưu với 20 câu mẫu
 
 Đọc được DOCX, XLSX, PPTX và TXT. Mỗi câu nằm trên một đoạn, một ô hoặc một dòng.
+Với PDF cần --app: bộ chuyển định dạng của bản cài đổi nó sang DOCX rồi mới so.
 """
 import re
 import sys
+import tempfile
 import unicodedata
 import zipfile
 from pathlib import Path
@@ -116,6 +119,22 @@ def check(path):
     return bad
 
 
+def only_dash(want, near):
+    """Ứng dụng tự đổi " - " thành " – ": không mất chữ, nhưng dấu đã khác điều người dùng gõ."""
+    return near != want and near.replace("–", "-") == want
+
+
+def as_docx(path, app, tmp):
+    """Đổi PDF sang DOCX bằng x2t của bản cài, vì thư viện chuẩn không đọc được chữ trong PDF."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    import convert_smoke
+    dst = Path(tmp) / (Path(path).stem + ".docx")
+    code, _ = convert_smoke.convert(Path(app).resolve(), Path(path).resolve(), dst, Path(tmp))
+    if code or not dst.is_file():
+        raise SystemExit(f"{path}: không đọc được, x2t trả mã {code}")
+    return dst
+
+
 def main(argv):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -123,10 +142,21 @@ def main(argv):
         print("\n".join(keys(s, argv[1]) for s in SENTENCES))
         return 0
     if argv[:1] == ["check"] and argv[1:]:
-        worst = 0
-        for f in argv[1:]:
-            bad = check(f)
-            print(f"{Path(f).name}: đúng {len(SENTENCES) - len(bad)}/{len(SENTENCES)}")
+        worst, files, app = 0, argv[1:], None
+        if files[0] == "--app":
+            app, files = files[1], files[2:]
+        for f in files:
+            if f.lower().endswith(".pdf"):
+                if not app:
+                    raise SystemExit("PDF cần --app <thư mục cài>")
+                with tempfile.TemporaryDirectory() as tmp:
+                    bad = check(as_docx(f, app, tmp))
+            else:
+                bad = check(f)
+            dash = [b for b in bad if only_dash(*b)]
+            bad = [b for b in bad if b not in dash]
+            note = f", {len(dash)} câu bị tự đổi dấu gạch" if dash else ""
+            print(f"{Path(f).name}: đúng {len(SENTENCES) - len(bad)}/{len(SENTENCES)}{note}")
             for want, near in bad:
                 print(f"  cần : {want}\n  thấy: {near or '(không có)'}")
             worst = max(worst, len(bad))

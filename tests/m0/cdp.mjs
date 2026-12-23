@@ -66,6 +66,49 @@ export class Page {
     fs.writeFileSync(file, Buffer.from(data, 'base64'));
   }
   close() { this.ws.close(); }
+  // Gửi phím và chuột như thể cửa sổ đang được chọn, kể cả khi nó nằm dưới cửa sổ khác
+  focus() { return this.send('Emulation.setFocusEmulationEnabled', { enabled: true }); }
+  mouse(type, x, y, buttons, clickCount = 1) { return this.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount }); }
+  async click(x, y, times = 1) {
+    await this.focus();
+    for (let n = 1; n <= times; n++) { await this.mouse('mousePressed', x, y, 1, n); await this.mouse('mouseReleased', x, y, 0, n); }
+  }
+  async drag(x1, y1, x2, y2) {
+    await this.focus();
+    await this.mouse('mouseMoved', x1, y1, 0); await this.mouse('mousePressed', x1, y1, 1);
+    for (let i = 1; i <= 8; i++) await this.mouse('mouseMoved', x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8, 1);
+    await this.mouse('mouseReleased', x2, y2, 0);
+  }
+  async key(key, code, vk, modifiers = 0) {
+    for (const type of ['rawKeyDown', 'keyUp']) await this.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers });
+  }
+  // Ctrl+S rồi chờ tệp trên đĩa được ghi xong. Dấu * ở tên tài liệu mất đi trước lúc đó, nên không dùng làm mốc.
+  async save(file) {
+    const stat = () => { try { const s = fs.statSync(file); return `${s.mtimeMs} ${s.size}`; } catch { return ''; } };
+    const wait = ms => new Promise(r => setTimeout(r, ms)), before = stat();
+    await this.focus();
+    const start = Date.now();
+    await this.key('s', 'KeyS', 83, 2);
+    let last = before, changed = 0;
+    while (Date.now() - start < 30000) {
+      await wait(20);
+      const now = stat();
+      if (now !== last) { last = now; changed = Date.now(); }
+      else if (changed && now && Date.now() - changed > 400) return { saved: true, ms: changed - start };
+    }
+    return { saved: false, ms: Date.now() - start };
+  }
+  // Tâm của phần tử đầu tiên đang hiện và bấm được, chờ tối đa vài giây. Khung soạn thảo phủ kín trang nên tọa độ dùng thẳng được.
+  async center(selector, ms = 15000) {
+    const start = Date.now();
+    for (;;) {
+      const at = await this.eval(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find(x => x.offsetParent && !x.disabled && !x.classList.contains('disabled') && x.getBoundingClientRect().width);
+        if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`, 'main/index');
+      if (at) return at;
+      if (Date.now() - start > ms) throw new Error(`không thấy ${selector}`);
+      await new Promise(r => setTimeout(r, 100));
+    }
+  }
 }
 
 const [cmd, match = '', arg = '', frame = ''] = process.argv[1]?.endsWith('cdp.mjs') ? process.argv.slice(2) : [];
@@ -84,27 +127,16 @@ if (cmd === 'list') {
   if (cmd === 'eval') { const v = await page.eval(arg, frame); console.log(typeof v === 'string' ? v : JSON.stringify(v, null, 1)); }
   else if (cmd === 'shot') { await page.shot(arg); console.log(arg); }
   else if (cmd === 'click') {                             // click <trang> x,y [số lần]
-    const [x, y] = arg.split(',').map(Number);
-    await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-    for (let n = 1; n <= (+frame || 1); n++)
-      for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: n });
-    console.log(`bấm ${x},${y}`);
+    await page.click(...arg.split(',').map(Number), +frame || 1);
+    console.log(`bấm ${arg}`);
   }
   else if (cmd === 'drag') {                              // drag <trang> x1,y1,x2,y2
-    const [x1, y1, x2, y2] = arg.split(',').map(Number), at = (type, x, y, buttons) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: 1 });
-    await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-    await at('mouseMoved', x1, y1, 0); await at('mousePressed', x1, y1, 1);
-    for (let i = 1; i <= 8; i++) await at('mouseMoved', x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8, 1);
-    await at('mouseReleased', x2, y2, 0);
+    await page.drag(...arg.split(',').map(Number));
     console.log(`kéo ${arg}`);
   }
-  else if (cmd === 'save') {                              // save <trang>: Ctrl+S rồi chờ hết dấu * ở tên
-    await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-    const key = { key: 's', code: 'KeyS', windowsVirtualKeyCode: 83, modifiers: 2 };
-    await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key }); await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
-    const t0 = Date.now(); let name;
-    do { await new Promise(r => setTimeout(r, 150)); name = await page.eval('document.title', 'main/index'); } while (name.startsWith('*') && Date.now() - t0 < 20000);
-    console.log(`${name.startsWith('*') ? 'CHƯA LƯU' : 'đã lưu'} sau ${Date.now() - t0} ms: ${name}`);
+  else if (cmd === 'save') {                              // save <trang> <tệp>: Ctrl+S rồi chờ tệp ghi xong
+    const r = await page.save(arg);
+    console.log(`${r.saved ? 'đã lưu' : 'CHƯA LƯU'} sau ${r.ms} ms: ${arg}`);
   }
   page.close();
 }
