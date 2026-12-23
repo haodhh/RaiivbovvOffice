@@ -114,6 +114,7 @@ class Renderer:
                 "img{position:absolute;display:block}</style>" + "".join(tags), encoding="utf-8")
             shot = tmp / "all.png"
             subprocess.run([self.browser, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+                            "--disable-sync", "--disable-features=msImplicitSignin",
                             f"--user-data-dir={tmp / 'profile'}", "--force-device-scale-factor=1",
                             "--default-background-color=00000000", f"--window-size={width},{height}",
                             "--virtual-time-budget=4000", f"--screenshot={shot}", (tmp / "all.html").as_uri()],

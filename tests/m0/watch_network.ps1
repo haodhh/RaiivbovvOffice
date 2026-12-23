@@ -18,6 +18,7 @@ param(
     [string[]]$Arguments = @()
 )
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 New-Item -ItemType Directory -Force $Out | Out-Null
 $netlog = Join-Path $Out 'netlog.json'
 $folder = (Split-Path -Parent (Resolve-Path $App).Path).TrimEnd('\') + '\'
