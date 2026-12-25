@@ -1,0 +1,51 @@
+diff --git a/cell/view/CellEditorView.js b/cell/view/CellEditorView.js
+index 0c142ca..bf96b9f 100644
+--- a/cell/view/CellEditorView.js
++++ b/cell/view/CellEditorView.js
+@@ -168,6 +168,8 @@ function (window, undefined) {
+ 
+ 		this.objAutoComplete = new Map();
+ 		this.sAutoComplete = null;
++		// Backspace has just removed a suggestion and no letter
++		this.isSuggestionRemoved = false;
+ 		this.eventListeners = [];
+ 
+ 		/** @type RegExp */
+@@ -336,6 +338,7 @@ function (window, undefined) {
+ 		var b = this.input.selectionStart;
+ 
+ 		this.isOpened = true;
++		this.isSuggestionRemoved = false;
+ 		if (window.addEventListener) {
+ 			window.addEventListener(AscCommon.getPtrEvtName("up"), this.fKeyMouseUp, false);
+ 			window.addEventListener(AscCommon.getPtrEvtName("move"), this.fKeyMouseMove, false);
+@@ -2772,6 +2775,17 @@ function (window, undefined) {
+ 		oThis._setSkipKeyPress(false);
+ 		oThis.skipTLUpdate = false;
+ 
++		// Vietnamese keyboards such as UniKey change a letter that is already typed: they send Backspaces, then the
++		// new letters as VK_PACKET (231). When a suggestion is shown, the first Backspace removes only the suggestion,
++		// so remove the letter it was meant for before the new ones come. Backspace pressed by hand works as before.
++		const nKeyCode = oEvent.GetKeyCode();
++		if (231 === nKeyCode && oThis.isSuggestionRemoved) {
++			oThis._removeChars(kPrevChar);
++		}
++		if (8 !== nKeyCode && 16 !== nKeyCode) {
++			oThis.isSuggestionRemoved = false;
++		}
++
+ 		// hieroglyph input definition
+ 		const bHieroglyph = oThis.isTopLineActive && AscCommonExcel.getFragmentsLength(oThis.options.fragments) !== oThis.input.value.length;
+ 
+@@ -2839,7 +2853,11 @@ function (window, undefined) {
+ 							oThis._syncEditors();
+ 						}
+ 					}
++					const bSuggestion = !bIsWordRemove && null !== oThis.sAutoComplete;
+ 					oThis._removeChars(bIsWordRemove ? kPrevWord : kPrevChar);
++					if (bSuggestion) {
++						oThis.isSuggestionRemoved = true;
++					}
+ 					break;
+ 				}
+ 				case 35: {  // "end"

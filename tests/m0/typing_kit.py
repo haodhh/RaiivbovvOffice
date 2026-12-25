@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Bộ thử gõ tiếng Việt của mốc M0.
 
-    python tests/m0/typing_kit.py keys telex|vni        in ra phím phải gõ cho từng câu
-    python tests/m0/typing_kit.py check [--app <thư mục cài>] <tệp> ...
+    python tests/m0/typing_kit.py keys telex|vni [o]    in ra phím phải gõ cho từng câu
+    python tests/m0/typing_kit.py check [--o] [--app <thư mục cài>] <tệp> ...
                                                         so tệp đã lưu với 20 câu mẫu
+
+"o" là bộ thứ hai, cho các ô liền nhau trong Bảng tính. Gõ lần lượt từ trên xuống trong một cột.
 
 Đọc được DOCX, XLSX, PPTX và TXT. Mỗi câu nằm trên một đoạn, một ô hoặc một dòng.
 Với PDF cần --app: bộ chuyển định dạng của bản cài đổi nó sang DOCX rồi mới so.
@@ -38,6 +40,19 @@ SENTENCES = [
     "Các chỉ tiêu quý ba đều vượt kế hoạch đã đề ra",
     "Nếu có thắc mắc, xin liên hệ bộ phận chăm sóc khách hàng",
     "ĐỀ NGHỊ THANH TOÁN VÀ BIÊN BẢN NGHIỆM THU",
+]
+
+# Bảng tính gợi ý nốt nội dung của ô phía trên. Ở mỗi cặp, chữ đang gõ trùng phần đầu của ô trên đúng
+# lúc bộ gõ gửi phím xóa lùi để ghép dấu, nên phần gợi ý có thể nuốt mất phím đó và chữ bị lặp.
+# ⌫ là phím xóa lùi do người dùng bấm: nó chỉ bỏ phần gợi ý, chữ đã gõ phải còn nguyên.
+CELLS = [
+    "Công ty Bình Minh", "Cộng",
+    "Nguyễn Thanh Tùng", "Nguyễn Thành Nam",
+    "Danh sách", "Đầu kỳ",
+    "Hoa hồng", "Hòa",
+    "Toa xe", "Tổng",
+    "Ba Đình", "Bá Thước",
+    "Công⌫",
 ]
 
 TONES = {"\u0301": ("s", "1"), "\u0300": ("f", "2"), "\u0309": ("r", "3"), "\u0303": ("x", "4"), "\u0323": ("j", "5")}
@@ -106,13 +121,13 @@ def lines(path):
     return out
 
 
-def check(path):
+def check(path, wanted=SENTENCES):
     """Trả về danh sách (câu mẫu, câu tìm thấy gần nhất) bị sai."""
     import difflib
     got = [unicodedata.normalize("NFC", x).strip() for x in lines(path)]
     got = [x for x in got if x]
     bad = []
-    for s in SENTENCES:
+    for s in (w.replace("⌫", "") for w in wanted):
         if s not in got:
             near = difflib.get_close_matches(s, got, 1, 0.4)
             bad.append((s, near[0] if near else ""))
@@ -139,10 +154,11 @@ def main(argv):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     if argv[:1] == ["keys"] and argv[1:2] and argv[1] in ("telex", "vni"):
-        print("\n".join(keys(s, argv[1]) for s in SENTENCES))
+        print("\n".join(keys(s, argv[1]) for s in (CELLS if argv[2:] == ["o"] else SENTENCES)))
         return 0
     if argv[:1] == ["check"] and argv[1:]:
-        worst, files, app = 0, argv[1:], None
+        wanted = CELLS if "--o" in argv else SENTENCES
+        worst, files, app = 0, [a for a in argv[1:] if a != "--o"], None
         if files[0] == "--app":
             app, files = files[1], files[2:]
         for f in files:
@@ -150,13 +166,14 @@ def main(argv):
                 if not app:
                     raise SystemExit("PDF cần --app <thư mục cài>")
                 with tempfile.TemporaryDirectory() as tmp:
-                    bad = check(as_docx(f, app, tmp))
+                    bad = check(as_docx(f, app, tmp), wanted)
             else:
-                bad = check(f)
+                bad = check(f, wanted)
             dash = [b for b in bad if only_dash(*b)]
             bad = [b for b in bad if b not in dash]
             note = f", {len(dash)} câu bị tự đổi dấu gạch" if dash else ""
-            print(f"{Path(f).name}: đúng {len(SENTENCES) - len(bad)}/{len(SENTENCES)}{note}")
+            what = "ô liền nhau " if wanted is CELLS else ""
+            print(f"{Path(f).name}: {what}đúng {len(wanted) - len(bad)}/{len(wanted)}{note}")
             for want, near in bad:
                 print(f"  cần : {want}\n  thấy: {near or '(không có)'}")
             worst = max(worst, len(bad))

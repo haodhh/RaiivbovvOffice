@@ -28,6 +28,26 @@ class Kit(unittest.TestCase):
             for m in ("telex", "vni"):
                 self.assertTrue(T.keys(s, m).isascii(), s)
 
+    def test_cells_are_typed_while_the_cell_above_is_suggested(self):
+        for above, below in zip(T.CELLS[:-1:2], T.CELLS[1::2]):
+            # Bỏ dấu đi thì chữ đầu của hai ô trùng nhau, nên ô trên được gợi ý ngay khi đang gõ ô dưới
+            plain = lambda s: "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c)).replace("đ", "d").replace("Đ", "D")
+            self.assertEqual(plain(above)[0], plain(below)[0])
+            self.assertFalse(below.startswith(above[:len(below)]))
+        self.assertEqual(T.keys("Công⌫", "telex"), "Coong⌫")
+        s = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+        with tempfile.TemporaryDirectory() as d:
+            self.tmp = type("D", (), {"name": d})
+            def book(name, cells):
+                f = Path(d) / name
+                with zipfile.ZipFile(f, "w") as z:
+                    z.writestr("xl/workbook.xml", f"<workbook {s}/>")
+                    z.writestr("xl/worksheets/sheet1.xml", f"<worksheet {s}><sheetData><row>" + "".join(f'<c t="inlineStr"><is><t>{c}</t></is></c>' for c in cells) + "</row></sheetData></worksheet>")
+                return f
+            good = [c.replace("⌫", "") for c in T.CELLS]
+            self.assertEqual(T.check(book("ok.xlsx", good), T.CELLS), [])
+            self.assertEqual([b[0] for b in T.check(book("bad.xlsx", ["Côộng" if c == "Cộng" else c for c in good]), T.CELLS)], ["Cộng"])
+
     def test_dash_is_told_apart_from_wrong_letters(self):
         want = "Độc lập - Tự do - Hạnh phúc"
         self.assertTrue(T.only_dash(want, "Độc lập – Tự do – Hạnh phúc"))

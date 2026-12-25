@@ -12,5 +12,7 @@ The modifications made by the @name@ contributors, with their dates:
 2026-12-23  The start page contacts no template server unless one is configured.
 2026-12-23  The embedded browser makes no background requests of its own.
 2026-12-23  Only the English document templates are included.
+2026-12-25  A spreadsheet cell that shows a suggestion no longer doubles letters typed with a
+            Vietnamese keyboard such as UniKey.
 
 Full history: @repo@/commits

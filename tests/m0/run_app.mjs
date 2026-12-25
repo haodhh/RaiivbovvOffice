@@ -24,16 +24,19 @@ const run = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8', env: { ...pr
 const python = (...args) => run('python', [path.join(here, args[0]), ...args.slice(1)]);
 const powershell = (file, ...args) => run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(here, file), ...args]);
 
+// Chuyển tới một ô: gõ địa chỉ vào ô tên ở góc trái rồi Enter
+async function goTo(page, cell) {
+  await page.click(...await page.center('#ce-cell-name'));
+  await page.key('a', 'KeyA', 65, 2);
+  await page.send('Input.insertText', { text: cell });
+  await page.key('Enter', 'Enter', 13);
+  await sleep(300);
+}
+
 // Đặt con trỏ vào chỗ còn trống của tệp mẫu
 const place = {
   '.docx': async page => { await page.eval('Asc.editor.WordControl.m_oLogicDocument.MoveCursorToEndPos(); 1', 'main/index'); return { enter: true }; },
-  '.xlsx': async page => {                                // ô tên ở góc trái: gõ A40 rồi Enter
-    await page.click(...await page.center('#ce-cell-name'));
-    await page.key('a', 'KeyA', 65, 2);
-    await page.send('Input.insertText', { text: 'A40' });
-    await page.key('Enter', 'Enter', 13);
-    await sleep(300);
-  },
+  '.xlsx': page => goTo(page, 'A40'),
   '.pptx': async page => {                                // bấm vào khung nội dung rồi Ctrl+End
     const [x, y] = await page.eval(`(() => { const w = Asc.editor.WordControl, s = w.m_oLogicDocument.GetCurrentSlide(), b = s.cSld.spTree[1],
       c = w.m_oDrawingDocument.ConvertCoordsToCursorWR(b.x + b.extX / 2, b.y + 6, s.num), r = document.querySelector('#editor_sdk').getBoundingClientRect(); return [r.x + c.X, r.y + c.Y]; })()`, 'main/index');
@@ -67,7 +70,8 @@ await sleep(3000);
 
 try {
   for (const method of ['telex', 'vni']) {
-    const dir = path.join(out, method), keys = python('typing_kit.py', 'keys', method).stdout.split(/\r?\n/).filter(Boolean);
+    const dir = path.join(out, method), read = (...set) => python('typing_kit.py', 'keys', method, ...set).stdout.split(/\r?\n/).filter(Boolean);
+    const keys = read(), cells = read('o');
     fs.mkdirSync(dir, { recursive: true });
     for (const name of files) {
       const file = path.join(dir, name), kind = path.extname(name);
@@ -79,10 +83,12 @@ try {
         await page.focus();
         const options = await place[kind](page) || {};
         await typeAll(page, keys, method, options);
+        if (kind === '.xlsx') { await goTo(page, 'K2'); await typeAll(page, cells, method); }
         const saved = await page.save(file);
         await page.shot(path.join(out, `${method}-${kind.slice(1)}.png`));
         const check = python('typing_kit.py', 'check', '--app', app, file);
         test(check.status === 0 && saved.saved, `${method.padEnd(5)} ${check.stdout.trim() || check.stderr.trim()} | mở ${seconds.toFixed(1)} giây, lưu ${saved.ms} ms`);
+        if (kind === '.xlsx') { const near = python('typing_kit.py', 'check', '--o', file); test(near.status === 0, `${method.padEnd(5)} ${near.stdout.trim() || near.stderr.trim()}`); }
       } catch (e) { test(false, `${method} ${name}: ${e.message}`); }
       page.close();
     }

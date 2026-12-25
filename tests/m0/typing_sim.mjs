@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Giả lập UniKey: với mỗi phím Telex hoặc VNI, gửi đúng chuỗi sự kiện mà bộ gõ gửi cho cửa sổ,
-// tức là vài phím xóa lùi rồi chèn chữ có dấu. Chạy được khi cửa sổ nằm dưới cửa sổ khác.
+// Giả lập UniKey: với mỗi phím Telex hoặc VNI, gửi đúng chuỗi sự kiện mà cửa sổ nhận được. Phím không
+// làm đổi chữ nào thì đi thẳng vào cửa sổ, phím ghép dấu biến thành vài phím xóa lùi rồi chữ có dấu.
+// Ký hiệu ⌫ trong tệp phím là phím xóa lùi do người dùng bấm. Chạy được khi cửa sổ nằm dưới cửa sổ khác.
 //   node tests/m0/typing_sim.mjs <phần địa chỉ của trang> <telex|vni> <tệp phím> [mili giây giữa hai phím] [--enter]
 // --enter: xuống dòng trước câu đầu, dùng khi gõ tiếp vào đoạn đã có chữ.
 // Đây không thay cho gõ thật bằng UniKey, mà để bắt lỗi mất hoặc lặp chữ một cách tự động.
@@ -52,6 +53,16 @@ export async function press(page, key, code, vk, modifiers = 0) {
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, modifiers });
 }
 
+// Phím bộ gõ không giữ lại
+const PUNCTUATION = { ' ': ['Space', 32], ',': ['Comma', 188], '.': ['Period', 190], '-': ['Minus', 189], ':': ['Semicolon', 186, true] };
+export async function tap(page, ch) {
+  const [code, vk, shift = ch !== ch.toLowerCase()] = /[a-z]/i.test(ch) ? ['Key' + ch.toUpperCase(), ch.toUpperCase().charCodeAt(0)] : /\d/.test(ch) ? ['Digit' + ch, ch.charCodeAt(0)] : PUNCTUATION[ch] || [];
+  if (!code) return put(page, ch);
+  const key = { key: ch, code, windowsVirtualKeyCode: vk, modifiers: shift ? 8 : 0 };
+  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', text: ch, unmodifiedText: ch, ...key });
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+}
+
 export async function put(page, ch) {
   // UniKey gửi chữ bằng KEYEVENTF_UNICODE: Chromium nhận phím VK_PACKET (231) kèm một ký tự
   await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: ch, windowsVirtualKeyCode: 231 });
@@ -65,11 +76,15 @@ export async function typeLine(page, line, method, delay = 0) {
     const word = /[\p{L}]/u.test(part);
     let shown = '';
     for (let i = 1; i <= part.length; i++) {
-      const next = word ? compose(part.slice(0, i), method) : part.slice(0, i);
-      let same = 0;
-      while (same < shown.length && shown[same] === next[same]) same++;
-      for (let b = shown.length; b > same; b--) await press(page, 'Backspace', 'Backspace', 8);
-      for (const ch of next.slice(same)) await put(page, ch);
+      const raw = part[i - 1], next = word ? compose(part.slice(0, i), method) : part.slice(0, i);
+      if (raw === '⌫') await press(page, 'Backspace', 'Backspace', 8);
+      else if (next === shown + raw) await tap(page, raw);
+      else {
+        let same = 0;
+        while (same < shown.length && shown[same] === next[same]) same++;
+        for (let b = shown.length; b > same; b--) await press(page, 'Backspace', 'Backspace', 8);
+        for (const ch of next.slice(same)) await put(page, ch);
+      }
       shown = next;
       keys++;
       if (delay) await sleep(delay);

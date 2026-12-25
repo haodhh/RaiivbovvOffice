@@ -31,6 +31,7 @@ Mã gốc không nằm ở đây. Kho chỉ giữ phần khác biệt, và mỗi
 - Tên, logo, mã định danh và thư mục dữ liệu riêng, nên cài song song được với Euro-Office và ONLYOFFICE.
 - Bộ cài không tự giành quyền mở loại tệp nào. Chỉ loại tệp bạn chọn mới đổi chương trình mở.
 - Khởi động không gọi tới máy chủ mẫu trực tuyến, và trình duyệt nhúng không tự gửi yêu cầu nền.
+- Gõ tiếng Việt bằng UniKey trong Bảng tính không bị lặp chữ khi ô đang hiện gợi ý.
 
 ## Dựng
 
