@@ -6,7 +6,7 @@ name: Build
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "tests/m0/**"]
+    paths-ignore: ["**.md", "tests/m0/**", ".github/workflows/try-build.yml"]
   workflow_dispatch:
     inputs:
       core:

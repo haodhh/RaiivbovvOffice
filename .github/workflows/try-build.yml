@@ -62,6 +62,21 @@ jobs:
           $sums = Get-Content (Get-ChildItem -Recurse setup -Filter SHA256SUMS.txt).FullName -Raw
           if ($setup.Count -ne 1 -or $sums -notmatch (Get-FileHash $setup[0].FullName).Hash.ToLower()) { throw 'bộ cài không khớp mã kiểm tra' }
           "SETUP=$($setup[0].FullName)" >> $env:GITHUB_ENV
+      - name: Màn hình như máy thường
+        shell: pwsh
+        run: |
+          # Máy của GitHub chỉ rộng 1024 điểm, thanh công cụ phải giấu bớt nút
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          "màn hình: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+          # Kết quả hiện ngay ở trang của lượt chạy, đọc được mà không cần đăng nhập
+          @'
+          param([string]$Title, [string[]]$Path)
+          $text = (Get-Content $Path -Encoding utf8) -join "`n"
+          '```', $text, '```' >> $env:GITHUB_STEP_SUMMARY
+          Write-Host $text
+          Write-Host "::notice title=$Title::$($text.Replace('%', '%25').Replace("`n", '%0A'))"
+          '@ | Set-Content "$env:RUNNER_TEMP\bao.ps1" -Encoding utf8
       - name: Giả một bộ văn phòng đã có sẵn
         shell: pwsh
         run: |
@@ -79,8 +94,7 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/installer_check.ps1 -Setup $env:SETUP -Out out/lien-ket
           $code = $LASTEXITCODE
           $clicker.WaitForExit(30000) | Out-Null
-          Get-Content out/bo-cai/cac-trang.txt -Encoding utf8
-          '```', (Get-Content out/bo-cai/cac-trang.txt, out/lien-ket/ket-qua.txt -Encoding utf8), '```' | ForEach-Object { $_ } >> $env:GITHUB_STEP_SUMMARY
+          & "$env:RUNNER_TEMP\bao.ps1" 'Bộ cài bấm theo mặc định' out/bo-cai/cac-trang.txt, out/lien-ket/ket-qua.txt
           if ($code -ne 0) { throw "installer_check: $code" }
       - name: Đóng ứng dụng bộ cài vừa mở, so lại liên kết tệp
         shell: pwsh
@@ -110,7 +124,7 @@ jobs:
           $node = Get-ChildItem "$env:RUNNER_TOOL_CACHE\node" -Directory | Sort-Object { [version]$_.Name } | Select-Object -Last 1
           & "$($node.FullName)\x64\node.exe" tests/m0/run_app.mjs $env:APP out/mau out/ung-dung
           $code = $LASTEXITCODE
-          '```', (Get-Content out/ung-dung/ket-qua.txt -Encoding utf8), '```' | ForEach-Object { $_ } >> $env:GITHUB_STEP_SUMMARY
+          & "$env:RUNNER_TEMP\bao.ps1" 'Bộ thử trên bản đã cài' out/ung-dung/ket-qua.txt
           if ($code -ne 0) { throw "run_app: $code" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

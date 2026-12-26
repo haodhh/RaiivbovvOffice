@@ -23,7 +23,7 @@ Mã gốc không nằm ở đây. Kho chỉ giữ phần khác biệt, và mỗi
 | `brand/svg`, `brand/files` | Logo gốc và mọi hình, tệp thay thế, đặt đúng đường dẫn của mã gốc |
 | `patches/` | Bản vá cho những chỗ cần đổi cách hoạt động |
 | `tools/` | Lấy mã gốc, áp thương hiệu, dựng lại hình, kiểm tra gói |
-| `tests/` | Bộ thử của công cụ |
+| `tests/` | Bộ thử của công cụ, và `tests/m0` để thử bản đã dựng |
 | `legal/MODIFICATIONS.txt` | Danh sách thay đổi kèm ngày, đi cùng mọi bản phát hành |
 
 ## Khác gì với Euro-Office
@@ -37,6 +37,16 @@ Mã gốc không nằm ở đây. Kho chỉ giữ phần khác biệt, và mỗi
 
 GitHub Actions dựng bản Windows x64 theo [`build.yml`](.github/workflows/build.yml), không cần khóa bí mật nào.
 Kết quả là một tệp ZIP chạy không cần cài và một bộ cài.
+
+Sau mỗi lần dựng, [`try-build.yml`](.github/workflows/try-build.yml) cài bản đó lên một máy Windows sạch, bấm theo mặc định,
+kiểm tra liên kết tệp, rồi mở, gõ, lưu và đo mạng trên bản đã cài. Chạy bộ thử đó tại máy:
+
+```sh
+python tests/m0/make_samples.py mau
+node tests/m0/run_app.mjs "C:/Program Files/RaiivbovvOffice/DesktopEditors" mau ket-qua
+```
+
+Thêm `--unikey telex` để gõ bằng chính UniKey hoặc EVKey đang bật trên máy.
 
 Kiểm tra bản vá tại máy (cần Git và Python 3.9 trở lên):
 
