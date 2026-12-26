@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Sau mỗi lần dựng: cài lên một máy Windows sạch, bấm theo mặc định như người dùng, xem bộ cài có giành
+# loại tệp nào không, rồi chạy cả bộ thử M0 trên bản đã cài. Tự bấm Next thay người vì máy này có quyền quản trị.
+name: Try
+
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "Mã lượt dựng cần thử, để trống thì lấy lượt thành công mới nhất"
+        default: ""
+  push:
+    branches: [try]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: try-${{ github.ref }}
+
+jobs:
+  installed:
+    name: Cài và thử
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      APP: C:\Program Files\RaiivbovvOffice\DesktopEditors
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - name: Chọn lượt dựng
+        id: pick
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id || inputs.run }}
+        run: |
+          $run = $env:RUN
+          if (-not $run) { $run = gh run list --repo $env:GITHUB_REPOSITORY --workflow build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId' }
+          if ($run -notmatch '^\d+$') { throw "không tìm thấy lượt dựng: $run" }
+          "run=$run" >> $env:GITHUB_OUTPUT
+          "Thử lượt dựng $run" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: RaiivbovvOffice-windows-x64-installer
+          path: setup
+          run-id: ${{ steps.pick.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Đối chiếu mã kiểm tra
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem -Recurse setup -Filter *.exe)
+          $sums = Get-Content (Get-ChildItem -Recurse setup -Filter SHA256SUMS.txt).FullName -Raw
+          if ($setup.Count -ne 1 -or $sums -notmatch (Get-FileHash $setup[0].FullName).Hash.ToLower()) { throw 'bộ cài không khớp mã kiểm tra' }
+          "SETUP=$($setup[0].FullName)" >> $env:GITHUB_ENV
+      - name: Giả một bộ văn phòng đã có sẵn
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/assoc_snapshot.ps1 -Out out/may-sach.json
+          $classes = 'HKEY_LOCAL_MACHINE\SOFTWARE\Classes'
+          foreach ($e in (Get-Content out/may-sach.json -Raw | ConvertFrom-Json).PSObject.Properties.Name) {
+            [Microsoft.Win32.Registry]::SetValue("$classes\.$e", '', "OtherOffice.$e")
+            [Microsoft.Win32.Registry]::SetValue("$classes\OtherOffice.$e\shell\open\command", '', "$env:SystemRoot\System32\notepad.exe `"%1`"")
+          }
+      - name: Cài với mọi lựa chọn mặc định
+        shell: pwsh
+        run: |
+          $clicker = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'tests/m0/click_installer.ps1', '-Setup', "`"$env:SETUP`"", '-Out', 'out/bo-cai'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/installer_check.ps1 -Setup $env:SETUP -Out out/lien-ket
+          $code = $LASTEXITCODE
+          $clicker.WaitForExit(30000) | Out-Null
+          Get-Content out/bo-cai/cac-trang.txt -Encoding utf8
+          '```', (Get-Content out/bo-cai/cac-trang.txt, out/lien-ket/ket-qua.txt -Encoding utf8), '```' | ForEach-Object { $_ } >> $env:GITHUB_STEP_SUMMARY
+          if ($code -ne 0) { throw "installer_check: $code" }
+      - name: Đóng ứng dụng bộ cài vừa mở, so lại liên kết tệp
+        shell: pwsh
+        run: |
+          Start-Sleep 12
+          $open = @(Get-Process editors -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 })
+          "ứng dụng tự mở sau khi cài: $($open.Count) cửa sổ"
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $b = [System.Drawing.Bitmap]::new($s.Width, $s.Height)
+          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+          $b.Save("$PWD\out\bo-cai\sau-khi-cai.png")
+          $open | ForEach-Object { [void]$_.CloseMainWindow() }
+          Start-Sleep 5
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/stop_app.ps1 -Folder $env:APP
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/installer_check.ps1 -CheckOnly -Out out/lien-ket
+          if ($LASTEXITCODE -ne 0) { throw 'liên kết tệp đổi sau khi mở ứng dụng' }
+      - name: Kiểm tra gói đã cài
+        shell: pwsh
+        run: python tools/check_package.py $env:APP
+      - name: Mở, gõ, lưu, đo mạng trên bản đã cài
+        shell: pwsh
+        run: |
+          pip install --quiet openpyxl==3.1.5
+          python tests/m0/make_samples.py out/mau
+          # Bộ thử cần WebSocket có sẵn trong Node 22 trở lên
+          $node = Get-ChildItem "$env:RUNNER_TOOL_CACHE\node" -Directory | Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          & "$($node.FullName)\x64\node.exe" tests/m0/run_app.mjs $env:APP out/mau out/ung-dung
+          $code = $LASTEXITCODE
+          '```', (Get-Content out/ung-dung/ket-qua.txt -Encoding utf8), '```' | ForEach-Object { $_ } >> $env:GITHUB_STEP_SUMMARY
+          if ($code -ne 0) { throw "run_app: $code" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ket-qua-thu
+          path: |
+            out
+            !out/ung-dung/netlog.json
+          retention-days: 14
