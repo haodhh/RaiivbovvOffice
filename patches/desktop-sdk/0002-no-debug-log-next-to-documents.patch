@@ -1,0 +1,20 @@
+diff --git a/ChromiumBasedEditors/lib/src/cef/tests/cefclient/browser/main_context_impl.cc b/ChromiumBasedEditors/lib/src/cef/tests/cefclient/browser/main_context_impl.cc
+index f93a815..32cc19b 100644
+--- a/ChromiumBasedEditors/lib/src/cef/tests/cefclient/browser/main_context_impl.cc
++++ b/ChromiumBasedEditors/lib/src/cef/tests/cefclient/browser/main_context_impl.cc
+@@ -126,12 +126,9 @@ MainContextImpl::MainContextImpl(CefRefPtr<CefCommandLine> command_line,
+     browser_background_color_ = background_color_;
+   }
+ 
+-  // Log the current configuration.
+-  LOG(WARNING) << "Using " << (use_alloy_style_ ? "Alloy" : "Chrome")
+-               << " style; " << (use_views_ ? "Views" : "Native")
+-               << "-hosted window; "
+-               << (use_windowless_rendering_ ? "Windowless" : "Windowed")
+-               << " rendering (not a warning)";
++  // Don't log the current configuration here. CEF isn't initialized yet, so its
++  // log settings don't apply: the line went to debug.log in the program folder
++  // or, for an installed app, in the folder of the document that opened it.
+ }
+ 
+ MainContextImpl::~MainContextImpl() {
