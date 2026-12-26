@@ -1,0 +1,38 @@
+diff --git a/build/windows/packaging-helpers.ps1 b/build/windows/packaging-helpers.ps1
+index b64bd0b..14286aa 100644
+--- a/build/windows/packaging-helpers.ps1
++++ b/build/windows/packaging-helpers.ps1
+@@ -36,6 +36,19 @@ function Assert-LastExit([string]$What) {
+     if ($LASTEXITCODE -ne 0) { throw "$What failed (exit $LASTEXITCODE)." }
+ }
+ 
++# Try a download again when it fails: a server that is busy for a minute (GitHub
++# answered 503 here) must not cost a build of half an hour.
++function Invoke-WithRetry([string]$What, [scriptblock]$Download) {
++    for ($attempt = 1; ; $attempt++) {
++        try { return & $Download }
++        catch {
++            if ($attempt -ge 8) { throw }
++            Write-Warning "$What failed (attempt $attempt): $($_.Exception.Message)"
++            Start-Sleep -Seconds (10 * $attempt)
++        }
++    }
++}
++
+ # Windows' own bsdtar. Always by full path: on the build PATH, Cygwin's GNU tar
+ # comes first (and Git's can shadow it elsewhere), and GNU tar parses "D:\..."
+ # as a remote host:path archive ("Cannot connect to D: resolve failed").
+@@ -84,11 +97,11 @@ function Sync-InnoLanguages([string]$LanguagesDir) {
+     # anonymous limit on shared IPs.
+     $token = if ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } else { $env:GH_TOKEN }
+     if ($token) { $headers['Authorization'] = "Bearer $token" }
+-    $unofficial = Invoke-RestMethod -Uri $apiUrl -Headers $headers
++    $unofficial = Invoke-WithRetry 'Listing the unofficial languages' { Invoke-RestMethod -Uri $apiUrl -Headers $headers }
+     foreach ($f in ($unofficial | Where-Object { $_.name -match '\.islu?$' })) {
+         $langDest = Join-Path $LanguagesDir $f.name
+         if (-not (Test-Path $langDest)) {
+-            Invoke-WebRequest -Uri $f.download_url -OutFile $langDest
++            Invoke-WithRetry $f.name { Invoke-WebRequest -Uri $f.download_url -OutFile $langDest }
+             Write-Host "Staged unofficial language: $($f.name)"
+         }
+     }
