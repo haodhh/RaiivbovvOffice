@@ -84,7 +84,7 @@ export async function addPdfText(page) {
 }
 
 // Đặt con trỏ vào chỗ còn trống của tệp mẫu
-const put = {
+export const positions = {
   docx: async page => { await page.eval('Asc.editor.WordControl.m_oLogicDocument.MoveCursorToEndPos(); 1', 'main/index'); return { enter: true }; },
   xlsx: async (page, place) => { await goTo(page, place.sentences); return { cell: true }; },
   pptx: async page => {                                       // bấm vào khung nội dung rồi Ctrl+End
@@ -163,6 +163,8 @@ export function realTools(o) {
       await desk.run(exe, [file], home);
       return ready(before, start);
     },
+    desk: () => desk,
+    leave: () => desk?.end(),                                 // ứng dụng đã bị tắt ngang, chỉ còn màn hình ẩn
     size: (w, h) => desk.size(w, h).then(() => sleep(1200)),
     closePage: closeFile,
     async edit({ page: id, kind, method, file, keys, place, picture, folded = false, after }) {
@@ -171,7 +173,7 @@ export function realTools(o) {
       try {
         await page.focus();
         if (kind === 'pdf') await fold(page, folded);         // lần trước để trạng thái nào thì ứng dụng nhớ trạng thái đó
-        const options = await put[kind](page, place);
+        const options = await positions[kind](page, place);
         await type(keys.sentences, options);
         if (kind === 'xlsx') { await goTo(page, place.cells); await type(keys.cells, options); }
         await sleep(300);
@@ -197,7 +199,7 @@ export function realTools(o) {
       try {
         await sleep(500);
         await page.focus();
-        if (kind === 'pptx') await put.pptx(page);            // khung phụ đề: trong khung tiêu đề, Enter chỉ xuống dòng chứ không sang đoạn
+        if (kind === 'pptx') await positions.pptx(page);            // khung phụ đề: trong khung tiêu đề, Enter chỉ xuống dòng chứ không sang đoạn
         await typeAll(page, keys.sentences, method, kind === 'xlsx' ? { cell: true } : {});
         await sleep(300);
         await page.key('s', 'KeyS', 83, 2);

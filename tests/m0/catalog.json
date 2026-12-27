@@ -9,6 +9,7 @@
   "methods": ["telex", "vni"],
   "sentences": 20,
   "cells": 13,
+  "save_rounds": 10,
   "pdf_matrix": { "windows": ["1024x768", "1920x1080"], "times": 3 },
   "conversions": {
     "docx": ["docx", "odt", "rtf", "pdf"],

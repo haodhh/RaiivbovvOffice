@@ -6,7 +6,7 @@ name: Check
 on:
   pull_request:
   push:
-    branches: [main, try]
+    branches: [main, try, kiem]
     paths-ignore: ["**.md"]
 
 permissions:
@@ -72,8 +72,15 @@ jobs:
           if ($bad) { throw "$bad loi" }
       - name: Bài kiểm của công cụ
         run: |
-          python -m unittest discover -s tests -v
-          if ($LASTEXITCODE) { throw 'unittest' }
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          python -m unittest discover -s tests -v 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable said
+          if ($LASTEXITCODE) {
+            # Lỗi hiện ngay ở trang của lượt chạy, đọc được mà không cần đăng nhập
+            $from = [Math]::Max(0, [Array]::FindIndex([string[]]$said, [Predicate[string]] { param($x) $x -match '^={20,}$' }))
+            $text = ($said | Select-Object -Skip $from | Select-Object -First 160) -join "`n"
+            Write-Host "::error title=Bài kiểm hỏng::$($text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
+            exit 1
+          }
 
   patches:
     name: Bản vá trên mã đã ghim

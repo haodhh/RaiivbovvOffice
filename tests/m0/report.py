@@ -6,7 +6,7 @@
     python tests/m0/report.py judge <thư mục kết quả>
 
 Bộ thử: app (run_app.mjs), convert (convert_smoke.py), pdf (pdf_matrix.mjs), new (new_documents.mjs),
-readers (libreoffice_check.py), start (start_places.mjs), network (network.mjs).
+readers (libreoffice_check.py), start (start_places.mjs), network (network.mjs), save (save_faults.mjs).
 Hồ sơ:
     smoke          chạy được trên máy CI không có WPS, không dùng để nghiệm thu
     qualification  nghiệm thu, thiếu một mục cũng không đạt
@@ -26,7 +26,7 @@ from pathlib import Path
 CATALOG = json.loads((Path(__file__).with_name("catalog.json")).read_text(encoding="utf-8"))
 STATUS = {"PASS": "ĐẠT", "FAIL": "SAI", "SKIP": "BỎ", "BLOCKED": "VƯỚNG", "N/A": "KHÔNG ÁP DỤNG"}
 PROFILES = ("smoke", "qualification", "selection", "real-keys")
-SUITES = ("app", "convert", "pdf", "new", "readers", "start", "network")
+SUITES = ("app", "convert", "pdf", "new", "readers", "start", "network", "save")
 KINDS = tuple(CATALOG["samples"])
 
 
@@ -105,6 +105,17 @@ def plan(suite, profile, only=(), method=None):
                 add(f"start.{way}.{place}", f"mở tài liệu từ {name} ở {where}, không để lại tệp lạ", need="must" if way == "cli" else "if-present", way=way, place=place)
         add("start.program", "thư mục chương trình không có tệp nhật ký mới")
         add("start.close", "đóng bằng nút X, không sót tiến trình")
+        return out
+
+    if suite == "save":
+        times = CATALOG["save_rounds"]
+        for fault, what, rare in (("write", "lệnh ghi thất bại giữa chừng", False), ("converter", "bộ chuyển bị tắt giữa chừng", False), ("folder", "thư mục không cho tạo tệp", False),
+                                  ("crash", "ứng dụng bị tắt ngang lúc đang lưu", False), ("full", "ổ đĩa đầy", True), ("gone", "ổ đĩa bị rút lúc đang lưu", True)):
+            for kind in KINDS:
+                # Ổ đĩa thử cần quyền quản trị, nên chỉ hồ sơ nghiệm thu mới bắt buộc
+                add(f"save.{fault}.{kind}", f"{what}, {kind}, {times} lượt: còn trọn bản cũ hoặc bản mới, ứng dụng nói đúng", need="if-present" if rare and profile != "qualification" else "must", kind=kind, fault=fault, total=times)
+        add("save.closing", "lưu hỏng khi đang đóng: tài liệu ở lại và còn báo chưa lưu")
+        add("save.close", "đóng bằng nút X, không sót tiến trình")
         return out
 
     if suite == "network":
