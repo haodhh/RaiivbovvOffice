@@ -147,21 +147,16 @@ class SafeSave(unittest.TestCase):
         """Bản nháp còn sót sau một lần tắt ngang mà trùng tên thì tài liệu mở ra bằng nội dung của tài liệu khác."""
         root = self.dir / "khôi phục"
         root.mkdir()
-        now = ctypes.windll.kernel32.GetTickCount64
-        now.restype = ctypes.c_uint64
-        first, old = now(), {}
-        for n in range(first, first + 20_000):                             # chiếm hết các tên của 20 giây tới
-            name = f"DE_{n:X}"
+        old = [f"DE_{n:X}" for n in range(5000, 5300)]
+        for name in old:
             (root / name).mkdir()
-            old[name] = n
-            if n % 100 == 0:
-                (root / name / "Editor.bin").write_text(name)
-        runs = [subprocess.Popen([self.exe, "folders", str(root), "200"], stdout=subprocess.PIPE) for _ in range(4)]
+            (root / name / "Editor.bin").write_text(name)
+        (root / "DE_14B4").write_text("một tệp mang đúng tên kế tiếp")      # 5300
+        runs = [subprocess.Popen([self.exe, "folders", str(root), "100", *start], stdout=subprocess.PIPE) for start in (["5000"], ["5000"], ["5299"], [])]
         made = [Path(line).name for p in runs for line in p.communicate(timeout=60)[0].decode("utf-8").split("\n") if line.strip()]
-        self.assertLess(now(), first + 20_000, "máy quá chậm, tên đã hết hạn trước khi thử")
-        self.assertEqual((len(made), len(set(made)), set(made) & set(old)), (800, 800, set()))
+        self.assertEqual((len(made), len(set(made)), set(made) & {*old, "DE_14B4"}), (400, 400, set()))
         self.assertEqual([n for n in made if any((root / n).iterdir())], [])
-        self.assertEqual([n for n in old if old[n] % 100 == 0 and (root / n / "Editor.bin").read_text() != n], [])
+        self.assertEqual([n for n in old if (root / n / "Editor.bin").read_text() != n], [])
         lost = subprocess.run([self.exe, "folders", str(root / "không có"), "1"], capture_output=True, timeout=30)
         self.assertEqual((lost.returncode, lost.stdout.strip()), (0, b""))
 
@@ -316,6 +311,30 @@ class SafeSave(unittest.TestCase):
         self.assertTrue(changed())
         self.doc.unlink()
         self.assertFalse(changed(), "tệp mất hẳn thì ứng dụng hỏi chỗ lưu khác, không phải chuyện này")
+
+    def test_a_file_that_nobody_can_read_now_is_not_a_change(self):
+        """Lượt lưu hỏng trả bản cũ về chỗ, nên giờ của tệp mới hơn. Lượt sau tệp đang bị chương trình khác khóa: chưa đọc được thì chưa thể nói là đã đổi."""
+        copy = self.temp / "ban chep"
+        shutil.copy(self.doc, copy)
+        _, changed = self.watch(self.doc, copy)
+        free = self.forbid_writing(self.doc)
+        self.assertEqual(self.put()["state"], "Restored")
+        free()
+        self.assertFalse(changed())
+        free = self.hold("lock")
+        self.assertFalse(changed())
+        free()
+        self.assertFalse(changed())
+        data = bytearray(self.doc.read_bytes())
+        data[len(data) // 2 + 3] ^= 1
+        self.doc.write_bytes(data)
+        free = self.hold("lock")                                          # người khác vừa sửa vừa còn giữ tệp: lưu vào đó cũng không đụng được tới bản của họ
+        theirs = digest(copy)
+        self.assertEqual(self.put()["state"], "Untouched")
+        free()
+        self.assertNotEqual(digest(self.doc), theirs)
+        self.assertEqual(self.doc.read_bytes(), bytes(data))
+        self.assertTrue(changed())
 
     def test_change_without_a_copy_to_compare(self):
         state, changed = self.watch(self.doc)

@@ -26,6 +26,20 @@ public static class Fault {
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct Overlapped { public IntPtr a, b; public uint low, high; public IntPtr e; }
     [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] static extern bool LockFileEx(IntPtr file, uint flags, uint reserved, uint low, uint high, ref Overlapped at);
     public static bool Lock(System.IO.FileStream f, bool all) { var at = new Overlapped { low = (uint)(f.Length / 2) }; return LockFileEx(f.SafeFileHandle.DangerousGetHandle(), all ? 3u : 1u, 0, 64, 0, ref at); }
+    // Rút và cắm ổ đĩa thử thẳng qua Windows: diskpart có lần làm xong việc rồi mới tự hỏng, và mỗi lần gọi mất cả giây
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct DiskType { public uint device; public Guid vendor; }
+    [System.Runtime.InteropServices.DllImport("virtdisk.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern uint OpenVirtualDisk(ref DiskType type, string path, uint access, uint flags, IntPtr parameters, out IntPtr handle);
+    [System.Runtime.InteropServices.DllImport("virtdisk.dll")] static extern uint AttachVirtualDisk(IntPtr handle, IntPtr security, uint flags, uint provider, IntPtr parameters, IntPtr overlapped);
+    [System.Runtime.InteropServices.DllImport("virtdisk.dll")] static extern uint DetachVirtualDisk(IntPtr handle, uint flags, uint provider);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    public static uint Plug(string image, bool plugIn) {
+        var type = new DiskType { device = 2, vendor = new Guid("EC984AEC-A0F9-47e9-901F-71415A66345B") }; IntPtr disk;
+        uint error = OpenVirtualDisk(ref type, image, 0x000E0000, 0, IntPtr.Zero, out disk);
+        if (error != 0) return error;
+        error = plugIn ? AttachVirtualDisk(disk, IntPtr.Zero, 4, 0, IntPtr.Zero, IntPtr.Zero) : DetachVirtualDisk(disk, 0, 0);
+        CloseHandle(disk);
+        return error;
+    }
     static Thread worker; static int killed;
     static bool Ours(Process p, string root) { try { return p.MainModule.FileName.StartsWith(root, StringComparison.OrdinalIgnoreCase); } catch { return false; } }
     public static void Converter(string root, int ms) {
@@ -72,8 +86,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             'crash' { [Fault]::Crash($root, [int]$c.ms) }
             'wait' { $answer = @{ killed = [Fault]::Wait() } }
             'disk' { [void](New-Item -ItemType Directory -Force $c.mount); Invoke-Disk "create vdisk file=`"$($c.image)`" maximum=$([int]$c.mb) type=fixed", "select vdisk file=`"$($c.image)`"", 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', "assign mount=`"$($c.mount)`"" }
-            'detach' { Invoke-Disk "select vdisk file=`"$($c.image)`"", 'detach vdisk' }
-            'attach' { Invoke-Disk "select vdisk file=`"$($c.image)`"", 'attach vdisk' }
+            'detach' { if ($e = [Fault]::Plug($c.image, $false)) { throw "không rút được ổ đĩa thử, lỗi $e" } }
+            'attach' { if ($e = [Fault]::Plug($c.image, $true)) { throw "không cắm được ổ đĩa thử, lỗi $e" } }
             default { $answer = @{ error = "không có lệnh $($c.do)" } }
         }
     } catch { $answer = @{ error = "$($_.Exception.Message)".Split("`n")[0].Trim() } }

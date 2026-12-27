@@ -125,6 +125,9 @@ def plan(suite, profile, only=(), method=None):
         add("untrusted.control", "máy chủ thử thấy yêu cầu đối chứng do chính ứng dụng gửi")
         for f in strange["remote"]:
             add(f"untrusted.{f}", f"mở {f}: không tự lấy gì từ nơi khác, không tự chạy gì", file=f)
+        add("untrusted.control.share", "máy thử thấy được khi có chương trình mở thư mục mạng")
+        for f in strange["share"]:
+            add(f"untrusted.{f}", f"mở {f}: không tự mở thư mục mạng nào, nên không gửi tên đăng nhập của Windows đi đâu", file=f)
         for f in strange["macro"]:
             add(f"untrusted.{f}", f"mở {f}: macro không tự chạy khi chưa được phép", file=f)
         for f in strange["broken"]:

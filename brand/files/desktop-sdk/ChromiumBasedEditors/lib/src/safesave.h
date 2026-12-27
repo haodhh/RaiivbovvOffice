@@ -62,9 +62,9 @@ namespace NSSafeSave
 	};
 
 	// Makes a folder that was not there before and returns its path. Empty when Windows refuses to make one
-	inline std::wstring NewFolder(const std::wstring& root, const std::wstring& prefix)
+	inline std::wstring NewFolder(const std::wstring& root, const std::wstring& prefix, ULONGLONG number = GetTickCount64())
 	{
-		for (ULONGLONG number = GetTickCount64();; ++number)
+		for (;; ++number)
 		{
 			wchar_t text[24];
 			swprintf_s(text, L"%llX", number);
@@ -477,8 +477,14 @@ namespace NSSafeSave
 			return true;
 		if (0 == CompareFileTime(&now.time, &look.time))
 			return false;
+		if (!look.summed)
+			return true;
+		// A failed save gives the old version a new time. When another program holds the file after that, nobody can tell what
+		// is in it now: that is no change yet, and Put leaves a file alone that it can't read
 		unsigned long long sum = 0;
-		return !look.summed || !Sum(path, now.size, sum) || sum != look.sum;
+		if (!Sum(path, now.size, sum))
+			return LookAt(path).size != now.size;
+		return sum != look.sum;
 	}
 
 	// A converter that ran out of room may still report success. Looks at both ends of the file, not at its content.

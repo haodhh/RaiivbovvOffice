@@ -141,8 +141,15 @@ public static class Desk {
                 return true;
             }, IntPtr.Zero);
             if (edit == IntPtr.Zero || ok == IntPtr.Zero) return false;
-            WriteText(edit, 0x000C, IntPtr.Zero, file, 2, 5000, out r);
-            return TextOf(edit) == file && PostMessageW(ok, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+            // Hộp vừa hiện còn tự điền tên của nó sau đó một lúc: chỉ bấm khi chữ đã đứng yên
+            for (int i = 0; i < 12; i++) {
+                if (TextOf(edit) != file) WriteText(edit, 0x000C, IntPtr.Zero, file, 2, 5000, out r);
+                System.Threading.Thread.Sleep(250);
+                if (TextOf(edit) != file) continue;
+                System.Threading.Thread.Sleep(250);
+                if (TextOf(edit) == file) return PostMessageW(ok, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+            }
+            return false;
         });
     }
     public static bool Close(long h) { return On(() => PostMessageW((IntPtr)h, 0x0010, IntPtr.Zero, IntPtr.Zero)); }

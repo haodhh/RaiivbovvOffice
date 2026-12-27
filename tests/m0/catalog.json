@@ -12,8 +12,9 @@
   "save_rounds": 10,
   "untrusted": {
     "seconds": 60,
-    "memory_mb": 3072,
+    "memory_mb": 4200,
     "remote": ["ngoai.docx", "ngoai.xlsx", "ngoai.pptx", "mo-uri.pdf", "mo-js.pdf", "mo-chuong-trinh.pdf", "mo-tep-khac.pdf", "ngoai.odt", "ngoai.html", "ngoai.rtf", "ngoai.md"],
+    "share": ["mang.docx", "mang.xlsx", "mang.pptx", "mang.pdf", "mang.odt", "mang.html", "mang.rtf", "mang.md"],
     "macro": ["macro.docx", "macro.xlsx", "macro.pptx"],
     "broken": ["cat-doi.docx", "xml-cut.docx", "no-tung.docx", "long-nhau.docx", "phinh-1gb.docx", "chi-so-sai.xlsx", "o-cuoi-cung.xlsx", "thieu-trang.pptx", "cat-doi.pdf", "rac.docx", "rong.docx", "doi-ten.docx", "khong-phai.xlsx"]
   },

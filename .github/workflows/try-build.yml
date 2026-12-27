@@ -131,6 +131,9 @@ jobs:
           if (-not $text) { $text = 'không có kết quả nào được ghi' }
           '```', $text, '```' >> $env:GITHUB_STEP_SUMMARY
           Write-Host $text
+          # GitHub cắt thông báo ở 4 KB: những dòng chưa đạt lên trước
+          $lines = $text -split "`n"
+          if ($text.Length -gt 3000) { $text = @($lines | Where-Object { $_ -notmatch '^ĐẠT' }) + '---' + @($lines | Where-Object { $_ -match '^ĐẠT' }) -join "`n" }
           $name = $Title.Replace('%', '%25').Replace(':', '%3A').Replace(',', '%2C')
           Write-Host "::notice title=$name::$($text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
           '@ | Set-Content "$env:RUNNER_TEMP\bao.ps1" -Encoding utf8

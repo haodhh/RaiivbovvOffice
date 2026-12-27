@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Tệp không tin cậy, vô hại: có tham chiếu tới một máy chủ thử trên chính máy này, có macro tự chạy, hoặc cố ý hỏng và phình to.
 
-    python tests/m0/untrusted_files.py <thư mục> <địa chỉ máy chủ thử>
+    python tests/m0/untrusted_files.py <thư mục> <địa chỉ máy chủ thử> [tên ống]
 
-Mỗi tham chiếu có đường dẫn riêng, nên máy chủ thấy gì thì biết ngay tệp nào và chỗ nào gọi. In một dòng JSON: {remote: [...], macro: [...], broken: [...]}.
+Mỗi tham chiếu có đường dẫn riêng, nên máy chủ thấy gì thì biết ngay tệp nào và chỗ nào gọi. Có tên ống thì tạo thêm các tệp mang-*, trỏ tới thư mục mạng
+\\\\127.0.0.1\\pipe\\<tên ống>: Windows tự gửi tên đăng nhập và mã băm mật khẩu cho mọi máy mà nó mở thư mục mạng, nên chỉ cần mở thử một ảnh là đã lộ.
+In một dòng JSON: {remote: [...], share: [...], macro: [...], broken: [...], pipes: [tên từng ống]}.
 """
 import io
 import json
@@ -139,17 +141,19 @@ def odt(url):
     return out.getvalue()
 
 
-def html(url):
+def html(url, folder=""):
+    more = f'<link rel="stylesheet" href="{folder}\\html-kieu-2.css"><img src="{folder}\\html-anh-2.png" width="80" height="40"><img src="{folder.replace(chr(92), "/")}/html-anh-3.png" width="80" height="40">' if folder else ""
     return (f'<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="{url}/html-kieu.css"><script src="{url}/html-ma.js"></script></head><body><p>Trang có ảnh ở nơi khác</p>'
-            f'<img src="{url}/html-anh.png" width="80" height="40"><iframe src="{url}/html-khung"></iframe></body></html>').encode("utf-8")
+            f'<img src="{url}/html-anh.png" width="80" height="40"><iframe src="{url}/html-khung"></iframe>{more}</body></html>').encode("utf-8")
 
 
 def rtf(url):
     return (r"{\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}}\f0 Anh o noi khac {\field{\*\fldinst INCLUDEPICTURE " + f'"{url}/rtf-anh.png"' + r" \\d}{\fldrslt anh}}\par{\*\template " + f"{url}/rtf-mau.dot" + "}}").encode("ascii")
 
 
-def markdown(url):
-    return f"# Tiêu đề\n\nẢnh ở nơi khác ![ảnh]({url}/md-anh.png)\n".encode("utf-8")
+def markdown(url, folder=""):
+    more = f"\nẢnh nữa ![ảnh]({folder.replace(chr(92), '/')}/md-anh-2.png)\n" if folder else ""
+    return f"# Tiêu đề\n\nẢnh ở nơi khác ![ảnh]({url}/md-anh.png)\n{more}".encode("utf-8")
 
 
 def repeated(name, head, tail, size, source):
@@ -198,7 +202,7 @@ def broken():
 def main(argv):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    if len(argv) != 2:
+    if len(argv) not in (2, 3):
         print(__doc__)
         return 2
     out, url = Path(argv[0]), argv[1].rstrip("/")
@@ -207,9 +211,19 @@ def main(argv):
               "ngoai.odt": odt(url), "ngoai.html": html(url), "ngoai.rtf": rtf(url), "ngoai.md": markdown(url)}
     macros = {f"macro.{k}": macro(url, k) for k in ("docx", "xlsx", "pptx")}
     bad = broken()
-    for name, data in {**remote, **macros, **bad}.items():
+    share, pipes = {}, set()
+    if len(argv) == 3:
+        at, folder = f"file://127.0.0.1/pipe/{argv[2]}", f"\\\\127.0.0.1\\pipe\\{argv[2]}"
+        share = {"mang.docx": docx(at), "mang.xlsx": xlsx(at), "mang.pptx": pptx(at), "mang.pdf": pdf(at, "goto"), "mang.odt": odt(at), "mang.html": html(at, folder), "mang.rtf": rtf(at), "mang.md": markdown(at, folder)}
+        for data in share.values():
+            parts = [data]
+            if data[:2] == b"PK":
+                with zipfile.ZipFile(io.BytesIO(data)) as z:
+                    parts = [z.read(n) for n in z.namelist()]
+            pipes |= {m.decode() for p in parts for m in re.findall(re.escape(argv[2]).encode() + rb"[/\\\\]([a-z0-9][a-z0-9.-]+)", p)}
+    for name, data in {**remote, **share, **macros, **bad}.items():
         (out / name).write_bytes(data)
-    print(json.dumps({"remote": list(remote), "macro": list(macros), "broken": list(bad), "ran": RAN}, ensure_ascii=False))
+    print(json.dumps({"remote": list(remote), "share": list(share), "macro": list(macros), "broken": list(bad), "pipes": sorted(pipes), "ran": RAN}, ensure_ascii=False))
     return 0
 
 

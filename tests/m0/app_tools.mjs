@@ -228,7 +228,10 @@ export function realTools(o) {
         const size = fs.existsSync(file) ? fs.statSync(file).size : 0;
         same = size && size === last ? same + 1 : 0;
         last = size;
-        if (Date.now() - start > 40000) throw new Error(`${what}: tệp không được ghi`);
+        if (Date.now() - start > 40000) {
+          const { dialogs = [] } = await desk.ask({ do: 'dialogs' }).catch(() => ({}));
+          throw new Error(`${what}: tệp không được ghi${dialogs.length ? `, đang hiện ${dialogs.map(d => `"${[d.title, ...d.texts].join(' | ').replace(/\s+/g, ' ').slice(0, 300)}"`).join(' và ')}` : ''}`);
+        }
       }
     },
     // In bằng bảng In của ứng dụng. Trả về false khi máy không có máy in PDF của Windows.

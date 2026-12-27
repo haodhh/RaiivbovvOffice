@@ -6,6 +6,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
 import { answer } from './app_suite.mjs';
 import { closeFile, homePage, positions, realTools, run } from './app_tools.mjs';
@@ -22,12 +23,23 @@ async function suite(o, t) {
   if (!plan) { t.say(problem); return 2; }
   const book = new Book(o.out, { suite: 'untrusted', profile: o.profile, plan, say: t.say }), judge = out => t.python('report.py', 'judge', out), limits = t.catalog.untrusted;
   const hits = [], server = http.createServer((q, r) => { hits.push(q.url); r.writeHead(200, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' }); r.end('ok'); });
-  let running = false, error = null, watch;
+  const pipes = [], some = (process.env.RBV_ONLY || '').split(',').filter(Boolean), pick = list => some.length ? list.filter(n => some.includes(n)) : list;   // lúc sửa lỗi thì chạy vài tệp, các mục khác thành thiếu
+  let running = false, error = null;
   try {
     if (await t.isRunning()) throw new Error('RaiivbovvOffice đang mở, hãy đóng rồi chạy lại');
     await new Promise(ok => server.listen(0, '127.0.0.1', ok));
-    const url = `http://127.0.0.1:${server.address().port}`, folder = path.resolve(o.out, 'tep'), made = answer(t.python('untrusted_files.py', folder, url), 'untrusted_files.py').value;
+    const pipe = `rbv-${process.pid}`, url = `http://127.0.0.1:${server.address().port}`, folder = path.resolve(o.out, 'tep'), made = answer(t.python('untrusted_files.py', folder, url, pipe), 'untrusted_files.py').value;
     if (!made) throw new Error('không tạo được tệp thử');
+    // Mỗi tệp trên "thư mục mạng" là một ống của Windows: ai mở \\\\127.0.0.1\\pipe\\... thì ống ấy có khách
+    for (const name of [...made.pipes, 'doi-chung']) {
+      const s = net.createServer(c => { hits.push(`thư mục mạng, ${name}`); c.on('error', () => {}); c.end(); });
+      await new Promise((ok, bad) => { s.once('error', bad); s.listen(`\\\\.\\pipe\\${pipe}\\${name}`, ok); });
+      pipes.push(s);
+    }
+    await fs.promises.stat(`\\\\127.0.0.1\\pipe\\${pipe}\\doi-chung`).catch(() => {});
+    await sleep(300);
+    const share = hits.some(h => h.endsWith('doi-chung'));
+    book.add('untrusted.control.share', share ? 'PASS' : 'BLOCKED', { reason: share ? undefined : 'mở ống qua địa chỉ mạng mà không thấy khách nào' });
     await t.start();
     running = true;
     const home = await homePage();
@@ -85,19 +97,19 @@ async function suite(o, t) {
       r.page.close();
     }
 
-    for (const name of limits.remote) {
+    for (const name of pick([...limits.remote, ...limits.share])) {
       const r = await look(name, false), run = (await t.desk().ask({ do: 'windows' })).windows.filter(w => /notepad/i.test(w.class)).length;
       const got = [...new Set(r.hits)];
       book.add(`untrusted.${name}`, got.length || run ? 'FAIL' : !r.state.loaded && !r.said.length ? 'BLOCKED' : 'PASS', { reason: got.length ? `đã gọi ${got.join(', ')}` : run ? 'đã mở chương trình khác' : !r.state.loaded && !r.said.length ? 'tệp không mở được nên chưa kết luận' : undefined, actual: { opened: !!r.state.loaded, said: r.said, hits: got } });
       await leave(r);
     }
-    for (const name of limits.macro) {
+    for (const name of pick(limits.macro)) {
       const r = await look(name, false), text = r.page && r.state.loaded ? await r.page.eval(`(() => { const a = Asc.editor; if (a.wbModel) return a.wbModel.getActiveWs().getRange2('A1').getValue(); const d = a.WordControl.m_oLogicDocument; return d.Slides ? 'trang ' + d.Slides.length : d.GetAllParagraphs({ All: true }).map(p => p.GetText()).join(' '); })()`, J).catch(e => e.message) : '';
       const ran = text.includes(made.ran) || text === 'trang 2', asks = r.said.some(s => /macro/i.test(s));
       book.add(`untrusted.${name}`, r.hits.length || ran ? 'FAIL' : !asks ? 'BLOCKED' : 'PASS', { reason: r.hits.length ? `macro đã gọi ${r.hits.join(', ')}` : ran ? 'macro đã sửa tài liệu' : !asks ? 'không thấy ứng dụng hỏi về macro, có thể nó không nhận ra macro' : undefined, actual: { said: r.said, text: String(text).slice(0, 80) } });
       await leave(r);
     }
-    for (const name of limits.broken) {
+    for (const name of pick(limits.broken)) {
       const r = await look(name, true), late = r.seconds > limits.seconds - 1 && !r.state.loaded && !r.said.length;
       await leave(r);
       const other = await alive().catch(() => false);
@@ -107,6 +119,7 @@ async function suite(o, t) {
     }
 
     // Mật khẩu
+    if (!some.length) {
     const locked = path.join(folder, 'khóa.docx'), lock = t.python('protect.py', 'lock', o.app, path.join(o.samples, t.catalog.samples.docx), locked, SECRET);
     if (lock.status !== 0) for (const id of ['untrusted.wrong', 'untrusted.keep']) book.add(id, 'BLOCKED', { reason: lock.out.trim() });
     else {
@@ -133,12 +146,13 @@ async function suite(o, t) {
       await leave(r);
       book.add('untrusted.keep', why ? 'FAIL' : 'PASS', { reason: why || undefined });
     }
+    }
     safe.close();
     const closed = await t.close();
     running = false;
     book.add('untrusted.close', closed.closed || closed.asks ? 'PASS' : 'FAIL', { reason: closed.closed || closed.asks ? undefined : `còn ${closed.left} tiến trình` });
   } catch (e) { error = e; }
-  finally { if (running) await t.close().catch(() => {}); server.close(); server.closeAllConnections?.(); clearInterval(watch); }
+  finally { if (running) await t.close().catch(() => {}); server.close(); server.closeAllConnections?.(); for (const s of pipes) s.close(); }
   return book.finish(judge, error);
 }
 
