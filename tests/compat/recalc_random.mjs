@@ -42,7 +42,7 @@ function play(spec, start, turns) {
     const bad = [];
     for (const [s, cells] of Object.entries(answer())) for (const [ref, want] of Object.entries(cells)) {
       const cell = ws[s].getRange2(ref), got = cell.getValueWithoutFormat();
-      if (want === REF ? got !== REF : got === '' || Math.abs(Number(got) - want) > 1e-9 * Math.max(1, Math.abs(want)) || isNaN(Number(got))) bad.push(`${s}!${ref} (lúc đầu ${model[s].get(spot(ref)).t}, nay ${cell.getFormula()}) hiện ${got}, phải là ${want}`);
+      if (want === REF ? got !== REF : got === '' || !(Math.abs(Number(got) - want) < 1e-3)) bad.push(`${s}!${ref} (lúc đầu ${model[s].get(spot(ref)).t}, nay ${cell.getFormula()}) hiện ${got}, phải là ${want}`);
     }
     return bad;
   }

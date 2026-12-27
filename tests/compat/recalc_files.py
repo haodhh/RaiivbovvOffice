@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "m0")]
 from corpus.ooxml import HEAD  # noqa: E402
 from corpus.sheets import DAY, WHOLE, Book, E, F, plain, serial  # noqa: E402
+from near import near  # noqa: E402
 
 D = datetime.date
 NA = E("#N/A")
@@ -218,7 +219,7 @@ def same(want, got):
         return got == want["error"]
     if want is None or isinstance(want, str):
         return (got if got is not None else "") == (want or "")
-    return isinstance(got, (int, float)) and not isinstance(got, bool) and abs(got - want) <= 1e-9 * max(1, abs(want))
+    return near(want, got)
 
 
 def formulas(path):

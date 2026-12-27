@@ -13,6 +13,9 @@ import sys
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "m0"))
+from near import near, number  # noqa: E402
+
 ROWS, DATA, COLS = 24, 5, 26
 SHEETS = ("Một", "Hai")
 OOXML = "http://schemas.openxmlformats.org/"
@@ -116,7 +119,7 @@ def check(path, answer):
     for sheet, cells in json.loads(Path(answer).read_text(encoding="utf-8")).items():
         for ref, want in cells.items():
             got = wb[sheet][ref].value
-            if got != want and not (isinstance(got, (int, float)) and isinstance(want, (int, float)) and abs(got - want) <= 1e-9 * max(1, abs(want))):
+            if not (near(want, got) if number(want) else got == want):
                 out.append(f"{sheet}!{ref}: có {got!r}, phải là {want!r}")
     return out
 

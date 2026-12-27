@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { closeFile, goTo, python, realTools } from '../m0/app_tools.mjs';
 import { Page } from '../m0/cdp.mjs';
+import { differs, someCells } from '../m0/compare.mjs';
 
 const [app, out, ...rest] = process.argv.slice(2), sleep = ms => new Promise(r => setTimeout(r, ms)), J = 'main/index', at = rest.indexOf('--only'), only = at < 0 ? '' : rest[at + 1];
 if (!out) { console.log('node tests/compat/recalc.mjs <thư mục cài> <thư mục kết quả> [--only tên] [--hidden]'); process.exit(2); }
@@ -16,13 +17,10 @@ if (made.status) { console.log(made.err || made.out); process.exit(2); }
 const list = JSON.parse(made.out).filter(b => !only || b.name.startsWith(only));
 
 // Giá trị đang có ở những ô này, đọc thẳng từ sổ đang mở
-const read = (page, cells) => page.eval(`(() => { const wb = Asc.editor.wbModel, out = {};
-  for (const [s, refs] of Object.entries(${JSON.stringify(cells)})) { const ws = wb.getWorksheetByName(s); out[s] = {}; for (const r of refs) out[s][r] = ws ? ws.getRange2(r).getValueWithoutFormat() : 'mất trang'; }
-  return out; })()`, J);
-const same = (want, got) => typeof want === 'number' ? got !== '' && Math.abs(Number(got) - want) <= 1e-9 * Math.max(1, Math.abs(want)) : got === (want === null ? '' : want.error ?? want);
+const read = (page, cells) => page.eval(someCells(cells), J);
 async function look(page, state, when) {
   const got = await read(page, Object.fromEntries(Object.entries(state).map(([s, c]) => [s, Object.keys(c)]))), bad = [];
-  for (const [s, cells] of Object.entries(state)) for (const [r, want] of Object.entries(cells)) if (!same(want, got[s][r])) bad.push(`${s}!${r} hiện ${JSON.stringify(got[s][r])}, phải là ${JSON.stringify(want?.error ?? want)}`);
+  for (const [s, cells] of Object.entries(state)) for (const [r, want] of Object.entries(cells)) { const why = differs(want, got[s][r]); if (why) bad.push(`${s}!${r} ${why}`); }
   if (bad.length) throw new Error(`${when}: ${bad.length} ô sai\n        ${bad.slice(0, 12).join('\n        ')}`);
 }
 async function open(file) {

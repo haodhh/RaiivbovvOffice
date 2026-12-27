@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import content  # noqa: E402
+from near import near  # noqa: E402
 
 
 def paragraphs(source):
@@ -63,7 +64,7 @@ def compare_sheets(source, wps):
             if value is None:
                 out.append((where, "ứng dụng phải lưu sẵn giá trị của công thức", None))
             elif value[0] in ("number", "bool"):
-                if not isinstance(seen, (int, float)) or abs(float(seen) - float(value[1])) > 1e-6 * max(1, abs(float(value[1]))):
+                if not near(float(value[1]), float(seen) if isinstance(seen, bool) and value[0] == "bool" else seen):
                     out.append((where, value[1], seen))
             elif content.flat(str(value[1])) != content.flat(str(seen)):
                 out.append((where, value[1], seen))

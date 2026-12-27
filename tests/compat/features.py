@@ -24,6 +24,7 @@ from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "m0"))
 from content import A, P, R, W, Package, Unreadable, flat  # noqa: E402
+from near import near, number  # noqa: E402
 
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
@@ -843,8 +844,8 @@ ANY_ORDER = {"heads", "fields", "bookmarks", "alts", "protected", "options"}
 
 
 def same(a, b):
-    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
-        return abs(a - b) <= max(1e-9, abs(a) * 1e-9)
+    if number(a) and number(b):
+        return near(a, b)
     if isinstance(a, str) and isinstance(b, str):
         return unicodedata.normalize("NFC", a) == unicodedata.normalize("NFC", b)
     if isinstance(a, list) and isinstance(b, list):
