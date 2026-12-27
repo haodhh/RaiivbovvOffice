@@ -6,7 +6,7 @@ Ngày 27/12/2026. Tình trạng: đang áp dụng.
 
 RaiivbovvOffice không giữ mã của Euro-Office trong kho này. Mỗi lần dựng lấy mã gốc đúng commit đã ghim rồi áp phần khác biệt lên.
 Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một giờ, còn gói dựng sẵn thì tải vài phút. Trước nay công cụ cấm sửa
-`core` hoàn toàn. Tới nay đã gặp tám lỗi, và một trong số đó chỉ sửa được trong `core`.
+`core` hoàn toàn. Tới nay đã gặp chín lỗi, và một trong số đó chỉ sửa được trong `core`.
 
 | Lỗi | Sửa ở đâu |
 |---|---|

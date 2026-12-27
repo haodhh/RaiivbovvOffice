@@ -94,7 +94,8 @@ jobs:
           $env:EO_CORE_CACHE = 'require'
           $said = python D:\core\scripts\core_package.py fetch --core D:\core --platform windows-x64 --product desktop --dest D:\cu 2>&1 | Out-String
           Write-Host $said
-          if ($LASTEXITCODE -ne 1 -or $said -notmatch 'no prebuilt core' -or (Test-Path D:\cu)) { throw 'gói cũ vẫn được nhận cho mã đã vá' }
+          if ($LASTEXITCODE -ne 1 -or $said -notmatch "no windows-x64/desktop package for tree $env:TREE" -or (Test-Path D:\cu)) { throw 'gói cũ vẫn được nhận cho mã đã vá' }
+          exit 0  # mã 1 ở trên là điều phải có, đừng để nó thành mã của bước này
       - uses: cygwin/cygwin-install-action@006ad0b0946ca6d0a3ea2d4437677fa767392401 # v4
         with:
           install-dir: C:\cygwin64
