@@ -105,6 +105,21 @@ def sheet(book, name, widths, title="", last="", turn="portrait", titles="", fit
     return s
 
 
+def numbers(s, *areas, least="", what="số"):
+    """Ô chỉ nhận số. Gõ 3.500.000đ hay 3 triệu thì ô thành chữ, các phép cộng bỏ qua nó mà không báo gì."""
+    for a in areas:
+        if least != "":
+            s.allow(a, "decimal", least, op="greaterThanOrEqual", error=f"Ô này chỉ nhận {what} từ {least} trở lên, không kèm chữ")
+        else:
+            s.allow(a, "decimal", "-1000000000000000", "1000000000000000", op="between", error=f"Ô này chỉ nhận {what}, không kèm chữ")
+
+
+def days(s, *areas):
+    """Ô chỉ nhận ngày. Ngày gõ sai dạng thành chữ, và chữ thì luôn được coi là sau mọi ngày."""
+    for a in areas:
+        s.allow(a, "date", "36526", op="greaterThanOrEqual", error="Nhập ngày theo dạng ngày/tháng/năm, ví dụ 05/01/2027")
+
+
 # Đọc số tiền thành chữ bằng công thức thường, đặt ở một trang phụ đã ẩn. Người nhận mở bằng chương trình bảng tính nào cũng thấy đúng, không cần macro hay hàm riêng
 DIGIT = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"]
 UNITS = ["", " nghìn", " triệu", " tỷ", " nghìn tỷ"]
@@ -126,6 +141,8 @@ def group_words(n, full):
 def words(n, unit="đồng"):
     """Số tiền thành chữ, tính riêng bằng Python để làm đáp án cho công thức."""
     n = round(n)
+    if abs(n) >= TOO_MUCH:
+        return NO_WORDS
     sign_, n, parts, high = "âm " if n < 0 else "", abs(n), [], False
     for i in range(4, -1, -1):
         g = n // 1000 ** i % 1000
@@ -138,8 +155,14 @@ def words(n, unit="đồng"):
     return out[0].upper() + out[1:] + "."
 
 
+TOO_MUCH, NO_WORDS = 10 ** 15, "Số quá lớn, hãy tự viết bằng chữ."
+
+
 def say_money(book, source, amount, name="Đọc số", unit="đồng"):
-    """Thêm trang phụ đọc số ở ô source (kèm tên trang). Trả về công thức lấy kết quả và chữ phải ra."""
+    """Thêm trang phụ đọc số ở ô source (kèm tên trang). Trả về công thức lấy kết quả và chữ phải ra.
+
+    Không dùng MOD: chương trình đời cũ báo lỗi khi số bị chia lớn hơn số chia hơn 134 triệu lần.
+    """
     s = book.sheet(name, "hidden")
     s.widths = {1: 14, 2: 10, 3: 8, 4: 8, 5: 8, 6: 34, 7: 40}
     n, high = abs(round(amount)), False
@@ -157,10 +180,10 @@ def say_money(book, source, amount, name="Đọc số", unit="đồng"):
         said = group_words(g, high) if g else ""
         unit_ = UNITS[i] if i != 4 else (" nghìn" if n // 10 ** 9 % 1000 else " nghìn tỷ")
         shown = f'" {UNITS[i].strip()}"' if i and i != 4 else '""' if not i else 'IF(B4>0," nghìn"," nghìn tỷ")'
-        s.row(r, [10 ** (3 * i), F(f"MOD(INT($C$1/A{r}),1000)", g), F(f"INT(B{r}/100)", g // 100), F(f"MOD(INT(B{r}/10),10)", g // 10 % 10), F(f"MOD(B{r},10)", g % 10),
+        s.row(r, [10 ** (3 * i), F(f"INT($C$1/A{r})-1000*INT($C$1/(1000*A{r}))", g), F(f"INT(B{r}/100)", g // 100), F(f"INT(B{r}/10)-10*C{r}", g // 10 % 10), F(f"B{r}-10*INT(B{r}/10)", g % 10),
                   F(f'IF(B{r}=0,"",TRIM({hundred}&{ten}&{one}))', said), F(f'IF(B{r}=0,"",F{r}&{shown}&" ")', f"{said}{unit_} " if g else "")])
         high = high or bool(g)
-    line = f'IF(B1<0,"âm ","")&IF(C1=0,"không ",G3&G4&G5&G6&G7)&"{unit}"&IF(AND(C1>0,MOD(C1,1000)=0)," chẵn","")&"."'
+    line = f'IF(C1>={TOO_MUCH},"{NO_WORDS}",IF(B1<0,"âm ","")&IF(C1=0,"không ",G3&G4&G5&G6&G7)&"{unit}"&IF(AND(C1>0,B7=0)," chẵn","")&".")'
     small = words(amount, unit)
     s.row(9, ["Kết quả", F(line, small[0].lower() + small[1:])])
     return f"UPPER(LEFT('{name}'!B9,1))&MID('{name}'!B9,2,400)", small
