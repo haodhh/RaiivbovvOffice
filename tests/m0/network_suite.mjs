@@ -117,10 +117,12 @@ export async function runNetwork(o, t) {
       }
       const of = key => found?.phases.find(p => p.name === key), c = of('control');
       const heard = !!c && c.controls.some(x => x.startsWith('tcp')) && c.controls.some(x => x.startsWith('dns'));
-      const sent = c && Object.entries(c.sent), named = c && Object.keys(c.names).includes(OUTSIDE);
+      // Chromium hỏi tên máy qua dịch vụ của Windows, hoặc tự gửi gói tới máy chủ DNS (cổng 53). Cả hai đều phải thấy được
+      const sent = c ? Object.entries(c.sent) : [], raw = sent.filter(([k]) => /:53$/.test(k)), data = sent.filter(([k]) => !/:53$/.test(k));
+      const named = !!c && (Object.keys(c.names).includes(OUTSIDE) || raw.length > 0), seen = heard && data.length > 0 && named;
       const add = (id, status, detail) => { if (!book.has(id)) book.add(id, status, detail); };
       add('network.trace', heard ? 'PASS' : 'BLOCKED', { reason: heard ? undefined : why || `chỉ thấy: ${c?.controls.join(', ') || 'không gì cả'}`, actual: found && { events: found.events, processes: found.processes } });
-      add('network.outside', heard && sent.length && named ? 'PASS' : 'BLOCKED', { reason: heard && sent.length && named ? undefined : why || 'không thấy yêu cầu đã cố ý gửi ra ngoài', actual: sent?.slice(0, 3).map(([k, v]) => `${k}: ${v} byte`) });
+      add('network.outside', seen ? 'PASS' : 'BLOCKED', { reason: seen ? undefined : why || `không thấy yêu cầu đã cố ý gửi ra ngoài. Dữ liệu: ${data.map(([k]) => k).join(', ') || 'không'}. Hỏi tên: ${named ? 'có' : 'không'}`, actual: sent.slice(0, 4).map(([k, v]) => `${k}: ${v} byte`) });
       for (const key of ['new.start', 'new.tour', 'new.work', 'new.idle', 'old.start']) {
         const p = of(key), id = `network.${key}`;
         if (!heard || !p) { add(id, 'BLOCKED', { reason: why || (heard ? 'giai đoạn này chưa chạy' : 'nguồn đo không thấy yêu cầu đối chứng') }); continue; }

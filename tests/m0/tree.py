@@ -14,8 +14,9 @@ import re
 import sys
 from pathlib import Path
 
-# Những thứ chỉ bản cài mới có: chương trình gỡ và dữ liệu của nó
-INSTALLER_ONLY = re.compile(r"unins\d+\.(exe|dat|msg)|(.*/)?(vc_redist|desktopeditors\.VisualElementsManifest).*", re.I)
+# Những thứ chỉ bản cài mới có: chương trình gỡ và dữ liệu của nó, dấu cho biết bản này đến từ bộ cài. sdk-all.cache do ứng
+# dụng tự tạo ở lần chạy đầu (bước cuối của bộ cài mở ứng dụng), để những lần sau nạp nhanh hơn
+INSTALLER_ONLY = re.compile(r"unins\d+\.(exe|dat|msg)|(.*/)?(vc_redist|desktopeditors\.VisualElementsManifest).*|converter/package\.config|editors/sdkjs/\w+/sdk-all\.cache", re.I)
 
 
 def listing(folder):

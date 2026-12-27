@@ -18,9 +18,10 @@ if ($Off) {
     'da bo chan'; exit 0
 }
 if (-not $On) { 'can -On hoac -Off'; exit 2 }
-$off = @(Get-NetFirewallProfile | Where-Object { "$($_.Enabled)" -ne 'True' } | ForEach-Object { $_.Name })
-if ($off) { Set-Content -LiteralPath $was -Value $off; foreach ($p in $off) { Set-NetFirewallProfile -Name $p -Enabled True -DefaultOutboundAction Allow } }
+# Không đặt tên biến là $off: PowerShell không phân biệt hoa thường nên đó chính là tham số -Off
+$asleep = @(Get-NetFirewallProfile | Where-Object { "$($_.Enabled)" -ne 'True' } | ForEach-Object { $_.Name })
+if ($asleep) { Set-Content -LiteralPath $was -Value $asleep; foreach ($p in $asleep) { Set-NetFirewallProfile -Name $p -Enabled True -DefaultOutboundAction Allow } }
 $programs = @(Get-ChildItem -LiteralPath $App -Recurse -Filter *.exe)
 foreach ($p in $programs) { New-NetFirewallRule -DisplayName "RaiivbovvOffice $($p.Name)" -Group $group -Direction Outbound -Action Block -Program $p.FullName -Profile Any | Out-Null }
-"da chan $($programs.Count) chuong trinh$(if ($off) { ", bat tuong lua $($off -join ', ')" })"
+"da chan $($programs.Count) chuong trinh$(if ($asleep) { ", bat tuong lua $($asleep -join ', ')" })"
 exit 0

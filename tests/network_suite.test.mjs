@@ -56,6 +56,20 @@ test('đủ và yên: đạt, wpad được nêu riêng, hồ sơ và tường l
   assert.ok(r.calls.includes('block-Off') && r.calls.at(-1) === 'profile-Restore');
 });
 
+test('Chromium tự hỏi tên máy qua cổng 53: vẫn là thấy được, nhưng chỉ hỏi tên thì chưa đủ', async () => {
+  const seen = data => ({ events: (name, t, at, asked, row) => name === 'control' ? [row(t, 'tcp-gui', '127.0.0.1', 5000, 9), row(t, 'dns', asked), row(t, 'udp-gui', '168.63.129.16', 53, 162), ...(data ? [row(t, 'tcp-gui', '2.3.4.5', 80, 361)] : [])] : [] });
+  assert.equal((await go(seen(true))).of('outside').status, 'PASS');
+  const r = await go(seen(false));
+  assert.equal(r.of('outside').status, 'BLOCKED');
+  assert.match(r.of('outside').reason, /Dữ liệu: không/);
+});
+
+test('gói hỏi tên gửi thẳng tới máy chủ DNS ở giai đoạn phải yên: không đạt', async () => {
+  const r = await go({ events: (name, t, at, asked, row) => name === 'control' ? [row(t, 'tcp-noi', '127.0.0.1', 5000), row(t, 'dns', asked), row(t, 'udp-gui', '8.8.8.8', 53, 40), row(t, 'tcp-gui', '2.3.4.5', 80, 99)] : name === 'new.start' ? [row(t, 'udp-gui', '8.8.8.8', 53, 40)] : [] });
+  assert.equal(r.of('new.start').status, 'FAIL');
+  assert.equal(r.code, 1);
+});
+
 test('nguồn đo không thấy đối chứng: không giai đoạn nào được coi là yên', async () => {
   const r = await go({ events: () => [] });
   assert.equal(r.code, 3);
