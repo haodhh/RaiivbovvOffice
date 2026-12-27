@@ -38,6 +38,12 @@ dựng ghi khi đưa từng thứ vào tệp; giá trị công thức do Python 
     python tests/compat/render.py <bộ mẫu> <kết quả> <hình> --with soffice           so hình từng trang do LibreOffice vẽ
     python tests/compat/render.py <bộ mẫu> <kết quả> <hình> --with app=<thư mục cài>   như trên, do bộ chuyển của bản đang thử vẽ
 
+    python tests/compat/ledger.py audit <bộ mẫu> <kết quả> [--scope full]            lượt đó có làm đủ không: đủ mẫu, đúng mã băm, đủ số lần sửa, đủ tệp ra
+
+`roundtrip.mjs` tự gọi `ledger.py` trước và sau khi chạy. Thiếu một mẫu, một lần sửa hay một tệp lưu ra thì mã thoát khác 0 và tên nó được in ra. Trong bộ mẫu có
+tệp chỉ mở, tệp sửa một lần và tệp sửa hai lần; mỗi lượt đếm lại từng loại từ đáp án. Chạy một phần bằng `--only` luôn có mã 3 vì đó chỉ là chẩn đoán.
+`--scope full` đòi đủ 120 tệp chính, kể cả tệp thật.
+
 Khi so hình, chuẩn là tệp gốc được `edit.py` sửa thẳng trong XML đúng như thao tác đã làm trong ứng dụng. Nhờ vậy hai bản phải giống hệt nhau, và trang nào khác
 là do việc lưu. `known.json` liệt kê những lỗi đã biết kèm mã việc; lượt thử chỉ đạt khi không có lỗi nào ngoài danh sách, và khi lỗi đã sửa thì phải bỏ nó đi.
 

@@ -3,13 +3,15 @@
 """So hình từng trang của tệp mà ứng dụng đã lưu với tệp gốc được sửa thẳng trong XML (edit.py), do cùng một bộ vẽ vẽ ra.
 
     python tests/compat/render.py <thư mục mẫu> <thư mục kết quả của roundtrip.mjs> <kết quả> --with soffice[=đường dẫn] | app=<thư mục cài>
-        [--only DOCX-01,XLSX] [--jobs 4] [--dpi 150]
+        [--only DOCX-01,XLSX] [--rest "so ở đâu"] [--jobs 4] [--dpi 150]
 
 soffice: LibreOffice đổi hai tệp sang PDF. Nó không chung mã nguồn với ứng dụng, nên nói lên điều người nhận thấy, kể cả những thứ mà bộ chuyển của ứng
 dụng vẽ giống nhau vì nó không biết tới, như viền kép. Chiều cao hàng do ứng dụng đo lại có thể khác vài phần mười điểm, nên ở đây không so từng điểm ảnh
 mà so từng chữ, vị trí, trang, hình và số nét vẽ. app: bộ chuyển của chính bản đang thử, so từng điểm ảnh.
 PDF thì không đổi, PDFium vẽ thẳng. Trang nào khác thì khoanh vùng khác, ghi ở bao-cao.html kèm hai hình cạnh nhau để người duyệt xem.
-Kết quả: hinh.json. Mã 1 khi có trang thiếu, thừa, đổi khổ hoặc khác hình, trừ những tệp mà known.json ghi là lỗi đã biết.
+Kết quả: hinh.json. Mã 1 khi có trang thiếu, thừa, đổi khổ hoặc khác hình, trừ những tệp mà known.json ghi là lỗi đã biết; và khi một tệp phải có bản đã sửa
+mà không có: mất sau lần lưu, hoặc vòng thử của nó hỏng. Mẫu chỉ mở, không sửa thì được đếm riêng. Chỉ so một phần bằng --only thì mã là 3, trừ khi --rest nói
+phần còn lại được so ở đâu.
 """
 import argparse
 import io
@@ -27,6 +29,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "m0")]
 import edit  # noqa: E402
+import ledger  # noqa: E402
 
 FAR = 60           # hai điểm ảnh lệch hơn ngần này trên 255 thì tính là khác
 ENOUGH = 3         # số điểm khác tối thiểu trong một ô 12x12 để ô đó được khoanh
@@ -89,12 +92,19 @@ def draw(doc, number, dpi):
 
 
 def draw_page(path, number, dpi):
-    """Hình của một trang, trang trắng nếu tệp không có trang đó."""
-    from PIL import Image
+    """Hình của một trang. Tệp không có trang đó thì là tờ trắng gạch chéo."""
+    from PIL import Image, ImageDraw
     with ONE:
         doc = open_pdf(path)
         try:
-            return draw(doc, number - 1, dpi)[1] if number <= len(doc) else Image.new("RGB", (100, 100), "white")
+            if number <= len(doc):
+                return draw(doc, number - 1, dpi)[1]
+            w, h = doc[0].get_size() if len(doc) else (595, 842)     # không có trang này: tờ trắng cùng khổ, có gạch chéo
+            blank = Image.new("RGB", (round(w * dpi / 72), round(h * dpi / 72)), "white")
+            pen = ImageDraw.Draw(blank)
+            pen.line([(0, 0), blank.size], fill=(220, 30, 30), width=3)
+            pen.line([(0, blank.height), (blank.width, 0)], fill=(220, 30, 30), width=3)
+            return blank
         finally:
             doc.close()
 
@@ -250,6 +260,26 @@ def compare_words(want, got, across, down):
     return found
 
 
+def pages_of(path):
+    with ONE:
+        doc = open_pdf(path)
+        try:
+            return len(doc)
+        finally:
+            doc.close()
+
+
+def pictured(found, counts, limit=6):
+    """Những trang cần chụp để người duyệt xem: trang có chỗ khác trước, và khi số trang khác nhau thì cả trang cuối của từng bản."""
+    pages = sorted({p for p, _, _ in found if p})[:limit - 2 if counts[0] != counts[1] else limit]
+    return sorted({*pages, *(counts if counts[0] != counts[1] else ())}) or [1]
+
+
+def boxes_on(found, page, dpi):
+    """Khung của từng chỗ khác trên một trang, đổi từ điểm in ra điểm ảnh."""
+    return [[v * dpi / 72 for v in box] for number, _, boxes in found if number == page for box in boxes]
+
+
 def covered(pdf, answer, times):
     """Chỗ không so trong PDF: {trang: [vùng]}. Gồm chữ mà thao tác sửa thêm vào, và ô điền cùng biểu tượng ghi chú, là những thứ mỗi trình đọc tự vẽ theo
     kiểu của mình. Giá trị của chúng do features.py so."""
@@ -295,6 +325,7 @@ def main(argv):
     ap.add_argument("out", type=Path)
     ap.add_argument("--with", dest="tool", required=True)
     ap.add_argument("--only", default="")
+    ap.add_argument("--rest", default="", help="phần không nằm trong --only được so ở đâu")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--dpi", type=int, default=150)              # thấp hơn thì dấu ngã, dấu nặng của cỡ chữ 12 chỉ còn một hai điểm ảnh
     a = ap.parse_args(argv)
@@ -305,13 +336,24 @@ def main(argv):
     results = json.loads((a.done / "ket-qua.json").read_text(encoding="utf-8"))
     known = json.loads((HERE / "known.json").read_text(encoding="utf-8"))
     a.out.mkdir(parents=True, exist_ok=True)
-    work = []
-    for r in results:
-        if only and not any(r["id"].startswith(k) for k in only):
+    work, lost, still, rest = [], [], [], []
+    plan, by_id = {f["id"]: f for f in ledger.plan(a.samples)["files"]}, {r["id"]: r for r in results}
+    for key, f in plan.items():
+        if only and not any(key.startswith(k) for k in only):
+            rest.append(key)
             continue
-        saved, times = a.done / "tep" / r["file"], sum("diffs" in x for x in r["rounds"])
-        if saved.is_file() and times and not any("error" in x for x in r["rounds"]):
-            work.append((listed[r["id"]], saved, times))
+        r = by_id.get(key)
+        saved, times = a.done / "tep" / f["file"], sum("diffs" in x for x in r["rounds"]) if r else 0
+        if not f["edits"]:
+            still.append(key)
+        elif not r:
+            lost.append((key, f["file"], "vòng thử không chạy tệp này"))
+        elif any("error" in x for x in r["rounds"]) or not times:
+            lost.append((key, f["file"], "vòng thử hỏng nên không có bản để so"))
+        elif not saved.is_file():
+            lost.append((key, f["file"], "tệp lưu ra không còn"))
+        else:
+            work.append((listed[key], saved, times))
 
     def one(job):
         entry, saved, times = job
@@ -338,9 +380,14 @@ def main(argv):
                     raise RuntimeError(f"không đổi được {', '.join(missing)}: {said}")
             if kind == "soffice" and entry["kind"] != "pdf":
                 row["found"] = compare_words(want, got, *((3, 14) if entry["kind"] == "xlsx" else (1.5, 3)))
-                shown = [(p, *(draw_page(f, p, a.dpi) for f in (want, got)), [[v * a.dpi / 72 for v in b] for _, _, boxes in row["found"] for b in boxes if _ == p]) for p in sorted({p for p, _, _ in row["found"] if p})[:3]]
+                row["pages"] = [pages_of(want), pages_of(got)]
+                shown = [(p, *(draw_page(f, p, a.dpi) for f in (want, got)), boxes_on(row["found"], p, a.dpi)) for p in pictured(row["found"], row["pages"])] if row["found"] else []
             else:
                 row["found"], shown = compare(want, got, a.dpi, hide, password)
+                if kind == "app" and entry["kind"] != "pdf":
+                    row["pages"] = [pages_of(want), pages_of(got)]
+                    have = {p for p, *_ in shown}
+                    shown += [(p, *(draw_page(f, p, a.dpi) for f in (want, got)), []) for p in (row["pages"] if row["pages"][0] != row["pages"][1] else ()) if p not in have]
             from PIL import ImageDraw
             for page, x, y, boxes in shown:
                 for name, image in (("chuan", x), ("luu", y)):
@@ -355,10 +402,24 @@ def main(argv):
         return row
     with ThreadPoolExecutor(a.jobs) as pool:
         rows = list(pool.map(one, work))
+    for key, file, why in lost:                                       # phải có bản để so mà không có: mất tệp cũng là một kiểu khác
+        print(f"KHÁC  {key} {file}\n        {why}")
+        rows.append({"id": key, "file": file, "found": [(0, why, [])], "images": []})
     (a.out / "hinh.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     report(rows, a.out, "LibreOffice" if kind == "soffice" else "bộ chuyển của ứng dụng")
-    print(f"{sum(not r['found'] for r in rows)}/{len(rows)} tệp vẽ ra giống hệt")
-    return 1 if any(r["found"] and r["id"] not in known for r in rows) or not rows else 0
+    kinds = {}
+    for r in rows:
+        x = kinds.setdefault(listed[r["id"]]["kind"] + (" phụ" if listed[r["id"]].get("set") else ""), [0, 0])
+        x[0] += not r["found"]
+        x[1] += 1
+    print(f"{sum(not r['found'] for r in rows)}/{len(rows)} tệp vẽ ra giống hệt" + (": " + ", ".join(f"{k.upper()} {x}/{n}" for k, (x, n) in sorted(kinds.items())) if kinds else ""))
+    if still:
+        print(f"{len(still)} mẫu chỉ mở, không sửa, nên không có bản nào để so: {', '.join(still)}")
+    if rest:
+        print(f"{len(rest)} mẫu không so ở đây" + (f", {a.rest}" if a.rest else "") + f": {', '.join(rest)}")
+    if any(r["found"] and r["id"] not in known for r in rows):
+        return 1
+    return 3 if not rows or (rest and not a.rest) else 0
 
 
 if __name__ == "__main__":

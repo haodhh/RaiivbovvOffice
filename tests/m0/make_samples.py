@@ -2,15 +2,20 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Tạo bộ tệp mẫu cho mốc M0: python tests/m0/make_samples.py <thư mục>
 
-Nội dung đều là dữ liệu bịa. Cần openpyxl cho bảng tính; PDF được in bằng Edge.
+Nội dung đều là dữ liệu bịa. Cần openpyxl cho bảng tính; PDF được in bằng Edge. Mỗi lần chạy tạo lại cả bốn tệp rồi đọc từng tệp để
+chắc có đủ chữ và đủ trang. Mã thoát 0: đủ bốn mẫu; 1: thiếu hoặc hỏng, kèm lý do.
 """
 import datetime
+import hashlib
+import json
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 ROOT = Path(__file__).resolve().parents[2]
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 CT = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -167,19 +172,77 @@ def pdf(path):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         src = Path(d) / "p.html"
         src.write_text(page, encoding="utf-8")
-        subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--no-first-run", "--disable-sync", "--disable-features=msImplicitSignin", f"--user-data-dir={Path(d) / 'prof'}", "--no-pdf-header-footer", f"--print-to-pdf={path}", src.as_uri()], check=True, capture_output=True, timeout=60)
+        for turn in range(1, 4):
+            r = subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--no-first-run", "--disable-sync", "--disable-features=msImplicitSignin", f"--user-data-dir={Path(d) / f'prof{turn}'}", "--no-pdf-header-footer", f"--print-to-pdf={path}", src.as_uri()], check=True, capture_output=True, timeout=60)
+            # Có máy Edge trả về 0 trước khi ghi xong, có lần trả về 0 mà không ghi gì
+            last = -1
+            for _ in range(40):
+                size = path.stat().st_size if path.is_file() else -1
+                if size > 0 and size == last:
+                    return
+                last = size
+                time.sleep(0.25)
+        raise Missing(f"Edge trả về {r.returncode} ba lần mà không ghi {path.name}: {r.stderr.decode('utf-8', 'replace').strip()[-200:]}")
+
+
+class Missing(Exception):
+    pass
+
+
+# Mỗi mẫu phải đọc được và có đúng những chữ này. Tệp có mặt chưa đủ: Edge có thể ghi ra một trang trắng hay trang báo lỗi
+EXPECT = {"de-nghi-thanh-toan.docx": ["GIẤY ĐỀ NGHỊ THANH TOÁN", "1.950.000"], "bang-ke.xlsx": ["BẢNG KÊ BÁN HÀNG THÁNG 12", "=SUM(F3:F7)"], "bao-cao.pptx": ["Báo cáo kinh doanh quý 4", "Đào tạo nhân viên mới"],
+          "phieu-thu.pdf": ["PHIẾU THU TIỀN MẶT", "Trang hai: các điều khoản kèm theo phiếu thu."]}
+
+
+def faults(folder):
+    """Mẫu nào thiếu, hỏng, sai số trang hay thiếu chữ. Rỗng là đủ."""
+    import content
+    out = []
+    for name, texts in EXPECT.items():
+        path = Path(folder) / name
+        if not path.is_file():
+            out.append(f"thiếu {name}")
+            continue
+        try:
+            got = content.read(path)
+        except content.Unreadable as e:
+            out.append(f"{name} không đọc được: {e}")
+            continue
+        if got["kind"] == "pages":
+            pages = [content.flat(" ".join(p["lines"])) for p in got["pages"]]
+            if len(pages) != 2:
+                out.append(f"{name}: {len(pages)} trang, phải là 2")
+            # Chữ đầu ở trang 1, chữ sau ở trang 2
+            out += [f"{name}: trang {i + 1} thiếu “{t}”" for i, t in enumerate(texts) if t not in (pages[i] if i < len(pages) else "")]
+        else:
+            whole = json.dumps(got, ensure_ascii=False)
+            out += [f"{name}: thiếu “{t}”" for t in texts if t.lstrip("=") not in whole]
+    return out
 
 
 def main():
     out = Path(sys.argv[1]).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    docx(out / "de-nghi-thanh-toan.docx")
-    xlsx(out / "bang-ke.xlsx")
-    pptx(out / "bao-cao.pptx")
-    pdf(out / "phieu-thu.pdf")
-    for p in sorted(out.iterdir()):
-        print(f"{p.stat().st_size:8} {p.name}")
+    # Mẫu của lần trước không được đứng thay cho mẫu lần này làm không ra
+    for name in EXPECT:
+        (out / name).unlink(missing_ok=True)
+    bad = []
+    for name, make in (("de-nghi-thanh-toan.docx", docx), ("bang-ke.xlsx", xlsx), ("bao-cao.pptx", pptx), ("phieu-thu.pdf", pdf)):
+        try:
+            make(out / name)
+        except (Missing, OSError, subprocess.SubprocessError) as e:
+            bad.append(f"không tạo được {name}: {e}")
+    bad = bad or faults(out)
+    for name in EXPECT:
+        p = out / name
+        if p.is_file():
+            print(f"{p.stat().st_size:8} {hashlib.sha256(p.read_bytes()).hexdigest()[:16]} {name}")
+    for line in bad:
+        print(line)
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    main()
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main())

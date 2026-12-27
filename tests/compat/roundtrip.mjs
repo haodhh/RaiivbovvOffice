@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Ứng dụng thật mở từng tệp mẫu, sửa đúng chỗ ghi trong đáp án, lưu, đóng, rồi features.py đọc lại và so. Vòng hai mở lại, sửa chỗ khác.
-//   node tests/compat/roundtrip.mjs <thư mục cài> <thư mục mẫu do make.py tạo> <thư mục kết quả> [--only DOCX-01,XLSX] [--rounds 1|2] [--hidden]
+//   node tests/compat/roundtrip.mjs <thư mục cài> <thư mục mẫu do make.py tạo> <thư mục kết quả> [--only DOCX-01,XLSX] [--rounds 1|2] [--scope public|full] [--hidden]
 // Kết quả: ket-qua.json, mỗi tệp gồm thời gian mở, thông báo ứng dụng hiện ra, và những chỗ khác đáp án. known.json liệt kê lỗi đã biết kèm mã việc sẽ sửa.
-// Mã 1 khi có tệp không trọn vẹn ngoài danh sách đó, hoặc khi một lỗi đã biết không còn nữa mà danh sách chưa bỏ nó đi.
+// Mã 1 khi có tệp không trọn vẹn ngoài danh sách đó, hoặc khi một lỗi đã biết không còn nữa mà danh sách chưa bỏ nó đi. Mã 3 khi chưa chạy đủ: thiếu mẫu, thiếu
+// lần sửa, hoặc chỉ chạy một phần bằng --only. ledger.py lập kế hoạch và đối chiếu.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { addPdfText, closeFile, goTo, python, realTools } from '../m0/app_tools.mjs';
@@ -10,10 +12,16 @@ import { Page, targets } from '../m0/cdp.mjs';
 
 const [app, samples, out, ...rest] = process.argv.slice(2), take = (name, or) => { const i = rest.indexOf(name); return i < 0 ? or : rest[i + 1]; };
 if (!out) { console.log('cần thư mục cài, thư mục mẫu và thư mục kết quả'); process.exit(2); }
-const only = take('--only', '').split(',').filter(Boolean), rounds = +take('--rounds', 1), hidden = rest.includes('--hidden');
+const only = take('--only', '').split(',').filter(Boolean), rounds = +take('--rounds', 1), scope = ['--scope', take('--scope', 'public'), ...(only.length ? ['--only', only.join()] : [])], hidden = rest.includes('--hidden');
 const HERE = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/i, '$1')), sleep = ms => new Promise(r => setTimeout(r, ms)), J = 'main/index';
-const list = JSON.parse(fs.readFileSync(path.join(decodeURI(HERE), 'manifest.json'), 'utf8')).files.filter(e => e.sha256 && (!only.length || only.some(k => e.id.startsWith(k))) && fs.existsSync(path.join(samples, e.file)));
+const planned = python('../compat/ledger.py', 'plan', path.resolve(samples), ...scope);
+if (planned.status) { console.log(planned.err || planned.out); process.exit(2); }
+const plan = JSON.parse(planned.out), list = plan.files;
+for (const x of [...plan.missing, ...plan.wrong]) console.log(`THIẾU  ${x}`);
 const known = JSON.parse(fs.readFileSync(path.join(decodeURI(HERE), 'known.json'), 'utf8'));
+// Bản lưu và kết quả của lượt trước không được đứng thay cho lượt này
+fs.rmSync(path.join(out, 'tep'), { recursive: true, force: true });
+fs.rmSync(path.join(out, 'ket-qua.json'), { force: true });
 fs.mkdirSync(path.join(out, 'tep'), { recursive: true });
 const t = realTools({ app: path.resolve(app), out: path.resolve(out), hidden, window: take('--window', '1366x768') });
 
@@ -129,6 +137,7 @@ for (const e of list) {
     if (step && !round.error) {
       const p = python('../compat/features.py', file, '--answer', path.join(samples, `${e.id}.json`), '--after', String(n), '--json');
       try { round.diffs = JSON.parse(p.out); } catch { round.error = `đọc lại: ${(p.out + p.err).trim().slice(-400)}`; }
+      if (round.diffs) r.saved = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
     }
     r.rounds.push(round);
     step = step?.then;
@@ -145,4 +154,6 @@ const old = results.filter(r => r.known && !r.whole), done = results.filter(r =>
 console.log(`${results.filter(r => r.whole).length}/${results.length} tệp trọn vẹn; đóng ứng dụng: ${closed.closed ? 'sạch' : `còn ${closed.left} tiến trình`}`);
 for (const r of old) console.log(`Lỗi đã biết, chưa sửa: ${r.id}, ${r.known}`);
 for (const r of done) console.log(`${r.id} đã trọn vẹn: bỏ nó khỏi known.json`);
-process.exit(results.every(r => r.whole || r.known) && !done.length && closed.closed ? 0 : 1);
+const audit = python('../compat/ledger.py', 'audit', path.resolve(samples), path.resolve(out), '--rounds', String(rounds), ...scope);
+console.log(audit.out.trimEnd() || audit.err);
+process.exit(!results.every(r => r.whole || r.known) || done.length || !closed.closed ? 1 : [0, 1, 3].includes(audit.status) ? audit.status : 2);
