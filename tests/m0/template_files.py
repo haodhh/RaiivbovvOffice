@@ -120,7 +120,7 @@ def totals(pdf):
 def money(folder):
     """Mỗi số một trang ẩn riêng, đúng cách các mẫu đang làm."""
     import office
-    from corpus.sheets import Book, F
+    from papers.sheets import Book, F
     b, want = Book("Đọc số tiền", stale=True), {}
     s = b.sheet("Số tiền")
     s.widths = {1: 22, 2: 90}

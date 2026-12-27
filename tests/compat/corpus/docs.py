@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """29 tệp DOCX. Tên người, công ty, số tiền đều bịa. Mỗi hàm trả về (Doc, thao tác sửa)."""
 from . import legacy
-from .ooxml import JPEG, logo, photo, stamp
-from .sheets import Book
-from .word import Cell, Doc, R, bold, field, para, props, run
+from papers.ooxml import JPEG, logo, photo, stamp
+from papers.sheets import small_book
+from papers.word import Cell, Doc, R, bold, field, para, props, run
 
 NATION, MOTTO = "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", "Độc lập - Tự do - Hạnh phúc"
 CLAUSE = "Hai bên cam kết thực hiện đúng các điều khoản đã thỏa thuận; mọi thay đổi phải được lập thành văn bản và có chữ ký của người đại diện hợp pháp."
@@ -326,15 +326,6 @@ def ba_ngon_ngu():
     d.p("Trong câu này có từ ", run("překlad", lang="cs-CZ", i=1), " và từ ", run("translation", lang="en-US", i=1), ".", before=6)
     d.keep["langs"] = {"překlad": "cs-CZ", "translation": "en-US", "Tabulka": "cs-CZ", "Spreadsheet": "en-US"}
     return d, after("Trong câu này có từ překlad và từ translation.", again="BẢNG THUẬT NGỮ")
-
-
-def small_book(name, head, rows):
-    b = Book(name, plain=True)
-    s = b.sheet("Sheet1")
-    s.row(1, head)
-    for i, r in enumerate(rows, 2):
-        s.row(i, r)
-    return b.bytes()
 
 
 def bieu_do():

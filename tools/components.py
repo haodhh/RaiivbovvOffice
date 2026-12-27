@@ -6,7 +6,8 @@
     python tools/components.py --diff <cũ.json> <mới.json>
 
 Gồm: commit của kho này và của từng thành phần gốc, gói lõi, máy và trình biên dịch, ảnh Docker, tệp khóa phiên bản, thư viện C++ kèm số phiên bản, tệp tải về
-kèm mã băm, phiên bản ghi trong từng DLL và EXE, và một mã băm chung cho mọi tệp trong gói. Mã 1 khi --diff thấy khác.
+kèm mã băm, phiên bản ghi trong từng DLL và EXE, mã băm của từng tệp trong gói và một mã băm chung cho cả gói. Mã 1 khi --diff thấy khác. Một tệp JavaScript,
+bản dịch, mẫu hay từ điển đổi một byte cũng là khác, dù số tệp không đổi. Chỉ giờ dựng và mã lượt chạy là không tính.
 """
 import argparse
 import hashlib
@@ -103,7 +104,7 @@ def package(folder):
     native = [folder / f for f in files if f.lower().endswith((".dll", ".exe"))]
     said = versions(native)
     whole = hashlib.sha256("".join(f"{h}  {n}\n" for n, h in sorted(files.items())).encode("utf-8")).hexdigest()
-    return {"files": len(files), "sha256": whole, "binaries": {p.relative_to(folder).as_posix(): {"version": said.get(str(p), "|").split("|")[0], "product": said.get(str(p), "|").split("|")[1], "sha256": files[p.relative_to(folder).as_posix()]} for p in native}}
+    return {"files": len(files), "sha256": whole, "tree": files, "binaries": {p.relative_to(folder).as_posix(): {"version": said.get(str(p), "|").split("|")[0], "product": said.get(str(p), "|").split("|")[1], "sha256": files[p.relative_to(folder).as_posix()]} for p in native}}
 
 
 def collect(folder, source=None, downloads=()):
@@ -135,8 +136,13 @@ def flat(value, where=""):
 def diff(old, new):
     """[(chỗ, cũ, mới)], không kể giờ dựng và mã lượt chạy."""
     a, b = dict(flat(old)), dict(flat(new))
-    skip = re.compile(r"^(made|machine\.GITHUB_\w+|package\.sha256)$")
-    return [(k, a.get(k), b.get(k)) for k in sorted(a.keys() | b.keys()) if a.get(k) != b.get(k) and not skip.match(k)]
+    skip = re.compile(r"^(made|machine\.GITHUB_\w+)$")
+    out = [(k, a.get(k), b.get(k)) for k in sorted(a.keys() | b.keys()) if a.get(k) != b.get(k) and not skip.match(k)]
+    # Bản ghi đời đầu chưa có mã băm từng tệp: mã băm chung vẫn cho biết là khác, chỉ không chỉ ra được tệp nào
+    lists = [bool((d.get("package") or {}).get("tree")) for d in (old, new)]
+    if lists[0] != lists[1]:
+        out = [x for x in out if not x[0].startswith("package.tree.")] + [("package.tree", "có" if lists[0] else "chưa ghi", "có" if lists[1] else "chưa ghi")]
+    return out
 
 
 def main(argv):
@@ -152,7 +158,7 @@ def main(argv):
     if a.diff:
         found = diff(*(json.loads(p.read_text(encoding="utf-8")) for p in a.diff))
         for where, old, new in found:
-            print(f"{where}: {old} -> {new}")
+            print(f"{where}: {str(old)[:80]} -> {str(new)[:80]}")
         print(f"{len(found)} chỗ khác")
         return 1 if found else 0
     if not a.folder or not a.out:

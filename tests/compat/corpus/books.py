@@ -4,8 +4,8 @@ import calendar
 import datetime
 
 from .functions import dap_an_ham
-from .ooxml import HEAD, JPEG, logo, photo
-from .sheets import DAY, MONEY, NS, PERCENT, WHOLE, Book, E, F, Rich, col
+from papers.ooxml import HEAD, JPEG, logo, photo
+from papers.sheets import DAY, MONEY, NS, PERCENT, WHOLE, Book, E, F, Rich, col
 
 D = datetime.date
 TITLE = dict(b=1, size=16, align="center")

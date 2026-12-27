@@ -15,12 +15,12 @@ import sys
 import zipfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "compat"))
-from corpus.ooxml import HEAD, logo  # noqa: E402
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "compat"), str(Path(__file__).resolve().parents[2] / "tools" / "brand")]
+from papers.ooxml import HEAD, logo  # noqa: E402
 from corpus.pdfs import Pdf, heading  # noqa: E402
-from corpus.sheets import Book, F  # noqa: E402
-from corpus.slides import Deck  # noqa: E402
-from corpus.word import Doc, R  # noqa: E402
+from papers.sheets import Book, F  # noqa: E402
+from papers.slides import Deck  # noqa: E402
+from papers.word import Doc, R  # noqa: E402
 
 RAN = "MACRO ĐÃ CHẠY"
 

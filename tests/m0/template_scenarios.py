@@ -14,7 +14,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "brand" / "templates"), str(ROOT / "tests" / "compat")]
+sys.path[:0] = [str(ROOT / "brand" / "templates"), str(ROOT / "tools" / "brand")]
 from office import words  # noqa: E402  # có bài kiểm riêng trong test_templates.py
 
 D = datetime.date

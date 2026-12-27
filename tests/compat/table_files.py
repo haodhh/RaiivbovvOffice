@@ -14,8 +14,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "m0")]
-from corpus.sheets import DAY, WHOLE, Book, F  # noqa: E402
+sys.path[:0] = [str(HERE), str(HERE.parent / "m0"), str(HERE.parents[1] / "tools" / "brand")]
+from papers.sheets import DAY, WHOLE, Book, F  # noqa: E402
 
 GROUPS, STORES, ROWS = ["Gia vị", "Đồ uống", "Dụng cụ", "Đồ ăn", "Khác"], ["Kho A", "Kho B", "Quầy"], 60
 HEAD = ["Mã", "Tên hàng", "Nhóm", "SL", "Đơn giá", "Thành tiền", "Ngày nhập", "Nơi để", "Ghi chú"]

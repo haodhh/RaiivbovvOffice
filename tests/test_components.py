@@ -53,8 +53,34 @@ class Components(unittest.TestCase):
         (self.src / "web/package-lock.json").write_text('{"x": 1}', encoding="utf-8")
         b, new = self.make("b.json")
         found = components.diff(json.loads(a.read_text(encoding="utf-8")), new)
-        self.assertEqual(sorted(w for w, _, _ in found), ["package.binaries.editors.exe.sha256", "recipes.locks.web/package-lock.json"])
+        self.assertEqual(sorted(w for w, _, _ in found), ["package.binaries.editors.exe.sha256", "package.sha256", "package.tree.editors.exe", "recipes.locks.web/package-lock.json"])
         self.assertEqual(components.main(["--diff", str(a), str(b)]), 1)
+
+    def test_one_byte_in_any_resource_counts(self):
+        """Số tệp không đổi, chỉ một byte ở tệp không phải DLL hay EXE."""
+        for name in ("editors/web-apps/apps/x/main/locale/vi.json", "editors/sdkjs/cell/sdk-all.js", "converter/templates/VI/a.xltx", "dictionaries/vi_VN/vi_VN.dic"):
+            p = self.app / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(b"abcdef")
+        a, _ = self.make("a.json")
+        for name in ("editors/web-apps/apps/x/main/locale/vi.json", "editors/sdkjs/cell/sdk-all.js", "converter/templates/VI/a.xltx", "dictionaries/vi_VN/vi_VN.dic"):
+            (self.app / name).write_bytes(b"abcdeg")
+            b, new = self.make("b.json")
+            found = [w for w, _, _ in components.diff(json.loads(a.read_text(encoding="utf-8")), new)]
+            self.assertEqual(found, ["package.sha256", f"package.tree.{name}"])
+            self.assertEqual(components.main(["--diff", str(a), str(b)]), 1, name)
+            (self.app / name).write_bytes(b"abcdef")
+        b, _ = self.make("b.json")
+        self.assertEqual(components.main(["--diff", str(a), str(b)]), 0, "chỉ khác giờ dựng thì không phải là khác")
+
+    def test_a_record_without_the_list_of_files(self):
+        """Bản ghi của những bản dựng trước chỉ có mã băm chung. Khác thì vẫn phải nói là khác."""
+        a, old = self.make("a.json")
+        del old["package"]["tree"]
+        a.write_text(json.dumps(old), encoding="utf-8")
+        (self.app / "editors/common/a.js").write_text("z", encoding="utf-8")
+        _, new = self.make("b.json")
+        self.assertEqual([w for w, _, _ in components.diff(old, new)], ["package.sha256", "package.tree"])
 
 
 if __name__ == "__main__":

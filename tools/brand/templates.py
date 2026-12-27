@@ -19,7 +19,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "brand" / "templates"), str(ROOT / "tests" / "compat")]
+sys.path[:0] = [str(ROOT / "brand" / "templates"), str(Path(__file__).resolve().parent)]
 
 FOLDER = "desktop-apps/common/templates"
 KINDS = {"docx": ("Documents", "dotx", "wordprocessingml.document.main", "wordprocessingml.template.main"),

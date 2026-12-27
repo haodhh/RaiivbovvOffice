@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import re
+import subprocess
 import sys
 import unicodedata
 import unittest
@@ -12,7 +13,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "tools" / "brand"), str(ROOT / "brand" / "templates"), str(ROOT / "tests" / "compat")]
+sys.path[:0] = [str(ROOT / "tools" / "brand"), str(ROOT / "brand" / "templates")]
 import office  # noqa: E402
 import templates as T  # noqa: E402
 
@@ -44,6 +45,16 @@ class Templates(unittest.TestCase):
 
     def test_the_same_bytes_every_time(self):
         self.assertEqual(T.build(), self.files)
+
+    def test_product_files_need_nothing_from_the_tests_folder(self):
+        """Đổi gì trong tests thì không dựng lại sản phẩm (build.yml). Vậy mã sinh ra tệp của sản phẩm không được nằm trong đó."""
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import templates; templates.build(); print(*(m.__file__ for m in list(sys.modules.values()) if getattr(m, '__file__', None)), sep=chr(10))"
+        r = subprocess.run([sys.executable, "-X", "utf8", "-c", code, str(ROOT / "tools" / "brand")], capture_output=True, text=True, encoding="utf-8", cwd=ROOT / "docs")
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        used = [Path(line) for line in r.stdout.splitlines()]
+        self.assertTrue(any(p.name == "sheets.py" for p in used))
+        self.assertEqual([p for p in used if (ROOT / "tests") in p.parents], [])
+        self.assertIn('paths-ignore: ["**.md", "tests/**"', (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8"))
 
     def test_files_are_templates_without_a_person_in_them(self):
         for r in self.rows:

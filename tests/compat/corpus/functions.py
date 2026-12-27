@@ -7,7 +7,7 @@ import datetime
 import math
 import statistics as st
 
-from .sheets import DAY, WHOLE, Book, E, F, at, col, serial
+from papers.sheets import DAY, WHOLE, Book, E, F, at, col, serial
 
 D = datetime.date
 N, DIV, VALUE, NUM, REF, NAME, NULL = (E(x) for x in ("#N/A", "#DIV/0!", "#VALUE!", "#NUM!", "#REF!", "#NAME?", "#NULL!"))

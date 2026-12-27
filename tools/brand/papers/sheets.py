@@ -344,3 +344,13 @@ class Book:
             rows = "".join(f'<threadedComment ref="{r}" dT="2026-12-27T02:00:00.00" personId="{p}" id="{g}"{f" parentId={chr(34)}{parent}{chr(34)}" if parent else ""}><text>{esc(t)}</text></threadedComment>' for r, p, g, parent, t in s.threads)
             self.pkg.link(me, "http://schemas.microsoft.com/office/2017/10/relationships/threadedComment", self.pkg.put(f"xl/threadedComments/threadedComment{i}.xml", f'{HEAD}<ThreadedComments xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments">{rows}</ThreadedComments>', "application/vnd.ms-excel.threadedcomments+xml"))
         return drawing
+
+
+def small_book(name, head, rows):
+    """Bảng nhỏ một trang, để nhúng làm số liệu của biểu đồ."""
+    b = Book(name, plain=True)
+    s = b.sheet("Sheet1")
+    s.row(1, head)
+    for i, r in enumerate(rows, 2):
+        s.row(i, r)
+    return b.bytes()

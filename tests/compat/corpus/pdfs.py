@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .crypt import Aes256, Rc4
 from .legacy import tcvn3
-from .ooxml import JPEG, store
+from papers.ooxml import JPEG, store
 
 HERE = Path(__file__).resolve().parent
 A4, MARK = (595, 842), "\x01"

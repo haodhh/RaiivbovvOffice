@@ -3,7 +3,7 @@
 
 Văn bản hành chính trình bày theo Nghị định 30/2020/NĐ-CP. Hợp đồng, đơn, giấy tờ dân sự là mẫu tham khảo, không thay cho tư vấn pháp lý.
 """
-from corpus.word import Cell, bold, para, run
+from papers.word import Cell, bold, para, run
 from office import GREEN, c, head, nation, numbered, paper, parties, place, blanks, sign, text
 
 RIGHT = "right"
@@ -170,7 +170,7 @@ def hop_dong_mua_ban():
 
 
 def _field(code, shown):
-    from corpus.word import field
+    from papers.word import field
     return field(code, shown)
 
 

@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Phần dùng chung của các mẫu: trang giấy, đầu văn bản, khối ký, bảng tính có ô nhập và ô tính, đọc số tiền thành chữ.
 
-Tệp được dựng bằng bộ viết OOXML của bộ mẫu thử (tests/compat/corpus), nên dựng ở máy nào cũng ra đúng từng byte.
+Tệp được dựng bằng tools/brand/papers, nên dựng ở máy nào cũng ra đúng từng byte.
 Cách trình bày văn bản hành chính theo Phụ lục I, Nghị định 30/2020/NĐ-CP ngày 05/3/2020 của Chính phủ về công tác văn thư, hiệu lực từ 05/3/2020.
 """
-from corpus.ooxml import HEAD, OFFICE  # noqa: F401
-from corpus.sheets import DAY, WHOLE, Book, F  # noqa: F401
-from corpus.word import Doc, bold, field, para, run, tw
+from papers.ooxml import HEAD, OFFICE  # noqa: F401
+from papers.sheets import DAY, WHOLE, Book, F  # noqa: F401
+from papers.word import Doc, bold, field, para, run, tw
 
 NATION, MOTTO = "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", "Độc lập - Tự do - Hạnh phúc"
 GREEN, PALE, INPUT, LINE = "0B5A4C", "EAF6F2", "FFFBE6", "thin"

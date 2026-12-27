@@ -7,7 +7,7 @@ import calendar
 import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
-from corpus.sheets import DAY, WHOLE, Book, F, col, serial
+from papers.sheets import DAY, WHOLE, Book, F, col, serial
 from office import CELL, FREE, GREEN, HEADCELL, INPUT, LINE, NUMBER, PALE, days, numbers, say_money, sheet
 
 D = datetime.date

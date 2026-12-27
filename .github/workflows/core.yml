@@ -1,9 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Dựng lõi C++ từ mã nguồn đã vá theo core-patches/, khi có bản vá. Kết quả là gói cùng định dạng với gói của Euro-Office,
 # mang mã cây mã nguồn trong tên. Build chỉ nhận gói có đúng mã đó. Không có bản vá thì quy trình này không làm gì.
+# Build tự gọi quy trình này trước khi dựng, nên đẩy bản vá lõi lên main là đủ. Nhánh core để dựng thử lõi trước, khi chưa muốn dựng cả ứng dụng.
 name: Core
 
 on:
+  workflow_call:
+    inputs:
+      again:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       again:
@@ -11,8 +17,8 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, core]
-    paths: ["core-patches/**", "tools/patch_core.py", "tools/fetch_upstream.sh", "brand/brand.json", ".github/workflows/core.yml"]
+    branches: [core]
+    paths: ["core-patches/**", "tools/patch_core.py", "tools/find_core.py", "tools/fetch_upstream.sh", "brand/brand.json", ".github/workflows/core.yml"]
 
 permissions:
   actions: read
@@ -42,16 +48,12 @@ jobs:
           AGAIN: ${{ inputs.again || 'false' }}
         run: |
           set -euo pipefail
-          python3 tools/patch_core.py --plan | tee plan.txt >> "$GITHUB_OUTPUT"
+          python3 tools/find_core.py --this "$GITHUB_RUN_ID" | tee plan.txt >> "$GITHUB_OUTPUT"
           . ./plan.txt
-          need() {
-            [ "$patched" = true ] || { echo false; return; }
-            [ "$AGAIN" = true ] && { echo true; return; }
-            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=core-$1-$tree" --jq '[.artifacts[] | select(.expired | not)] | length')
-            [ "$n" = 0 ] && echo true || echo false
-          }
-          echo "windows=$(need windows-x64)" >> "$GITHUB_OUTPUT"
-          { [ "$wasm" = true ] && echo "needwasm=$(need wasm)" || echo "needwasm=false"; } >> "$GITHUB_OUTPUT"
+          # Dựng khi nền này cần gói mà chưa có gói nào dùng được. Gói sót lại của một lượt hỏng không được tính là đã có
+          need() { if [ "$patched" != true ] || [ "$2" != true ]; then echo false; elif [ "$AGAIN" = true ] || [ -z "$1" ]; then echo true; else echo false; fi; }
+          echo "windows=$(need "$run_windows" true)" >> "$GITHUB_OUTPUT"
+          echo "needwasm=$(need "$run_wasm" "$wasm")" >> "$GITHUB_OUTPUT"
           cat plan.txt "$GITHUB_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
 
   windows:

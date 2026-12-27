@@ -15,9 +15,9 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "m0")]
-from corpus.ooxml import esc  # noqa: E402
-from corpus.word import Doc, R, words  # noqa: E402
+sys.path[:0] = [str(HERE), str(HERE.parent / "m0"), str(HERE.parents[1] / "tools" / "brand")]
+from papers.ooxml import esc  # noqa: E402
+from papers.word import Doc, R, words  # noqa: E402
 
 LAN, MINH, DATE = "Đỗ Thị Lan", "Vũ Quang Minh", "2026-12-20T03:00:00Z"
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"

@@ -15,9 +15,9 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "m0")]
-from corpus.ooxml import HEAD  # noqa: E402
-from corpus.sheets import DAY, WHOLE, Book, E, F, plain, serial  # noqa: E402
+sys.path[:0] = [str(HERE), str(HERE.parent / "m0"), str(HERE.parents[1] / "tools" / "brand")]
+from papers.ooxml import HEAD  # noqa: E402
+from papers.sheets import DAY, WHOLE, Book, E, F, plain, serial  # noqa: E402
 from near import near  # noqa: E402
 
 D = datetime.date

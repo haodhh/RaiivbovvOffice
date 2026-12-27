@@ -10,12 +10,12 @@ import datetime
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "compat"))
-from corpus.ooxml import logo, photo  # noqa: E402
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "compat"), str(Path(__file__).resolve().parents[2] / "tools" / "brand")]
+from papers.ooxml import logo, photo  # noqa: E402
 from corpus.pdfs import Pdf, heading  # noqa: E402
-from corpus.sheets import DAY, WHOLE, Book, F  # noqa: E402
-from corpus.slides import Deck  # noqa: E402
-from corpus.word import Doc  # noqa: E402
+from papers.sheets import DAY, WHOLE, Book, F  # noqa: E402
+from papers.slides import Deck  # noqa: E402
+from papers.word import Doc  # noqa: E402
 
 TEXT = ("Hai bên cam kết thực hiện đúng các điều khoản đã thỏa thuận; mọi thay đổi phải được lập thành văn bản và có chữ ký của người đại diện hợp pháp.",
         "Bên mua thanh toán trong vòng 15 ngày kể từ ngày nhận đủ hàng và hóa đơn hợp lệ.", "Số liệu do phòng Kế toán tổng hợp từ sổ chi tiết, đối chiếu với thủ quỹ vào cuối mỗi tuần.",

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Mẫu trình chiếu tiếng Việt. Chữ nằm trong khung của bố cục nên đổi chủ đề, đổi phông một lần là cả bài theo."""
-from corpus.docs import small_book
-from corpus.slides import Deck
+from papers.sheets import small_book
+from papers.slides import Deck
 
 GREEN, TEAL, SAND, INK = "0B5A4C", "1F8A70", "EAF6F2", "22302C"
 COLORS = (("accent1", GREEN), ("accent2", TEAL), ("accent3", "E0A030"), ("accent4", "C2543A"), ("dk2", GREEN))
