@@ -143,6 +143,28 @@ class SafeSave(unittest.TestCase):
         self.assertEqual(digest(self.doc), digest(self.new))
         self.assertEqual(powershell(look).stdout.split("\n")[:4], before)
 
+    def test_a_working_folder_is_never_one_that_was_there(self):
+        """Bản nháp còn sót sau một lần tắt ngang mà trùng tên thì tài liệu mở ra bằng nội dung của tài liệu khác."""
+        root = self.dir / "khôi phục"
+        root.mkdir()
+        now = ctypes.windll.kernel32.GetTickCount64
+        now.restype = ctypes.c_uint64
+        first, old = now(), {}
+        for n in range(first, first + 20_000):                             # chiếm hết các tên của 20 giây tới
+            name = f"DE_{n:X}"
+            (root / name).mkdir()
+            old[name] = n
+            if n % 100 == 0:
+                (root / name / "Editor.bin").write_text(name)
+        runs = [subprocess.Popen([self.exe, "folders", str(root), "200"], stdout=subprocess.PIPE) for _ in range(4)]
+        made = [Path(line).name for p in runs for line in p.communicate(timeout=60)[0].decode("utf-8").split("\n") if line.strip()]
+        self.assertLess(now(), first + 20_000, "máy quá chậm, tên đã hết hạn trước khi thử")
+        self.assertEqual((len(made), len(set(made)), set(made) & set(old)), (800, 800, set()))
+        self.assertEqual([n for n in made if any((root / n).iterdir())], [])
+        self.assertEqual([n for n in old if old[n] % 100 == 0 and (root / n / "Editor.bin").read_text() != n], [])
+        lost = subprocess.run([self.exe, "folders", str(root / "không có"), "1"], capture_output=True, timeout=30)
+        self.assertEqual((lost.returncode, lost.stdout.strip()), (0, b""))
+
     def test_read_only_document_is_left_alone(self):
         old = digest(self.doc)
         os.chmod(self.doc, 0o444)

@@ -1,0 +1,90 @@
+diff --git a/ChromiumBasedEditors/lib/src/cefview.cpp b/ChromiumBasedEditors/lib/src/cefview.cpp
+index 995c845..5320884 100644
+--- a/ChromiumBasedEditors/lib/src/cefview.cpp
++++ b/ChromiumBasedEditors/lib/src/cefview.cpp
+@@ -1465,6 +1465,23 @@ public:
+ 		}
+ 	}
+ 
++	// A new, empty folder for the working files of one document. Windows has 65,536 names for temporary files and checks them
++	// against files only, but what a crash leaves behind is a folder. When the two met, the document opened with the content
++	// of that old draft, and saving wrote the draft over the user's file.
++	static std::wstring CreateRecoveryDir(const std::wstring& sRoot)
++	{
++#ifdef _WIN32
++		std::wstring sDir = NSSafeSave::NewFolder(sRoot, L"DE_");
++		NSStringUtils::string_replace(sDir, L"\\", L"/");
++#else
++		std::wstring sDir = NSFile::CFileBinary::CreateTempFileWithUniqueName(sRoot, L"DE_");
++		if (NSFile::CFileBinary::Exists(sDir))
++			NSFile::CFileBinary::Remove(sDir);
++		NSDirectory::CreateDirectory(sDir);
++#endif
++		return sDir;
++	}
++
+ 	void LocalFile_Start()
+ 	{
+ 		if (!m_sComparingFile.empty())
+@@ -8838,19 +8855,7 @@ void CCefViewEditor::OpenLocalFile(const std::wstring& sFilePath, const int& nFi
+ 		}
+ 	}
+ 
+-	m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir = NSFile::CFileBinary::CreateTempFileWithUniqueName(m_pInternal->m_pManager->m_oSettings.recover_path, L"DE_");
+-	if (NSFile::CFileBinary::Exists(m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir))
+-		NSFile::CFileBinary::Remove(m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir);
+-
+-	NSStringUtils::string_replace(m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir, L"\\", L"/");
+-
+-	std::wstring::size_type nPosPoint = m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir.rfind('.');
+-	if (nPosPoint != std::wstring::npos && nPosPoint > m_pInternal->m_pManager->m_oSettings.recover_path.length())
+-	{
+-		m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir = m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir.substr(0, nPosPoint);
+-	}
+-
+-	NSDirectory::CreateDirectory(m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir);
++	m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir = CCefView_Private::CreateRecoveryDir(m_pInternal->m_pManager->m_oSettings.recover_path);
+ 	m_pInternal->CheckLockRecoveryFile();
+ 
+ 	if (!m_pInternal->m_sCloudCryptSrc.empty())
+@@ -9009,19 +9014,7 @@ void CCefViewEditor::CreateLocalFile(const AscEditorType& nFileFormatSrc, const
+ 
+ 	NSStringUtils::string_replace(m_pInternal->m_oLocalInfo.m_oInfo.m_sFileSrc, L"\\", L"/");
+ 
+-	m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir = NSFile::CFileBinary::CreateTempFileWithUniqueName(m_pInternal->m_pManager->m_oSettings.recover_path, L"DE_");
+-	if (NSFile::CFileBinary::Exists(m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir))
+-		NSFile::CFileBinary::Remove(m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir);
+-
+-	NSStringUtils::string_replace(m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir, L"\\", L"/");
+-
+-	std::wstring::size_type nPosPoint = m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir.rfind('.');
+-	if (nPosPoint != std::wstring::npos && nPosPoint > m_pInternal->m_pManager->m_oSettings.recover_path.length())
+-	{
+-		m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir = m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir.substr(0, nPosPoint);
+-	}
+-
+-	NSDirectory::CreateDirectory(m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir);
++	m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir = CCefView_Private::CreateRecoveryDir(m_pInternal->m_pManager->m_oSettings.recover_path);
+ 	m_pInternal->CheckLockRecoveryFile();
+ 
+ 	m_pInternal->LocalFile_Start();
+@@ -9039,18 +9032,11 @@ void CCefViewEditor::CreateLocalFile(const AscEditorType& nFileFormatSrc, const
+ }
+ bool CCefViewEditor::OpenCopyAsRecoverFile(const int& nIdSrc)
+ {
+-	std::wstring sNewRecoveryDir = NSFile::CFileBinary::CreateTempFileWithUniqueName(GetAppManager()->m_oSettings.recover_path, L"DE_");
+-	if (NSFile::CFileBinary::Exists(sNewRecoveryDir))
+-		NSFile::CFileBinary::Remove(sNewRecoveryDir);
+-	NSStringUtils::string_replace(sNewRecoveryDir, L"\\", L"/");
+-	std::wstring::size_type nPosPoint = sNewRecoveryDir.rfind('.');
+-	if (nPosPoint != std::wstring::npos && nPosPoint > GetAppManager()->m_oSettings.recover_path.length())
+-		sNewRecoveryDir = sNewRecoveryDir.substr(0, nPosPoint);
+-
+ 	CCefView* pViewSrc = m_pInternal->m_pManager->GetViewById(nIdSrc);
+ 	if (!pViewSrc)
+ 		return false;
+ 
++	std::wstring sNewRecoveryDir = CCefView_Private::CreateRecoveryDir(GetAppManager()->m_oSettings.recover_path);
+ 	NSDirectory::CopyDirectory(pViewSrc->m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir, sNewRecoveryDir);
+ 
+ 	std::wstring sBinFile = sNewRecoveryDir + L"/EditorForCompare.bin";

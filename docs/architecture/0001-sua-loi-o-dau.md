@@ -20,6 +20,7 @@ Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một
 | Mẫu trống trỏ tới phần không có trong tệp | `brand/files/document-templates` |
 | Đổi XLSX chưa có giá trị tính sẵn sang ODS thì ô công thức không có giá trị | Chưa sửa. Trong giao diện, tệp được tính lại trước khi lưu; dòng lệnh sẽ tính lại trước khi đổi |
 | Lưu bảng tính làm mất hàng tiêu đề lặp khi in, trang ẩn sâu, dòng mới của mảng động; số trong biểu đồ bị cũ | `patches/sdkjs` |
+| Mở một tài liệu mà hiện nội dung của tài liệu khác, vì thư mục làm việc trùng tên với một bản nháp còn sót | `patches/desktop-sdk`, hàm `NewFolder` trong `safesave.h` |
 | Gõ liền tay không nghỉ thì bản nháp không bao giờ được ghi; tài liệu để yên vẫn dùng 7% một nhân | `patches/sdkjs` |
 | Tài liệu có mật khẩu để lại bản đọc được sau khi tắt ngang | `patches/desktop-sdk` và `secretfile.h` |
 | Tệp bị nơi khác sửa bị ghi đè không báo | `patches/desktop-sdk`, `patches/desktop-apps` |

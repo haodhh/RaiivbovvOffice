@@ -2,6 +2,7 @@
 // Gọi safesave.h từ dòng lệnh, để tests/test_safesave.py thử nó với ổ đầy, tệp bị giữ, thư mục cấm tạo tệp...
 //   safesave_test put <bản mới> <tài liệu> [khóa]    khóa: giữ tài liệu như ứng dụng đang giữ trong lúc soạn
 //   safesave_test complete <tệp>
+//   safesave_test folders <thư mục> <số>             tạo từng ấy thư mục mới, in tên mỗi cái
 //   safesave_test watch <tài liệu> [bản chép]        nhớ tài liệu, rồi mỗi dòng nhận vào thì trả lời 1 nếu nó đã bị nơi khác sửa
 #include "../../brand/files/desktop-sdk/ChromiumBasedEditors/lib/src/safesave.h"
 
@@ -26,6 +27,12 @@ int wmain(int argc, wchar_t** argv)
 	if (L"complete" == what && 3 == argc)
 	{
 		printf("%d\n", NSSafeSave::IsComplete(argv[2]) ? 1 : 0);
+		return 0;
+	}
+	if (L"folders" == what && 4 == argc)
+	{
+		for (int i = _wtoi(argv[3]); i > 0; --i)
+			printf("%s\n", Utf8(NSSafeSave::NewFolder(argv[2], L"DE_")).c_str());
 		return 0;
 	}
 	if (L"watch" == what && argc >= 3)

@@ -12,6 +12,7 @@
 #include <windows.h>
 
 #include <cstring>
+#include <cwchar>
 #include <cwctype>
 #include <functional>
 #include <string>
@@ -59,6 +60,21 @@ namespace NSSafeSave
 		HANDLE m_handle;
 		DWORD m_error;
 	};
+
+	// Makes a folder that was not there before and returns its path. Empty when Windows refuses to make one
+	inline std::wstring NewFolder(const std::wstring& root, const std::wstring& prefix)
+	{
+		for (ULONGLONG number = GetTickCount64();; ++number)
+		{
+			wchar_t text[24];
+			swprintf_s(text, L"%llX", number);
+			const std::wstring folder = root + L"/" + prefix + text;
+			if (CreateDirectoryW(folder.c_str(), nullptr))
+				return folder;
+			if (ERROR_ALREADY_EXISTS != GetLastError())
+				return std::wstring();
+		}
+	}
 
 	inline HANDLE OpenToRead(const std::wstring& path)
 	{
