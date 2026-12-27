@@ -107,12 +107,20 @@ jobs:
           path: goi
           run-id: ${{ needs.pick.outputs.run }}
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: thanh-phan
+          path: thanh-phan
+          run-id: ${{ needs.pick.outputs.run }}
+          github-token: ${{ github.token }}
       - name: Kiểm tên và mã băm của gói
         run: |
           $file = python tools/check_package.py --files goi --expect ${{ matrix.form == 'zip' && 'zip' || 'exe' }}
           $file | Write-Host
           if ($LASTEXITCODE) { throw 'gói không đúng' }
           "PACKAGE=$($file | Select-Object -Last 1)" >> $env:GITHUB_ENV
+          # Bảng thành phần của lượt dựng: mã băm của gói và của từng tệp trong bản cài. manifest.py và qualify.py đối chiếu với nó
+          "RBV_PRODUCT=$PWD\thanh-phan\THANH-PHAN.json" >> $env:GITHUB_ENV
       - name: Chuẩn bị máy và công cụ
         run: |
           # Máy của GitHub chỉ rộng 1024 điểm; cỡ hẹp có bài thử riêng ở pdf_matrix.mjs
@@ -188,14 +196,6 @@ jobs:
           # tar.exe của Windows không nhận đường dẫn có chữ ngoài bảng mã của máy
           [IO.Compression.ZipFile]::ExtractToDirectory($env:PACKAGE, $env:APP)
 
-      - name: Chọn một loại tệp, cài đè, gỡ, chọn mọi loại, hủy
-        if: matrix.key == 'cycle'
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/installer_cycle.ps1 -Setup $env:PACKAGE -Out out/vong-doi
-          $code = $LASTEXITCODE
-          & "$env:RUNNER_TEMP\bao.ps1" 'Vòng đời bộ cài' out/vong-doi/ket-qua.txt
-          if ($code) { throw "installer_cycle: $code" }
-
       - name: Kiểm nội dung và commit của bản đang thử
         if: matrix.key != 'cycle'
         run: |
@@ -208,56 +208,12 @@ jobs:
           python tests/m0/make_samples.py out/mau
           if ($LASTEXITCODE) { throw 'thiếu tệp mẫu' }
       - name: Chạy các bộ thử
-        if: matrix.key != 'cycle'
         run: |
-          # Bộ nào hỏng thì các bộ sau vẫn chạy, để một lượt cho biết hết. Mỗi bộ có thời hạn riêng.
+          # Danh sách bộ thử của từng máy ở tests/suites.json. Bộ nào hỏng thì các bộ sau vẫn chạy, để một lượt cho biết hết.
+          # Mỗi bộ có báo cáo ở out/bao-cao, gắn với mã băm của gói và commit của bài thử.
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
-          $suites = [ordered]@{
-            'Chuyển định dạng'                = { python tests/m0/convert_smoke.py $env:APP out/mau out/chuyen --package $env:PACKAGE }
-            'Tài liệu mới, hồ sơ trắng'       = { node tests/m0/new_documents.mjs $env:APP out/mau out/moi --package $env:PACKAGE }
-            'Mở từ nhiều nơi'                 = { node tests/m0/start_places.mjs $env:APP out/mau out/mo --package $env:PACKAGE }
-            'Gõ, lưu, đo mạng'                = { node tests/m0/run_app.mjs $env:APP out/mau out/ung-dung --package $env:PACKAGE }
-            'Tìm lệnh'                        = { node tests/m0/commands.mjs $env:APP out/mau out/lenh }
-            'Trang chủ và thẻ'                = { node tests/m0/home.mjs $env:APP out/mau out/trang-chu }
-            'Chèn chữ vào PDF'                = { node tests/m0/pdf_matrix.mjs $env:APP out/mau out/pdf --package $env:PACKAGE }
-          }
-          if ('${{ matrix.key }}' -eq 'zip') { $suites.Remove('Chèn chữ vào PDF') }
-          # Hai bộ này cần quyền quản trị (ghi sự kiện mạng, tạo ổ đĩa thử) và chạy lâu, nên mỗi bộ một máy
-          if ('${{ matrix.key }}' -eq 'save') { $suites = [ordered]@{ 'Lưu khi có sự cố' = { node tests/m0/save_faults.mjs $env:APP out/mau out/luu --package $env:PACKAGE --profile qualification } } }
-          if ('${{ matrix.key }}' -eq 'recover') { $suites = [ordered]@{ 'Khôi phục khi tắt ngang' = { node tests/m0/recover.mjs $env:APP out/mau out/khoi-phuc --package $env:PACKAGE --profile qualification } } }
-          if ('${{ matrix.key }}' -eq 'untrusted') { $suites = [ordered]@{ 'Tệp không tin cậy' = { node tests/m0/untrusted.mjs $env:APP out/mau out/tep-la --package $env:PACKAGE --profile qualification } } }
-          if ('${{ matrix.key }}' -eq 'compat') {
-            $suites = [ordered]@{
-              'Mở, sửa, lưu hai vòng' = {
-                python tests/compat/make.py out/bo-mau
-                # Mã 3: chưa có tệp thật, chúng không nằm trong kho công khai
-                if ($LASTEXITCODE -in 0, 3) { node tests/compat/roundtrip.mjs $env:APP out/bo-mau out/hai-vong --rounds 2 }
-              }
-              'Các phần của bài trình chiếu' = { node tests/compat/sections.mjs $env:APP out/bo-mau out/phan }
-              'Tệp CSV và TSV'       = { node tests/compat/csv.mjs $env:APP out/csv }
-              'Tính lại khi sửa dữ liệu' = { node tests/compat/recalc.mjs $env:APP out/tinh-lai }
-              'Sắp xếp, lọc, nhóm, kéo điền' = { node tests/compat/table_ops.mjs $env:APP out/bang }
-              'Mẫu tài liệu' = { node tests/m0/templates.mjs $env:APP out/mau-tai-lieu }
-              'Rà soát hợp đồng' = { node tests/compat/review.mjs $env:APP out/ra-soat }
-              'Tính lại trong sổ ngẫu nhiên' = { node tests/compat/recalc_random.mjs $env:APP out/ngau-nhien --books 25 --turns 60 }
-              # Bảng tính do LibreOffice vẽ ở việc sau: nó tính lại mọi công thức, còn bộ chuyển của ứng dụng in số lưu sẵn
-              'So hình từng trang'    = { python tests/compat/render.py out/bo-mau out/hai-vong out/hinh --with "app=$env:APP" --only DOCX,PPTX,PDF,PHU }
-            }
-          }
-          if ('${{ matrix.key }}' -eq 'network') { $suites = [ordered]@{ 'Mạng và mất mạng' = { node tests/m0/network.mjs $env:APP out/mau out/mang --package $env:PACKAGE --profile qualification } } }
-          $bad = @()
-          foreach ($name in $suites.Keys) {
-            Write-Host "::group::$name"
-            & $suites[$name] 2>&1 | Tee-Object -Variable said | Out-Host
-            $code = $LASTEXITCODE
-            Write-Host '::endgroup::'
-            $said | Out-File -Encoding utf8 out/vua-chay.txt
-            & "$env:RUNNER_TEMP\bao.ps1" "$name, ${{ matrix.name }}" out/vua-chay.txt
-            if ($code) { $bad += "$name (mã $code)" }
-            powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/stop_app.ps1 -Folder $env:APP
-          }
-          Remove-Item out/vua-chay.txt
-          if ($bad) { throw "Chưa đạt: $($bad -join ', ')" }
+          & $env:PYTHON tests/qualify.py job ${{ matrix.key }} --app $env:APP --package $env:PACKAGE --product $env:RBV_PRODUCT --out out
+          if ($LASTEXITCODE) { throw "Chưa đạt, mã $LASTEXITCODE" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -285,43 +241,28 @@ jobs:
         with:
           pattern: ket-qua-*
           path: kq
-      - name: Bộ cài và ZIP có chứa cùng các tệp không
-        run: |
-          code=0
-          python3 tests/m0/tree.py diff kq/ket-qua-zip/tep.json kq/ket-qua-installer/tep.json | tee so.txt || code=$?
-          { echo '```'; cat so.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          echo "::notice title=So tệp của ZIP và bộ cài::$(sed 's/%/%25/g' so.txt | awk '{printf "%s%%0A", $0}')"
-          exit $code
-        shell: bash
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: thanh-phan
+          path: thanh-phan
+          run-id: ${{ needs.pick.outputs.run }}
+          github-token: ${{ github.token }}
       - name: Cài LibreOffice
-        if: always()
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress fonts-liberation fonts-crosextra-carlito > /dev/null
           soffice --version
           python3 -m venv "$RUNNER_TEMP/py"
           "$RUNNER_TEMP/py/bin/pip" install --quiet --disable-pip-version-check -r tests/requirements.txt
-      - name: LibreOffice mở những gì RaiivbovvOffice ghi ra
+      - name: So hai gói, LibreOffice mở và vẽ lại những gì RaiivbovvOffice ghi ra
+        run: PYTHON="$RUNNER_TEMP/py/bin/python" "$RUNNER_TEMP/py/bin/python" tests/qualify.py job readers --results kq --out kq/ket-qua-readers
+      # Chỉ nhận khi đủ mọi bộ của mọi máy, cùng một gói, cùng một bài thử. Phần cần WPS chạy riêng trên cùng gói
+      - name: Chấm cả lượt
         if: always()
-        run: |
-          code=0
-          "$RUNNER_TEMP/py/bin/python" tests/m0/libreoffice_check.py kq/ket-qua-installer/chuyen kq/ket-qua-installer/ung-dung doc | tee doc.txt || code=$?
-          { echo '```'; cat doc.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          echo "::notice title=LibreOffice đọc lại::$(sed 's/%/%25/g' doc.txt | awk '{printf "%s%%0A", $0}')"
-          exit $code
-        shell: bash
-      - name: LibreOffice vẽ các tệp mẫu đã sửa và lưu
-        if: always()
-        run: |
-          code=0
-          "$RUNNER_TEMP/py/bin/python" tests/compat/render.py kq/ket-qua-compat/bo-mau kq/ket-qua-compat/hai-vong doc/hinh --with soffice | tee hinh.txt || code=$?
-          { echo '```'; cat hinh.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          echo "::notice title=LibreOffice vẽ lại tệp mẫu::$(sed 's/%/%25/g' hinh.txt | awk '{printf "%s%%0A", $0}')"
-          exit $code
-        shell: bash
+        run: python3 tests/qualify.py judge kq --product thanh-phan/THANH-PHAN.json --ci --write kq/ket-qua-readers/nghiem-thu.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: ket-qua-doc-lap
-          path: doc
+          path: kq/ket-qua-readers
           retention-days: 14

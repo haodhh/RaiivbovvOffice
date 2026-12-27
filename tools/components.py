@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Ghi lại một bản dựng gồm những gì, để sau này biết nó đi ra từ đâu và hai bản khác nhau ở chỗ nào.
 
-    python tools/components.py <thư mục cài> --out thanh-phan.json [--source <cây mã nguồn>] [--download <tệp>=<địa chỉ> ...]
+    python tools/components.py <thư mục cài> --out thanh-phan.json [--source <cây mã nguồn>] [--packages SHA256SUMS.txt] [--download <tệp>=<địa chỉ> ...]
     python tools/components.py --diff <cũ.json> <mới.json>
 
 Gồm: commit của kho này và của từng thành phần gốc, gói lõi, máy và trình biên dịch, ảnh Docker, tệp khóa phiên bản, thư viện C++ kèm số phiên bản, tệp tải về
-kèm mã băm, phiên bản ghi trong từng DLL và EXE, mã băm của từng tệp trong gói và một mã băm chung cho cả gói. Mã 1 khi --diff thấy khác. Một tệp JavaScript,
+kèm mã băm, phiên bản ghi trong từng DLL và EXE, mã băm của từng tệp trong gói và một mã băm chung cho cả gói, mã băm của ZIP và bộ cài làm ra từ đó
+(--packages), nên tests/m0/manifest.py biết một bản đã cài có đúng là của gói này không. Mã 1 khi --diff thấy khác. Một tệp JavaScript,
 bản dịch, mẫu hay từ điển đổi một byte cũng là khác, dù số tệp không đổi. Chỉ giờ dựng và mã lượt chạy là không tính.
 """
 import argparse
@@ -107,7 +108,12 @@ def package(folder):
     return {"files": len(files), "sha256": whole, "tree": files, "binaries": {p.relative_to(folder).as_posix(): {"version": said.get(str(p), "|").split("|")[0], "product": said.get(str(p), "|").split("|")[1], "sha256": files[p.relative_to(folder).as_posix()]} for p in native}}
 
 
-def collect(folder, source=None, downloads=()):
+def packages(sums):
+    """{tên gói: mã băm} từ tệp SHA256SUMS."""
+    return {name: h for h, name in (line.split(None, 1) for line in Path(sums).read_text(encoding="utf-8-sig").splitlines() if line.strip())}
+
+
+def collect(folder, source=None, downloads=(), sums=None):
     folder = Path(folder).resolve()
     core = folder / "converter" / "core.json"
     data = {"schema": 1, "made": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -116,6 +122,8 @@ def collect(folder, source=None, downloads=()):
     for item in downloads:
         path, _, url = item.partition("=")
         data["downloads"].append({"file": Path(path).name, "url": url, "sha256": digest(path), "bytes": Path(path).stat().st_size})
+    if sums:
+        data["packages"] = packages(sums)
     if source:
         data["sources"], data["recipes"] = sources(source), recipes(Path(source))
     return data
@@ -136,7 +144,7 @@ def flat(value, where=""):
 def diff(old, new):
     """[(chỗ, cũ, mới)], không kể giờ dựng và mã lượt chạy."""
     a, b = dict(flat(old)), dict(flat(new))
-    skip = re.compile(r"^(made|machine\.GITHUB_\w+)$")
+    skip = re.compile(r"^(made|machine\.GITHUB_\w+|packages\..*)$")      # gói mang giờ đóng gói, nên hai lượt dựng giống nhau vẫn ra hai mã
     out = [(k, a.get(k), b.get(k)) for k in sorted(a.keys() | b.keys()) if a.get(k) != b.get(k) and not skip.match(k)]
     # Bản ghi đời đầu chưa có mã băm từng tệp: mã băm chung vẫn cho biết là khác, chỉ không chỉ ra được tệp nào
     lists = [bool((d.get("package") or {}).get("tree")) for d in (old, new)]
@@ -152,6 +160,7 @@ def main(argv):
     ap.add_argument("folder", nargs="?", type=Path)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--source", type=Path)
+    ap.add_argument("--packages", type=Path)
     ap.add_argument("--download", action="append", default=[])
     ap.add_argument("--diff", nargs=2, type=Path)
     a = ap.parse_args(argv)
@@ -163,7 +172,7 @@ def main(argv):
         return 1 if found else 0
     if not a.folder or not a.out:
         ap.error("cần thư mục cài và --out, hoặc --diff")
-    data = collect(a.folder, a.source, a.download)
+    data = collect(a.folder, a.source, a.download, a.packages)
     a.out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"{data['package']['files']} tệp, {len(data['package']['binaries'])} tệp chạy, {len(data.get('sources', []))} nguồn, {len(data.get('recipes', {}).get('ports', {}))} thư viện C++, {len(data['downloads'])} tệp tải về -> {a.out}")
     return 0

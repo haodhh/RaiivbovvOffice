@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Ghi hồ sơ của một lượt thử: đang thử đúng gói nào, bằng bộ thử nào, trên máy nào.
 
-    python tests/m0/manifest.py <thư mục kết quả> --app <thư mục cài> [--samples <thư mục>] [--package <zip|exe>]
+    python tests/m0/manifest.py <thư mục kết quả> --app <thư mục cài> [--samples <thư mục>] [--package <zip|exe>] [--product THANH-PHAN.json]
 
 In ra một dòng JSON {"status", "reason"}: PASS khi biết chắc nguồn của gói, BLOCKED khi thiếu thông tin.
---package là tệp ZIP hoặc bộ cài mà bản này đi ra. Với ZIP, từng tệp được đối chiếu với gói. Đường dẫn trong hồ sơ
-được rút gọn để không mang tên người dùng.
+--package là tệp ZIP hoặc bộ cài mà bản này đi ra. Với ZIP, từng tệp được đối chiếu với gói. --product (hoặc biến RBV_PRODUCT) là bảng thành phần do lượt dựng
+ghi ra (tools/components.py): mã băm của hai gói, và của từng tệp trong bản cài. Bộ cài không cho biết bên trong có gì, nên bản cài từ nó chỉ được coi là biết
+nguồn khi khớp bảng này từng tệp một, cùng commit và cùng phiên bản. Đường dẫn trong hồ sơ được rút gọn để không mang tên người dùng.
 """
 import argparse
 import hashlib
@@ -68,6 +69,34 @@ def crc32(path):
 GENERATED = re.compile(r"editors/sdkjs/(word|cell|slide|visio|pdf)(/src)?/[\w.-]+\.cache")
 
 
+# Bộ cài để lại chương trình gỡ và ghi cách nó được cài
+INSTALLED = re.compile(r"unins\d{3}\.(exe|dat|msg)|converter/package\.config")
+
+
+def same_as_product(app, product, form):
+    """So từng tệp của bản cài với bảng thành phần của lượt dựng bằng SHA-256. Trả về (khác biệt, tệp do ứng dụng hoặc bộ cài sinh ra)."""
+    tree = (product.get("package") or {}).get("tree") or {}
+    if not tree:
+        return ["bảng thành phần không ghi mã băm từng tệp"], []
+    diff, here = [], {p.relative_to(app).as_posix(): p for p in Path(app).rglob("*") if p.is_file()}
+    for name, want in tree.items():
+        if name not in here:
+            diff.append(f"thiếu {name}")
+        elif sha256(here[name]) != want:
+            diff.append(f"khác {name}")
+    extra = here.keys() - tree.keys()
+    made = sorted(n for n in extra if GENERATED.fullmatch(n) or (form == "installer" and INSTALLED.fullmatch(n)))
+    return diff + [f"thừa {n}" for n in sorted(extra - set(made))], made
+
+
+def file_version(path):
+    if os.name != "nt":
+        return ""
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-Item -LiteralPath $env:RBV_EXE).VersionInfo.FileVersion"],
+                       capture_output=True, text=True, timeout=60, env={**os.environ, "RBV_EXE": str(path)})
+    return r.stdout.strip()
+
+
 def same_as_zip(app, package):
     """So từng tệp của bản giải nén với ZIP bằng CRC-32. Trả về (khác biệt, tệp do chính ứng dụng sinh ra)."""
     diff = []
@@ -97,17 +126,36 @@ def machine():
         return {}
 
 
-def collect(app, samples=None, package=None, command=None):
+def against(product, table, app, package, form):
+    """Những chỗ mà bản đang thử, gói và bảng thành phần của lượt dựng nói khác nhau."""
+    why, made = [], table.get("product") or {}
+    if made.get("commit") != product.get("commit"):
+        why.append(f"bản đang thử là commit {str(product.get('commit'))[:7]}, bảng thành phần là của commit {str(made.get('commit'))[:7]}")
+    listed = {v: k for k, v in (table.get("packages") or {}).items()}
+    if package and product.get("package_sha256") not in listed:
+        why.append(f"mã băm của {Path(package).name} không có trong bảng thành phần, nên không phải gói của lượt dựng đó" if listed else "bảng thành phần không ghi mã băm của gói nào")
+    want = ((table.get("package") or {}).get("binaries") or {}).get("editors.exe", {}).get("version")
+    if want and product.get("exe_version") and want != product["exe_version"]:
+        why.append(f"editors.exe là bản {product['exe_version']}, bảng thành phần ghi {want}")
+    if form == "installer" and package and want:
+        product["installer_version"] = file_version(package)
+        if product["installer_version"] and product["installer_version"].strip() != want:
+            why.append(f"bộ cài là bản {product['installer_version']}, chương trình là bản {want}")
+    product["differs_from_product"], product["generated_files"] = same_as_product(app, table, form)
+    product["product_sha256"] = (table.get("package") or {}).get("sha256")
+    if product["differs_from_product"]:
+        why.append(f"bản đang thử khác bảng thành phần ở {len(product['differs_from_product'])} tệp, đầu tiên: {product['differs_from_product'][0]}")
+    return why
+
+
+def collect(app, samples=None, package=None, command=None, table=None):
     """Trả về (hồ sơ, trạng thái, lý do)."""
     app, why = Path(app), []
     product = source(app)
     exe = app / "editors.exe"
     if exe.is_file():
         product["editors_exe_sha256"] = sha256(exe)
-        if os.name == "nt":
-            r = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-Item -LiteralPath $env:RBV_EXE).VersionInfo.FileVersion"],
-                               capture_output=True, text=True, timeout=60, env={**os.environ, "RBV_EXE": str(exe)})
-            product["exe_version"] = r.stdout.strip()
+        product["exe_version"] = file_version(exe)
     brand = json.loads((ROOT / "brand" / "brand.json").read_text(encoding="utf-8"))
     if not product.get("commit"):
         why.append("NOTICE không cho biết commit của bản đang thử")
@@ -125,6 +173,14 @@ def collect(app, samples=None, package=None, command=None):
                     why.append(f"bản đang thử khác ZIP ở {len(product['differs_from_package'])} tệp, đầu tiên: {product['differs_from_package'][0]}")
     else:
         why.append("chưa cho biết tệp gói (--package)")
+    table = table or os.environ.get("RBV_PRODUCT")
+    if table:
+        try:
+            why += against(product, json.loads(Path(table).read_text(encoding="utf-8")), app, package if package and package.is_file() else None, product.get("form"))
+        except (OSError, ValueError) as e:
+            why.append(f"không đọc được bảng thành phần: {type(e).__name__}")
+    elif product.get("form") == "installer":
+        why.append("bộ cài không cho biết từng tệp của nó: cần bảng thành phần của lượt dựng (--product)")
     here = machine()
     if not here:
         why.append("không đọc được thông tin máy")
@@ -157,11 +213,12 @@ def main():
     ap.add_argument("--app", required=True)
     ap.add_argument("--samples")
     ap.add_argument("--package")
+    ap.add_argument("--product", help="bảng thành phần do lượt dựng ghi ra")
     ap.add_argument("--command", default="[]", help="lệnh đã chạy, dạng mảng JSON")
     a = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    data, status, why = collect(a.app, a.samples, a.package, json.loads(a.command))
+    data, status, why = collect(a.app, a.samples, a.package, json.loads(a.command), a.product)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "manifest.json").write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(json.dumps({"status": status, "reason": why, "version": data["product"].get("exe_version") or "?", "commit": data["product"].get("commit")}, ensure_ascii=False))

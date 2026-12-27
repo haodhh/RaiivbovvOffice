@@ -1,0 +1,60 @@
+{
+ "about": "Mọi bộ thử của một lượt thử gói, chia theo máy. qualify.py chạy và chấm theo đúng danh sách này; bộ nào không có báo cáo là thiếu. form: gói mà máy đó dùng. ci: máy của GitHub tự chạy; không có ci thì phải chạy ở máy khác trên cùng gói, trước khi nghiệm thu.",
+ "jobs": {
+  "installer": { "name": "Bản cài", "form": "installer", "ci": true, "suites": {
+   "chuyen": { "name": "Chuyển định dạng", "run": ["{python}", "tests/m0/convert_smoke.py", "{app}", "{out}/mau", "{out}/chuyen", "--package", "{package}"], "book": "chuyen" },
+   "moi": { "name": "Tài liệu mới, hồ sơ trắng", "run": ["node", "tests/m0/new_documents.mjs", "{app}", "{out}/mau", "{out}/moi", "--package", "{package}"], "book": "moi" },
+   "mo": { "name": "Mở từ nhiều nơi", "run": ["node", "tests/m0/start_places.mjs", "{app}", "{out}/mau", "{out}/mo", "--package", "{package}"], "book": "mo" },
+   "ung-dung": { "name": "Gõ, lưu, đo mạng", "run": ["node", "tests/m0/run_app.mjs", "{app}", "{out}/mau", "{out}/ung-dung", "--package", "{package}"], "book": "ung-dung" },
+   "lenh": { "name": "Tìm lệnh", "run": ["node", "tests/m0/commands.mjs", "{app}", "{out}/mau", "{out}/lenh"] },
+   "trang-chu": { "name": "Trang chủ và thẻ", "run": ["node", "tests/m0/home.mjs", "{app}", "{out}/mau", "{out}/trang-chu"] },
+   "pdf": { "name": "Chèn chữ vào PDF", "run": ["node", "tests/m0/pdf_matrix.mjs", "{app}", "{out}/mau", "{out}/pdf", "--package", "{package}"], "book": "pdf" }
+  } },
+  "zip": { "name": "Bản ZIP", "form": "zip", "ci": true, "suites": {
+   "chuyen": { "name": "Chuyển định dạng", "run": ["{python}", "tests/m0/convert_smoke.py", "{app}", "{out}/mau", "{out}/chuyen", "--package", "{package}"], "book": "chuyen" },
+   "moi": { "name": "Tài liệu mới, hồ sơ trắng", "run": ["node", "tests/m0/new_documents.mjs", "{app}", "{out}/mau", "{out}/moi", "--package", "{package}"], "book": "moi" },
+   "mo": { "name": "Mở từ nhiều nơi", "run": ["node", "tests/m0/start_places.mjs", "{app}", "{out}/mau", "{out}/mo", "--package", "{package}"], "book": "mo" },
+   "ung-dung": { "name": "Gõ, lưu, đo mạng", "run": ["node", "tests/m0/run_app.mjs", "{app}", "{out}/mau", "{out}/ung-dung", "--package", "{package}"], "book": "ung-dung" },
+   "lenh": { "name": "Tìm lệnh", "run": ["node", "tests/m0/commands.mjs", "{app}", "{out}/mau", "{out}/lenh"] },
+   "trang-chu": { "name": "Trang chủ và thẻ", "run": ["node", "tests/m0/home.mjs", "{app}", "{out}/mau", "{out}/trang-chu"] }
+  } },
+  "network": { "name": "Mạng và mất mạng", "form": "installer", "ci": true, "suites": {
+   "mang": { "name": "Mạng và mất mạng", "run": ["node", "tests/m0/network.mjs", "{app}", "{out}/mau", "{out}/mang", "--package", "{package}", "--profile", "qualification"], "book": "mang" }
+  } },
+  "save": { "name": "Lưu khi có sự cố", "form": "installer", "ci": true, "suites": {
+   "luu": { "name": "Lưu khi có sự cố", "run": ["node", "tests/m0/save_faults.mjs", "{app}", "{out}/mau", "{out}/luu", "--package", "{package}", "--profile", "qualification"], "book": "luu" }
+  } },
+  "recover": { "name": "Khôi phục khi tắt ngang", "form": "zip", "ci": true, "suites": {
+   "khoi-phuc": { "name": "Khôi phục khi tắt ngang", "run": ["node", "tests/m0/recover.mjs", "{app}", "{out}/mau", "{out}/khoi-phuc", "--package", "{package}", "--profile", "qualification"], "book": "khoi-phuc" }
+  } },
+  "cycle": { "name": "Vòng đời bộ cài", "form": "installer", "ci": true, "only_package": true, "suites": {
+   "vong-doi": { "name": "Chọn một loại tệp, cài đè, gỡ, chọn mọi loại, hủy", "run": ["{powershell}", "tests/m0/installer_cycle.ps1", "-Setup", "{package}", "-Out", "{out}/vong-doi"], "says": "vong-doi/ket-qua.txt" }
+  } },
+  "untrusted": { "name": "Tệp không tin cậy", "form": "zip", "ci": true, "suites": {
+   "tep-la": { "name": "Tệp không tin cậy", "run": ["node", "tests/m0/untrusted.mjs", "{app}", "{out}/mau", "{out}/tep-la", "--package", "{package}", "--profile", "qualification"], "book": "tep-la" }
+  } },
+  "compat": { "name": "Giữ nguyên tệp mẫu", "form": "zip", "ci": true, "suites": {
+   "bo-mau": { "name": "Viết bộ tệp mẫu", "run": ["{python}", "tests/compat/make.py", "{out}/bo-mau"], "known_code": 3, "known_why": "tệp thật của người dùng không nằm trong kho công khai" },
+   "hai-vong": { "name": "Mở, sửa, lưu hai vòng", "run": ["node", "tests/compat/roundtrip.mjs", "{app}", "{out}/bo-mau", "{out}/hai-vong", "--rounds", "2"] },
+   "phan": { "name": "Các phần của bài trình chiếu", "run": ["node", "tests/compat/sections.mjs", "{app}", "{out}/bo-mau", "{out}/phan"] },
+   "csv": { "name": "Tệp CSV và TSV", "run": ["node", "tests/compat/csv.mjs", "{app}", "{out}/csv"] },
+   "tinh-lai": { "name": "Tính lại khi sửa dữ liệu", "run": ["node", "tests/compat/recalc.mjs", "{app}", "{out}/tinh-lai"] },
+   "bang": { "name": "Sắp xếp, lọc, nhóm, kéo điền", "run": ["node", "tests/compat/table_ops.mjs", "{app}", "{out}/bang"] },
+   "mau-tai-lieu": { "name": "Mẫu tài liệu", "run": ["node", "tests/m0/templates.mjs", "{app}", "{out}/mau-tai-lieu"] },
+   "ra-soat": { "name": "Rà soát hợp đồng", "run": ["node", "tests/compat/review.mjs", "{app}", "{out}/ra-soat"] },
+   "ngau-nhien": { "name": "Tính lại trong sổ ngẫu nhiên", "run": ["node", "tests/compat/recalc_random.mjs", "{app}", "{out}/ngau-nhien", "--books", "25", "--turns", "60"] },
+   "hinh": { "name": "So hình từng trang", "run": ["{python}", "tests/compat/render.py", "{out}/bo-mau", "{out}/hai-vong", "{out}/hinh", "--with", "app={app}", "--only", "DOCX,PPTX,PDF,PHU", "--rest", "bảng tính do LibreOffice vẽ, ở phần Trình đọc độc lập"] }
+  } },
+  "readers": { "name": "Trình đọc độc lập và so hai gói", "ci": true, "from": "compat", "suites": {
+   "hai-goi": { "name": "So tệp của ZIP và bộ cài", "run": ["{python}", "tests/m0/tree.py", "diff", "{results}/ket-qua-zip/tep.json", "{results}/ket-qua-installer/tep.json"] },
+   "doc-lai": { "name": "LibreOffice đọc lại", "run": ["{python}", "tests/m0/libreoffice_check.py", "{results}/ket-qua-installer/chuyen", "{results}/ket-qua-installer/ung-dung", "{out}/doc"] },
+   "ve-lai": { "name": "LibreOffice vẽ lại tệp mẫu", "run": ["{python}", "tests/compat/render.py", "{results}/ket-qua-compat/bo-mau", "{results}/ket-qua-compat/hai-vong", "{out}/hinh", "--with", "soffice"] }
+  } },
+  "wps": { "name": "Máy có WPS Office", "form": "zip", "ci": false, "suites": {
+   "ung-dung": { "name": "Gõ, lưu, đo mạng, WPS mở lại", "run": ["node", "tests/m0/run_app.mjs", "{app}", "{out}/mau", "{out}/ung-dung", "--package", "{package}", "--profile", "qualification", "--hidden"], "book": "ung-dung" },
+   "bo-mau": { "name": "Viết bộ tệp mẫu", "run": ["{python}", "tests/compat/make.py", "{out}/bo-mau"], "known_code": 3, "known_why": "tệp thật của người dùng không nằm trong kho công khai" },
+   "hai-vong": { "name": "Mở, sửa, lưu", "run": ["node", "tests/compat/roundtrip.mjs", "{app}", "{out}/bo-mau", "{out}/hai-vong", "--hidden"] },
+   "ve-wps": { "name": "WPS vẽ tệp mẫu trước và sau khi lưu", "run": ["{python}", "tests/compat/render.py", "{out}/bo-mau", "{out}/hai-vong", "{out}/wps", "--with", "wps"] }
+  } }
+ }
+}

@@ -37,6 +37,7 @@ dựng ghi khi đưa từng thứ vào tệp; giá trị công thức do Python 
     node tests/compat/roundtrip.mjs <thư mục cài> <bộ mẫu> <kết quả> --rounds 2      sửa hai vòng ở hai chỗ khác nhau, đọc lại từng tệp
     python tests/compat/render.py <bộ mẫu> <kết quả> <hình> --with soffice           so hình từng trang do LibreOffice vẽ
     python tests/compat/render.py <bộ mẫu> <kết quả> <hình> --with app=<thư mục cài>   như trên, do bộ chuyển của bản đang thử vẽ
+    python tests/compat/render.py <bộ mẫu> <kết quả> <hình> --with wps               như trên, do WPS Office đang cài trên máy vẽ, trong tiến trình riêng của nó
 
     python tests/compat/ledger.py audit <bộ mẫu> <kết quả> [--scope full]            lượt đó có làm đủ không: đủ mẫu, đúng mã băm, đủ số lần sửa, đủ tệp ra
 
@@ -48,3 +49,14 @@ Khi so hình, chuẩn là tệp gốc được `edit.py` sửa thẳng trong XML
 là do việc lưu. `known.json` liệt kê những lỗi đã biết kèm mã việc; lượt thử chỉ đạt khi không có lỗi nào ngoài danh sách, và khi lỗi đã sửa thì phải bỏ nó đi.
 
 PDF-14 có chữ ký số tạo bằng chứng thư thử, khóa bí mật đã bỏ. Đổi nội dung tệp này thì phải ký lại `corpus/chu-ky.txt`.
+
+## Khóa kết quả vào một gói
+
+`tests/suites.json` là danh sách duy nhất các bộ thử của một lượt, chia theo máy. Mỗi máy chạy bằng một lệnh, rồi cả lượt được chấm một lần:
+
+    python tests/qualify.py job <máy> --app <thư mục cài> --package <ZIP hoặc bộ cài> --product THANH-PHAN.json --out <kết quả>
+    python tests/qualify.py judge <thư mục chứa kết quả của mọi máy> --product THANH-PHAN.json [--ci]
+
+`THANH-PHAN.json` do lượt dựng ghi ra, có mã băm của ZIP, của bộ cài và của từng tệp bên trong. Trước và sau khi thử, từng tệp của bản cài được đối chiếu với nó, nên
+tráo một tệp JavaScript hay một bản dịch, cài từ bộ cài của bản khác, thiếu một báo cáo, chạy một phần, hay ghép kết quả của hai gói đều không được nhận.
+`--ci` chỉ chấm những máy mà GitHub tự chạy và nói rõ còn thiếu máy nào; phần cần WPS (`job wps`) chạy ở máy có WPS trên cùng gói.
