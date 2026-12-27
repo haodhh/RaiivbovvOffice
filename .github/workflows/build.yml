@@ -226,6 +226,19 @@ jobs:
           $sums
           # Xuống dòng kiểu Unix, nếu không thì sha256sum -c không tìm thấy tệp
           [IO.File]::WriteAllText('D:\u\SHA256SUMS.txt', ($sums -join "`n") + "`n")
+      - name: Ghi lại thành phần của bản dựng
+        shell: pwsh
+        run: |
+          # Commit từng nguồn, gói lõi, trình biên dịch, thư viện, tệp tải về, phiên bản từng DLL. So hai bản: tools/components.py --diff
+          $vc = 'D:\u\desktop-apps\package\inno\vc_redist.x64.exe'
+          $url = [regex]::Match((Get-Content -Raw D:\u\build\windows\packaging-helpers.ps1), 'https://download\.visualstudio\.microsoft\.com/\S+?\.exe').Value
+          python tools/components.py D:\u\desktopeditors --source D:\u --out D:\u\THANH-PHAN.json --download "$vc=$url"
+          if ($LASTEXITCODE) { throw 'components' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: thanh-phan
+          path: D:\u\THANH-PHAN.json
+          retention-days: 90
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

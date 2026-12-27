@@ -1,0 +1,47 @@
+diff --git a/build/windows/packaging-helpers.ps1 b/build/windows/packaging-helpers.ps1
+index 5f41353..34a5e89 100644
+--- a/build/windows/packaging-helpers.ps1
++++ b/build/windows/packaging-helpers.ps1
+@@ -137,25 +137,28 @@ function Sync-InnoLanguages([string]$LanguagesDir) {
+ # download when inno\vc_redist.<arch>.exe already exists with a valid
+ # ProductVersion, so pre-stage it here with a modern, redirect-following,
+ # retrying fetch and let make_inno reuse it.
++# The file is named by its content: aka.ms/vs/17/release/vc_redist leads to whatever
++# is newest that day, so two builds of one commit held different files.
++$VcRedistFiles = @{
++    x64 = 'https://download.visualstudio.microsoft.com/download/pr/ced55bd0-7b56-4221-832d-ba87f2f40e8c/CC0FF0EB1DC3F5188AE6300FAEF32BF5BEEBA4BDD6E8E445A9184072096B713B/VC_redist.x64.exe'
++}
+ function Save-VcRedist([string]$PackageDir, [string]$Arch) {
+     $vcRedist = Join-Path $PackageDir "inno\vc_redist.$Arch.exe"
+-    $vcValid  = (Test-Path $vcRedist) -and (Get-Item $vcRedist).VersionInfo.ProductVersion
+-    if (-not $vcValid) {
+-        $vcUrl = "https://aka.ms/vs/17/release/vc_redist.$Arch.exe"
++    $vcUrl = $VcRedistFiles[$Arch]
++    if (-not $vcUrl) { throw "No vc_redist is chosen for $Arch." }
++    $want = $vcUrl.Split('/')[-2]
++    if (-not (Test-Path $vcRedist) -or (Get-FileHash -Algorithm SHA256 $vcRedist).Hash -ne $want) {
+         New-Item -ItemType Directory -Force -Path (Split-Path $vcRedist) | Out-Null
+-        $got = $false
+-        for ($i = 1; $i -le 5 -and -not $got; $i++) {
+-            try {
+-                Write-Host "Pre-fetching VCRedist (attempt $i): $vcUrl"
+-                Invoke-WebRequest -Uri $vcUrl -OutFile $vcRedist
+-                if ((Get-Item $vcRedist).VersionInfo.ProductVersion) { $got = $true }
+-                else { Write-Warning "Downloaded file has no ProductVersion; retrying." }
+-            } catch {
+-                Write-Warning "VCRedist fetch failed (attempt $i): $($_.Exception.Message)"
++        $part = "$vcRedist.part"
++        try {
++            Invoke-WithRetry "vc_redist.$Arch.exe" {
++                Invoke-WebRequest -Uri $vcUrl -OutFile $part -UseBasicParsing
++                $got = (Get-FileHash -Algorithm SHA256 $part).Hash
++                if ($got -ne $want) { throw "the content is not the chosen one ($got instead of $want)" }
+             }
+-            if (-not $got) { Start-Sleep -Seconds 5 }
++            Move-Item -Force -LiteralPath $part -Destination $vcRedist
+         }
+-        if (-not $got) { throw "Could not obtain a valid vc_redist.$Arch.exe after 5 attempts." }
++        finally { if (Test-Path -LiteralPath $part) { Remove-Item -Force -LiteralPath $part } }
+     }
+     Write-Host "VCRedist staged: $((Get-Item $vcRedist).VersionInfo.ProductVersion)"
+ }
