@@ -153,7 +153,7 @@ class SafeSave(unittest.TestCase):
             (root / name / "Editor.bin").write_text(name)
         (root / "DE_14B4").write_text("một tệp mang đúng tên kế tiếp")      # 5300
         runs = [subprocess.Popen([self.exe, "folders", str(root), "100", *start], stdout=subprocess.PIPE) for start in (["5000"], ["5000"], ["5299"], [])]
-        made = [Path(line).name for p in runs for line in p.communicate(timeout=60)[0].decode("utf-8").split()]
+        made = [Path(line).name for p in runs for line in p.communicate(timeout=60)[0].decode("utf-8").splitlines()]
         self.assertEqual((len(made), len(set(made)), set(made) & {*old, "DE_14B4"}), (400, 400, set()))
         self.assertEqual([n for n in made if any((root / n).iterdir())], [])
         self.assertEqual([n for n in old if (root / n / "Editor.bin").read_text() != n], [])

@@ -31,7 +31,8 @@ function Set-Office([string]$Id, [string[]]$Types) {
 function Get-Owners($State) { $o = @{}; foreach ($e in $State.PSObject.Properties.Name) { $s = $State.$e; $o[$e] = if ($s.choice) { "chọn: $($s.choice)" } elseif ($s.hkcu) { $s.hkcu } else { $s.hklm } }; $o }
 function Get-Changes($Before, $After) { @($Before.Keys | Where-Object { $Before[$_] -ne $After[$_] } | Sort-Object | ForEach-Object { ".$_ từ $($Before[$_]) thành $($After[$_])" }) }
 function Invoke-Setup([string[]]$Options) {
-    $p = Start-Process $Setup -ArgumentList $Options -PassThru; [void]$p.Handle
+    $more = if ($Options) { @{ ArgumentList = $Options } } else { @{} }                # Start-Process không nhận danh sách rỗng
+    $p = Start-Process $Setup -PassThru @more; [void]$p.Handle
     if (-not $p.WaitForExit(600000)) { $p.Kill(); throw 'bộ cài không xong trong 10 phút' }
     $p.ExitCode
 }
