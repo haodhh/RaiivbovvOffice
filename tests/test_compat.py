@@ -56,13 +56,18 @@ class Corpus(unittest.TestCase):
     def test_reader_agrees_with_every_answer(self):
         for key, (info, answer) in self.made.items():
             with self.subTest(key):
-                self.assertEqual(F.compare(answer["keep"], self.read(key)), [], key)
+                differ = F.compare(answer["keep"], self.read(key))
+                if answer["keep"].get("stale"):                       # mọi giá trị công thức ghi sẵn trong tệp này đều cố ý sai
+                    self.assertGreaterEqual(len(differ), sum(len(rows) for rows in answer["keep"]["formulas"].values()))
+                    self.assertEqual([d for d in differ if not d[0].startswith("cells ")], [])
+                    continue
+                self.assertEqual(differ, [], key)
 
     def test_edits_made_in_the_xml_reach_the_answer(self):
         """edit.py và đáp án do hai phần mã khác nhau tính ra. Tệp sửa bằng edit.py làm chuẩn khi so hình trang."""
         for key, (info, answer) in self.made.items():
             step = answer["edit"]
-            if info["kind"] == "pdf" or not step:
+            if info["kind"] == "pdf" or not step or answer["keep"].get("stale"):
                 continue
             for times in range(1, 3 if step.get("then") else 2):
                 with self.subTest(key, times=times):

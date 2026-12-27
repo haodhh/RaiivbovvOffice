@@ -1800,6 +1800,23 @@
   },
   {
    "set": "extra",
+   "id": "PHU-XLSX-01",
+   "file": "phu-xlsx-01-dap-an-ham.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "544 công thức và 34 mảng tự tràn, giá trị ghi sẵn đều sai",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "6678c42a1f9e2d8a91819d4130e6e2c9fd5b6ac7ab740f4e99228bfc79d38334",
+   "answer_sha256": "4e6266508794eb2c02f97de21fa0a4705f7dfb04c857312ad65dd5cacaf60422"
+  },
+  {
+   "set": "extra",
    "id": "PHU-PDF-01",
    "file": "phu-pdf-01-sai-dia-chi.pdf",
    "kind": "pdf",

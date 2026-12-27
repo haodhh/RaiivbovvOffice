@@ -1,0 +1,604 @@
+diff --git a/cell/model/FormulaObjects/databaseFunctions.js b/cell/model/FormulaObjects/databaseFunctions.js
+index 7750b8c..fa8cf2b 100644
+--- a/cell/model/FormulaObjects/databaseFunctions.js
++++ b/cell/model/FormulaObjects/databaseFunctions.js
+@@ -606,6 +606,9 @@ function (window, undefined) {
+ 		if (1 !== resArr.length) {
+ 			return new cError(cErrorType.not_numeric);
+ 		}
++		if ("string" === typeof resArr[0]) {
++			return new AscCommonExcel.cString(resArr[0]);
++		}
+ 
+ 		var res = new cNumber(resArr[0]);
+ 		return cElementType.error === res.type ? new cNumber(0) : res;
+diff --git a/cell/model/FormulaObjects/lookupandreferenceFunctions.js b/cell/model/FormulaObjects/lookupandreferenceFunctions.js
+index 7e306a8..f7b9e91 100644
+--- a/cell/model/FormulaObjects/lookupandreferenceFunctions.js
++++ b/cell/model/FormulaObjects/lookupandreferenceFunctions.js
+@@ -1194,7 +1194,7 @@ function (window, undefined) {
+ 			if (resultArr.type === cElementType.error) {
+ 				return resultArr;
+ 			} else {
+-				resultArr = (resultArr.countElement > 0 || resultArr.rowCount > 0) ? resultArr : ((cElementType.empty !== arg2.type) ? arg2 : new cError(cErrorType.wrong_value_type));
++				resultArr = (resultArr.countElement > 0 || resultArr.rowCount > 0) ? resultArr : ((cElementType.empty !== arg2.type) ? arg2 : new cError(cErrorType.array_not_calc));
+ 			}
+ 		} else if (baseMode) {
+ 			arg1 = arg1.tocBool();
+@@ -1208,8 +1208,7 @@ function (window, undefined) {
+ 				}
+ 				resultArr = arg0;
+ 			} else {
+-				// should be #CALC!
+-				resultArr = (cElementType.empty !== arg2.type) ? arg2 : new cError(cErrorType.wrong_value_type);
++				resultArr = (cElementType.empty !== arg2.type) ? arg2 : new cError(cErrorType.array_not_calc);
+ 			}
+ 		}
+ 
+@@ -3235,6 +3234,15 @@ function (window, undefined) {
+ 		this.sortedCache = new TypedMapCache();
+ 	}
+ 
++	/**
++	 * In a search for the exact text * and ? stand for any letters, ~ before them takes that away. MATCH and COUNTIF know it too
++	 * @param {cBaseType} value
++	 * @return {boolean}
++	 */
++	function hasWildcards(value) {
++		return cElementType.string === value.type && /[*?~]/.test(value.getValue());
++	}
++
+ 	VHLOOKUPCache.prototype.calculate = function (arg, argument1) {
+ 		let arg0 = arg[0], arg1 = arg[1], arg2 = arg[2];
+ 		let arg3 = arg[3] ? arg[3].tocBool().value : true;
+@@ -3328,7 +3336,7 @@ function (window, undefined) {
+ 							elemValue = elemValue.toLowerCase();
+ 						}
+ 	
+-						if (elemValue === searchValue) {
++						if (elemValue === searchValue || hasWildcards(arg0Val) && AscCommonExcel.searchRegExp2(elemValue, searchValue)) {
+ 							res = i;
+ 							break
+ 						}
+@@ -3897,6 +3905,14 @@ function (window, undefined) {
+ 		} else {
+ 			if (opt_array) {
+ 				res = this._simpleSearch(valueForSearching, false, ws, startIndex, endIndex, rowCol,opt_arg4, opt_array);
++			} else if (hasWildcards(valueForSearching)) {
++				endIndex = Math.min(endIndex, (this.bHor ? ws.getColsCount() : ws.getRowsCount()) - 1);
++				for (let i = startIndex; i <= endIndex && -1 === res; ++i) {
++					const val = checkTypeCell(ws.getCell3(this.bHor ? rowCol : i, this.bHor ? i : rowCol), true);
++					if (val.type === cElementType.string && AscCommonExcel.searchRegExp2(val.getValue(), valueForSearching.getValue())) {
++						res = i;
++					}
++				}
+ 			} else {
+ 				const sorted = this.sortedCache.getData(ws, rowCol, valueForSearching.type, startIndex, endIndex, this.bHor);
+ 				if (sorted) {
+diff --git a/cell/model/FormulaObjects/mathematicFunctions.js b/cell/model/FormulaObjects/mathematicFunctions.js
+index d21c5e0..fa85c90 100644
+--- a/cell/model/FormulaObjects/mathematicFunctions.js
++++ b/cell/model/FormulaObjects/mathematicFunctions.js
+@@ -79,6 +79,15 @@ function (window, undefined) {
+ 	var AGGREGATE_FUNC_PERCEXC = 18;
+ 	var AGGREGATE_FUNC_QRTEXC  = 19;
+ 
++	/**
++	 * Excel looks at fifteen digits: 0.3 / 0.1 is 3 and not 2.9999999999999996, and 3 * 0.1 is 0.3
++	 * @param {number} value
++	 * @return {number}
++	 */
++	function tidy(value) {
++		return (Math.abs(value) < 1e15 ? Number(value.toPrecision(cExcelSignificantDigits)) : value) + 0;
++	}
++
+ 	cFormulaFunctionGroup['Mathematic'] = cFormulaFunctionGroup['Mathematic'] || [];
+ 	cFormulaFunctionGroup['Mathematic'].push(cABS, cACOS, cACOSH, cACOT, cACOTH, cAGGREGATE, cARABIC, cASIN, cASINH,
+ 		cATAN, cATAN2, cATANH, cBASE, cCEILING, cCEILING_MATH, cCEILING_PRECISE, cCOMBIN, cCOMBINA, cCOS, cCOSH, cCOT,
+@@ -956,19 +965,7 @@ function (window, undefined) {
+ 			} else if (number / significance === Infinity) {
+ 				return new cError(cErrorType.not_numeric);
+ 			} else {
+-				var quotient = number / significance;
+-				if (quotient == 0) {
+-					return new cNumber(0.0);
+-				}
+-				var quotientTr = Math.floor(quotient);
+-
+-				var nolpiat = 5 * Math.sign(quotient) *
+-					Math.pow(10, Math.floor(Math.log10(Math.abs(quotient))) - cExcelSignificantDigits);
+-
+-				if (Math.abs(quotient - quotientTr) > nolpiat) {
+-					++quotientTr;
+-				}
+-				return new cNumber(quotientTr * significance);
++				return new cNumber(tidy(Math.ceil(tidy(number / significance)) * significance));
+ 			}
+ 		}
+ 
+@@ -1056,9 +1053,9 @@ function (window, undefined) {
+ 			}
+ 
+ 			if (mod === 0 && number < 0.0) {
+-				return new cNumber(Math.floor(number / significance) * significance);
++				return new cNumber(tidy(Math.floor(tidy(number / significance)) * significance));
+ 			} else {
+-				return new cNumber(Math.ceil(number / significance) * significance);
++				return new cNumber(tidy(Math.ceil(tidy(number / significance)) * significance));
+ 			}
+ 		}
+ 
+@@ -1099,8 +1096,8 @@ function (window, undefined) {
+ 			}
+ 
+ 			var absSignificance = Math.abs(significance);
+-			var quotient = number / absSignificance;
+-			return new cNumber(Math.ceil(quotient) * absSignificance);
++			var quotient = tidy(number / absSignificance);
++			return new cNumber(tidy(Math.ceil(quotient) * absSignificance));
+ 		}
+ 
+ 		return this._findArrayInNumberArguments(oArguments, floorHelper);
+@@ -1927,20 +1924,12 @@ function (window, undefined) {
+ 			if (significance == 0) {
+ 				return new cNumber(0.0);
+ 			}
+-			if ((number > 0 && significance < 0) || (number < 0 && significance > 0)) {
++			if (number > 0 && significance < 0) {
+ 				return new cError(cErrorType.not_numeric);
+ 			} else if (number / significance === Infinity) {
+ 				return new cError(cErrorType.not_numeric);
+ 			} else {
+-				var quotient = number / significance;
+-				if (quotient == 0) {
+-					return new cNumber(0.0);
+-				}
+-
+-				var nolpiat = 5 * (quotient < 0 ? -1.0 : quotient > 0 ? 1.0 : 0.0) *
+-					Math.pow(10, Math.floor(Math.log10(Math.abs(quotient))) - cExcelSignificantDigits);
+-
+-				return new cNumber(Math.floor(quotient + nolpiat) * significance);
++				return new cNumber(tidy(Math.floor(tidy(number / significance)) * significance));
+ 			}
+ 		}
+ 
+@@ -2025,8 +2014,8 @@ function (window, undefined) {
+ 			}
+ 
+ 			var absSignificance = Math.abs(significance);
+-			var quotient = number / absSignificance;
+-			return new cNumber(Math.floor(quotient) * absSignificance);
++			var quotient = tidy(number / absSignificance);
++			return new cNumber(tidy(Math.floor(quotient) * absSignificance));
+ 		}
+ 
+ 		return this._findArrayInNumberArguments(oArguments, floorHelper);
+@@ -2076,9 +2065,9 @@ function (window, undefined) {
+ 			}
+ 
+ 			if (mod === 0 && number < 0.0) {
+-				return new cNumber(Math.ceil(number / significance) * significance);
++				return new cNumber(tidy(Math.ceil(tidy(number / significance)) * significance));
+ 			} else {
+-				return new cNumber(Math.floor(number / significance) * significance);
++				return new cNumber(tidy(Math.floor(tidy(number / significance)) * significance));
+ 			}
+ 		}
+ 
+@@ -2268,8 +2257,8 @@ function (window, undefined) {
+ 			}
+ 
+ 			var absSignificance = Math.abs(significance);
+-			var quotient = number / absSignificance;
+-			return new cNumber(Math.ceil(quotient) * absSignificance);
++			var quotient = tidy(number / absSignificance);
++			return new cNumber(tidy(Math.ceil(quotient) * absSignificance));
+ 		}
+ 
+ 		return this._findArrayInNumberArguments(oArguments, floorHelper);
+@@ -3098,9 +3087,8 @@ function (window, undefined) {
+ 			nolpiat =
+ 				5 * (x / Math.abs(x)) * Math.pow(10, Math.floor(Math.log10(Math.abs(x))) - cExcelSignificantDigits);
+ 			x = x + nolpiat;
+-			x = x | x;
+-
+-			return x * multiple;
++			// Not x | x: that is good for 32 bits only, and 3.500.000.000 to the nearest 1 became a negative amount
++			return tidy(Math.trunc(x) * multiple);
+ 		}
+ 
+ 		function f(a, b, r, c) {
+diff --git a/cell/model/FormulaObjects/parserFormula.js b/cell/model/FormulaObjects/parserFormula.js
+index 9131461..c7d79fc 100644
+--- a/cell/model/FormulaObjects/parserFormula.js
++++ b/cell/model/FormulaObjects/parserFormula.js
+@@ -752,7 +752,8 @@ parserHelp.setDigitSeparator(AscCommon.g_oDefaultCultureInfo.NumberDecimalSepara
+ 	cNumber.prototype.constructor = cNumber;
+ 	cNumber.prototype.type = cElementType.number;
+ 	cNumber.prototype.tocString = function () {
+-		return new cString(("" + this.value).replace(FormulaSeparators.digitSeparatorDef,
++		// Fifteen digits, as in a cell: "Total: "&(0.1+0.2) says 0.3 and not 0.30000000000000004
++		return new cString(("" + Number(this.value.toPrecision(cExcelSignificantDigits))).replace(FormulaSeparators.digitSeparatorDef,
+ 			FormulaSeparators.digitSeparator));
+ 	};
+ 	cNumber.prototype.tocNumber = function () {
+@@ -5330,6 +5331,14 @@ _func[cElementType.array] = [];
+ _func[cElementType.cell] = [];
+ 
+ 
++/**
++ * What is left of two equal numbers when they are subtracted is an error of the last binary digits. Excel takes it for 0 and so
++ * says that 0.1+0.2-0.3 is 0, not 5.55E-17
++ */
++function clearRest(result, operand) {
++	return Math.abs(result) < Math.abs(operand) * Math.pow(2, -50) ? 0 : result;
++}
++
+ _func[cElementType.number][cElementType.number] = function ( arg0, arg1, what ) {
+ 	var compareNumbers = function(){
+ 		return AscCommon.compareNumbers(arg0.getValue(), arg1.getValue());
+@@ -5349,9 +5358,9 @@ _func[cElementType.number][cElementType.number] = function ( arg0, arg1, what )
+ 	} else if (what === "<>") {
+ 		res = (compareNumbers() !== 0);
+ 	} else if (what === "-") {
+-		return new cNumber(arg0.getValue() - arg1.getValue());
++		return new cNumber(clearRest(arg0.getValue() - arg1.getValue(), arg0.getValue()));
+ 	} else if (what === "+") {
+-		return new cNumber(arg0.getValue() + arg1.getValue());
++		return new cNumber(clearRest(arg0.getValue() + arg1.getValue(), arg0.getValue()));
+ 	} else if (what === "/") {
+ 		if (arg1.getValue() !== 0) {
+ 			return new cNumber(arg0.getValue() / arg1.getValue());
+diff --git a/cell/model/FormulaObjects/statisticalFunctions.js b/cell/model/FormulaObjects/statisticalFunctions.js
+index 308324b..43d2f46 100644
+--- a/cell/model/FormulaObjects/statisticalFunctions.js
++++ b/cell/model/FormulaObjects/statisticalFunctions.js
+@@ -5436,7 +5436,7 @@ function (window, undefined) {
+ 
+ 		var arg0 = arg[0], arg1 = arg[1], arr0 = [], arr1 = [];
+ 
+-		if (arg0 instanceof cArea) {
++		if (arg0 instanceof cArea || arg0 instanceof cArea3D) {
+ 			arr0 = arg0.getValue();
+ 		} else if (arg0 instanceof cArray) {
+ 			arg0.foreach(function (elem) {
+@@ -5446,7 +5446,7 @@ function (window, undefined) {
+ 			return new cError(cErrorType.wrong_value_type);
+ 		}
+ 
+-		if (arg1 instanceof cArea) {
++		if (arg1 instanceof cArea || arg1 instanceof cArea3D) {
+ 			arr1 = arg1.getValue();
+ 		} else if (arg1 instanceof cArray) {
+ 			arg1.foreach(function (elem) {
+@@ -7751,9 +7751,9 @@ function (window, undefined) {
+ 			arg0 = arg0.getValuesNoEmpty(this.checkExclude, this.excludeHiddenRows, this.excludeErrorsVal,
+ 				this.excludeNestedStAg);
+ 		} else if (cElementType.array === arg0.type) {
+-			arg0 = arg0.getMatrix();
++			arg0 = arg0.getMatrix(this.excludeHiddenRows, this.excludeErrorsVal, this.excludeNestedStAg);
+ 		} else if (cElementType.cellsRange3D === arg0.type) {
+-			arg0 = arg0.getMatrix()[0];
++			arg0 = arg0.getMatrix(this.excludeHiddenRows, this.excludeErrorsVal, this.excludeNestedStAg)[0];
+ 		} else {
+ 			return new cError(cErrorType.not_numeric);
+ 		}
+@@ -9395,7 +9395,7 @@ function (window, undefined) {
+ 
+ 		var arg0 = arg[0], arg1 = arg[1], arr0 = [], arr1 = [];
+ 
+-		if (arg0 instanceof cArea) {
++		if (arg0 instanceof cArea || arg0 instanceof cArea3D) {
+ 			arr0 = arg0.getValue();
+ 		} else if (arg0 instanceof cArray) {
+ 			arg0.foreach(function (elem) {
+@@ -9405,7 +9405,7 @@ function (window, undefined) {
+ 			return new cError(cErrorType.wrong_value_type);
+ 		}
+ 
+-		if (arg1 instanceof cArea) {
++		if (arg1 instanceof cArea || arg1 instanceof cArea3D) {
+ 			arr1 = arg1.getValue();
+ 		} else if (arg1 instanceof cArray) {
+ 			arg1.foreach(function (elem) {
+@@ -10263,7 +10263,7 @@ function (window, undefined) {
+ 
+ 		var arg0 = arg[0], arg1 = arg[1], arr0 = [], arr1 = [];
+ 
+-		if (arg0 instanceof cArea) {
++		if (arg0 instanceof cArea || arg0 instanceof cArea3D) {
+ 			arr0 = arg0.getValue();
+ 		} else if (arg0 instanceof cArray) {
+ 			arg0.foreach(function (elem) {
+@@ -10273,7 +10273,7 @@ function (window, undefined) {
+ 			return new cError(cErrorType.wrong_value_type);
+ 		}
+ 
+-		if (arg1 instanceof cArea) {
++		if (arg1 instanceof cArea || arg1 instanceof cArea3D) {
+ 			arr1 = arg1.getValue();
+ 		} else if (arg1 instanceof cArray) {
+ 			arg1.foreach(function (elem) {
+@@ -11033,7 +11033,7 @@ function (window, undefined) {
+ 
+ 		var arg0 = arg[0], arg1 = arg[1], arr0 = [], arr1 = [];
+ 
+-		if (arg0 instanceof cArea) {
++		if (arg0 instanceof cArea || arg0 instanceof cArea3D) {
+ 			arr0 = arg0.getValue();
+ 		} else if (arg0 instanceof cArray) {
+ 			arg0.foreach(function (elem) {
+@@ -11043,7 +11043,7 @@ function (window, undefined) {
+ 			return new cError(cErrorType.wrong_value_type);
+ 		}
+ 
+-		if (arg1 instanceof cArea) {
++		if (arg1 instanceof cArea || arg1 instanceof cArea3D) {
+ 			arr1 = arg1.getValue();
+ 		} else if (arg1 instanceof cArray) {
+ 			arg1.foreach(function (elem) {
+diff --git a/cell/model/FormulaObjects/textanddataFunctions.js b/cell/model/FormulaObjects/textanddataFunctions.js
+index b733f91..b334d2b 100644
+--- a/cell/model/FormulaObjects/textanddataFunctions.js
++++ b/cell/model/FormulaObjects/textanddataFunctions.js
+@@ -66,6 +66,15 @@ function (window, undefined) {
+ 	var cFormulaFunctionGroup = AscCommonExcel.cFormulaFunctionGroup;
+ 	var argType = Asc.c_oAscFormulaArgumentType;
+ 
++	/**
++	 * A number becomes text the way this region writes it, as with the & sign: 1,5 and not 1.5
++	 * @param {cBaseType} elem
++	 * @return {string}
++	 */
++	function toText(elem) {
++		return cElementType.number === elem.type ? elem.tocString().getValue() : elem.toLocaleString();
++	}
++
+ 	cFormulaFunctionGroup['TextAndData'] = cFormulaFunctionGroup['TextAndData'] || [];
+ 	cFormulaFunctionGroup['TextAndData'].push(cARRAYTOTEXT, cASC, cBAHTTEXT, cCHAR, cCLEAN, cCODE, cCONCATENATE, cCONCAT, cDOLLAR,
+ 		cEXACT, cFIND, cFINDB, cFIXED, cIMPORTRANGE, cJIS, cLEFT, cLEFTB, cLEN, cLENB, cLOWER, cMID, cMIDB, cNUMBERVALUE, cPHONETIC,
+@@ -392,7 +401,7 @@ function (window, undefined) {
+ 				if (elem instanceof cError) {
+ 					ret.addElement(elem);
+ 				} else {
+-					ret.addElement(calcAsc(elem.toLocaleString()));
++					ret.addElement(calcAsc(toText(elem)));
+ 				}
+ 			});
+ 			return ret;
+@@ -402,7 +411,7 @@ function (window, undefined) {
+ 			return arg0;
+ 		}
+ 
+-		return calcAsc(arg0.toLocaleString());
++		return calcAsc(toText(arg0));
+ 	};
+ 
+ 	/**
+@@ -492,7 +501,7 @@ function (window, undefined) {
+ 			return arg0;
+ 		}
+ 
+-		var v = arg0.toLocaleString(), l = v.length, res = "";
++		var v = toText(arg0), l = v.length, res = "";
+ 
+ 		for (var i = 0; i < l; i++) {
+ 			if (v.charCodeAt(i) > 0x1f) {
+@@ -534,7 +543,7 @@ function (window, undefined) {
+ 				if (elem instanceof cError) {
+ 					ret.addElement(elem);
+ 				} else {
+-					ret.addElement(new cNumber(elem.toLocaleString().charCodeAt()));
++					ret.addElement(new cNumber(toText(elem).charCodeAt()));
+ 				}
+ 			});
+ 			return ret;
+@@ -544,7 +553,7 @@ function (window, undefined) {
+ 			return arg0;
+ 		}
+ 
+-		return new cNumber(arg0.toLocaleString().charCodeAt());
++		return new cNumber(toText(arg0).charCodeAt());
+ 	};
+ 
+ 	/**
+@@ -581,14 +590,14 @@ function (window, undefined) {
+ 						return true;
+ 					}
+ 
+-					arg0 = new cString(arg0.toString().concat(elem.toLocaleString()));
++					arg0 = new cString(arg0.toString().concat(toText(elem)));
+ 
+ 				});
+ 				if (arg0 instanceof cError) {
+ 					return arg0;
+ 				}
+ 			} else {
+-				arg0 = new cString(arg0.toString().concat(argI.toLocaleString()));
++				arg0 = new cString(arg0.toString().concat(toText(argI)));
+ 			}
+ 		}
+ 		return arg0;
+@@ -629,7 +638,7 @@ function (window, undefined) {
+ 			if (cElementType.cellsRange === argI.type || cElementType.cellsRange3D === argI.type) {
+ 				let _arrVal = argI.getValue(this.checkExclude, this.excludeHiddenRows);
+ 				for (let j = 0; j < _arrVal.length; j++) {
+-					let _arrElem = _arrVal[j].toLocaleString();
++					let _arrElem = toText(_arrVal[j]);
+ 					if (cElementType.error === _arrElem.type) {
+ 						return _arrVal[j];
+ 					} else {
+@@ -644,7 +653,7 @@ function (window, undefined) {
+ 				if (cElementType.error === argI.type) {
+ 					return argI;
+ 				}
+-				arg0 = new cString(arg0.toString().concat(argI.toLocaleString()));
++				arg0 = new cString(arg0.toString().concat(toText(argI)));
+ 			} else {
+ 				if (cElementType.error === argI.type) {
+ 					return argI;
+@@ -655,7 +664,7 @@ function (window, undefined) {
+ 							return true;
+ 						}
+ 
+-						arg0 = new cString(arg0.toString().concat(elem.toLocaleString()));
++						arg0 = new cString(arg0.toString().concat(toText(elem)));
+ 
+ 						if (!_checkMaxStringLength()) {
+ 							arg0 = new cError(cErrorType.wrong_value_type);
+@@ -666,7 +675,7 @@ function (window, undefined) {
+ 						return arg0;
+ 					}
+ 				} else {
+-					arg0 = new cString(arg0.toString().concat(argI.toLocaleString()));
++					arg0 = new cString(arg0.toString().concat(toText(argI)));
+ 				}
+ 			}
+ 		}
+@@ -934,7 +943,7 @@ function (window, undefined) {
+ 			return arg1;
+ 		}
+ 
+-		var arg0val = arg0.toLocaleString(), arg1val = arg1.toLocaleString();
++		var arg0val = toText(arg0), arg1val = toText(arg1);
+ 		return new cBool(arg0val === arg1val);
+ 	};
+ 
+@@ -1005,10 +1014,10 @@ function (window, undefined) {
+ 			return arg1;
+ 		}
+ 
+-		str = arg1.toLocaleString();
++		str = toText(arg1);
+ 		// searchStr = RegExp.escape(arg0.toLocaleString()); // doesn't work with strings like """ String""" , it's return ""\ String"" instead "" String""
+ 		
+-		searchStr = arg0.toLocaleString().replace(/\"\"/g, "\"");
++		searchStr = toText(arg0).replace(/\"\"/g, "\"");
+ 		// searchStr = RegExp.escape(searchStr);
+ 
+ 		if (arg2) {
+@@ -1424,7 +1433,7 @@ function (window, undefined) {
+ 				}
+ 
+ 				if (elem instanceof cError) {
+-					ret.addElement(elem.toLocaleString());
++					ret.addElement(toText(elem));
+ 				} else {
+ 					ret.addElement(calc(elem));
+ 				}
+@@ -1436,7 +1445,7 @@ function (window, undefined) {
+ 			return arg0;
+ 		}
+ 
+-		return calc(arg0.toLocaleString());
++		return calc(toText(arg0));
+ 	};
+ 
+ 	/**
+@@ -1529,7 +1538,7 @@ function (window, undefined) {
+ 			return arg0;
+ 		}
+ 
+-		return new cNumber(arg0.toLocaleString().length)
++		return new cNumber(toText(arg0).length)
+ 	};
+ 
+ 	/**
+@@ -1577,10 +1586,10 @@ function (window, undefined) {
+ 			if (arg0 instanceof cError) {
+ 				return arg0;
+ 			} else {
+-				arg0 = arg0.toLocaleString();
++				arg0 = toText(arg0);
+ 			}
+ 		} else {
+-			arg0 = arg0.toLocaleString();
++			arg0 = toText(arg0);
+ 		}
+ 
+ 		return new cString(arg0.toLowerCase());
+@@ -1615,7 +1624,7 @@ function (window, undefined) {
+ 			arg2 = arg2.cross(arguments[1]);
+ 		}
+ 
+-		arg0 = arg0.toLocaleString();
++		arg0 = toText(arg0);
+ 		arg1 = arg1.tocNumber();
+ 		arg2 = arg2.tocNumber();
+ 
+@@ -1858,7 +1867,7 @@ function (window, undefined) {
+ 				if (elem instanceof cError) {
+ 					ret.addElement(elem);
+ 				} else {
+-					ret.addElement(new cString(proper(elem.toLocaleString())));
++					ret.addElement(new cString(proper(toText(elem))));
+ 				}
+ 			});
+ 			return ret;
+@@ -1868,7 +1877,7 @@ function (window, undefined) {
+ 			return arg0;
+ 		}
+ 
+-		return new cString(proper(arg0.toLocaleString()));
++		return new cString(proper(toText(arg0)));
+ 	};
+ 
+ 	/**
+@@ -3335,7 +3344,7 @@ function (window, undefined) {
+ 				}
+ 
+ 				for (let n = 0; n < argI.length; n++) {
+-					arg0 = new cString(concatString(arg0.toString(), argI[n].toLocaleString()));
++					arg0 = new cString(concatString(arg0.toString(), toText(argI[n])));
+ 				}
+ 
+ 			} else if (cElementType.cell === type || cElementType.cell3D === type) {
+@@ -3345,14 +3354,14 @@ function (window, undefined) {
+ 					return argI;
+ 				}
+ 
+-				arg0 = new cString(concatString(arg0.toString(), argI.toLocaleString()));
++				arg0 = new cString(concatString(arg0.toString(), toText(argI)));
+ 			} else {
+ 
+ 				if (argI && argI.type === cElementType.error) {
+ 					return argI;
+ 				}
+ 
+-				arg0 = new cString(concatString(arg0.toString(), argI.toLocaleString()));
++				arg0 = new cString(concatString(arg0.toString(), toText(argI)));
+ 			}
+ 		}
+ 
+@@ -3505,10 +3514,10 @@ function (window, undefined) {
+ 			if (arg0 instanceof cError) {
+ 				return arg0;
+ 			} else {
+-				arg0 = arg0.toLocaleString();
++				arg0 = toText(arg0);
+ 			}
+ 		} else {
+-			arg0 = arg0.toLocaleString();
++			arg0 = toText(arg0);
+ 		}
+ 
+ 		return new cString(arg0.toUpperCase());
+diff --git a/cell/model/Workbook.js b/cell/model/Workbook.js
+index 3d1a3e1..32d23ac 100644
+--- a/cell/model/Workbook.js
++++ b/cell/model/Workbook.js
+@@ -18429,9 +18429,13 @@
+ 				else if ("#N/A" == this.text) {
+ 					stream.WriteByte(0x2A);
+ 				}
+-				else {
++				else if ("#GETTING_DATA" == this.text) {
+ 					stream.WriteByte(0x2B);
+ 				}
++				else {
++					// #CALC!, #SPILL!: Excel puts #VALUE! in the file for errors that older programs don't know
++					stream.WriteByte(0x0F);
++				}
+ 				break;
+ 			case AscCommonExcel.XLSB.rt_CELL_BOOL:
+ 			case AscCommonExcel.XLSB.rt_FMLA_BOOL:

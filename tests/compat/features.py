@@ -838,7 +838,7 @@ def read(path, password=""):
 
 # So với đáp án
 SUBSET = {"look", "langs", "tabs", "looks", "names", "cells", "formulas", "formats", "print", "rich", "size", "sums", "theme", "fields_pdf"}
-SKIP = {"unicode", "scanned", "password", "damaged", "shown", "named"}          # dành cho bài khác: đổi mã, nhận dạng chữ, hiển thị trong ứng dụng
+SKIP = {"unicode", "scanned", "password", "damaged", "shown", "named", "stale"}          # dành cho bài khác: đổi mã, nhận dạng chữ, hiển thị trong ứng dụng
 ANY_ORDER = {"heads", "fields", "bookmarks", "alts", "protected", "options"}
 
 

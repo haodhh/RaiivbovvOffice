@@ -25,7 +25,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: try-${{ github.event_name }}-${{ github.ref }}
+  # Một lượt dựng bị hủy cũng gọi tới đây; nó không được hủy lượt đang thử gói của lượt dựng thành công trước đó
+  group: try-${{ github.event_name }}-${{ github.event.workflow_run.conclusion || github.ref }}
   cancel-in-progress: true
 
 env:

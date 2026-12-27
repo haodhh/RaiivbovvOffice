@@ -3,6 +3,7 @@
 import calendar
 import datetime
 
+from .functions import dap_an_ham
 from .ooxml import HEAD, JPEG, logo, photo
 from .sheets import DAY, MONEY, NS, PERCENT, WHOLE, Book, E, F, Rich, col
 
@@ -685,6 +686,9 @@ def du_lieu_lon():
         return {"B1": value, "sums": {f"Dữ liệu!F5:F{n + 4}": value}}
     return b, change("Dữ liệu", "D5", "100", {"F5": 103700} | sums(more), change("Dữ liệu", "E6", "0", {"F6": 0} | sums(more - less)))
 
+
+# Ngoài 120 tệp chính
+EXTRA = [("PHU-XLSX-01", "dap-an-ham", dap_an_ham, 0, "544 công thức và 34 mảng tự tràn, giá trị ghi sẵn đều sai")]
 
 FILES = [
     ("XLSX-01", "bang-ke-ban-hang", bang_ke, 1, "tiền hàng, tổng, biểu đồ"), ("XLSX-02", "danh-muc-hang", danh_muc, 1, "mã có số 0 đứng đầu, mã vạch, 500 dòng"), ("XLSX-03", "bang-luong", bang_luong, 1, "thuế thu nhập nhiều bậc"), ("XLSX-04", "so-quy", so_quy, 1, "tồn quỹ cộng dồn"),

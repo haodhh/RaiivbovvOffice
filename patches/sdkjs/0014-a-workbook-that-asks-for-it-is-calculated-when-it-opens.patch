@@ -1,0 +1,49 @@
+diff --git a/cell/model/Serialize.js b/cell/model/Serialize.js
+index 4ce1b7f..04840e4 100644
+--- a/cell/model/Serialize.js
++++ b/cell/model/Serialize.js
+@@ -15096,7 +15096,9 @@
+             if (curFormula.parsed && curFormula.parsed.cm != null) {
+                 tmp.ws.dynamicArrayManager && tmp.ws.dynamicArrayManager.addDynamicFormula(curFormula.parsed.cm);
+             }
+-            if (curFormula.parsed.ca || cell.isNullTextString()) {
++            // The program that wrote the file can ask for a full calculation (fullCalcOnLoad), because the values in it are old: a report
++            // made from a template says 0 in every total. Excel calculates such a file when it opens
++            if (curFormula.parsed.ca || cell.isNullTextString() || tmp.ws.workbook.calcPr.fullCalcOnLoad) {
+                 tmp.ws.workbook.dependencyFormulas.addToChangedCell(cell);
+             }
+         }
+@@ -15107,8 +15109,7 @@
+ 	InitOpenManager.prototype.setArrayFormulasOpen = function(tmp) {
+ 		let wb = tmp.ws.workbook;
+ 		let sheetId = tmp.ws.getId();
+-		// fullCalcOnLoad is read from Editor.bin; with it, cells without values are recalculated like on main (cells
+-		// with values are not, as before)
++		// fullCalcOnLoad is read from Editor.bin; with it, every cell of an array is recalculated, also one that has a value
+ 		let isFullCalcOnLoad = !!wb.calcPr.fullCalcOnLoad;
+ 		for (let i = 0; i < tmp.formulaArray.length; i++) {
+ 			let parsed = tmp.formulaArray[i];
+@@ -15116,7 +15117,7 @@
+ 			let ref = parsed.getArrayFormulaRef();
+ 			// a dynamic array (cm, read with the formula) may be resized by its calculation
+ 			let isRecalcCellsWithoutValue = isFullCalcOnLoad || null != parsed.cm;
+-			let isVolatile = parsed.ca;
++			let isVolatile = parsed.ca || isFullCalcOnLoad;
+ 			let hasMemberValue = false;
+ 			let headWithoutValue = false;
+ 			let cellsWithoutValue = isVolatile ? null : [];
+diff --git a/cell/model/Workbook.js b/cell/model/Workbook.js
+index 7407f01..7f681b3 100644
+--- a/cell/model/Workbook.js
++++ b/cell/model/Workbook.js
+@@ -3438,6 +3438,10 @@
+ 		if (this.MainDocument) {
+ 			g_cCalcRecursion.initCalcProperties(this.calcPr);
+ 		}
++		if (!bNoBuildDep) {
++			// Every formula is marked for calculation now. The file that is saved from here has the new values
++			this.calcPr.fullCalcOnLoad = null;
++		}
+ 
+ 	};
+ 	Workbook.prototype.Get_Api = function() {

@@ -39,7 +39,7 @@ def serial(d, base=EPOCH):
 
 
 class F:
-    """Công thức và giá trị phải ra. area: vùng của công thức mảng; dynamic: mảng tự tràn."""
+    """Công thức và giá trị phải ra. area: vùng của công thức mảng; dynamic: mảng tự tràn. Không có công thức: ô do mảng ở ô khác tràn tới."""
 
     def __init__(self, text, value, area="", dynamic=False):
         self.text, self.value, self.area, self.dynamic = text, value, area, dynamic
@@ -78,7 +78,7 @@ class Sheet:
             shown = serial(shown, self.book.base)
         if value is not None:
             keep["cells"].setdefault(self.name, {})[ref] = plain(shown)
-        if isinstance(value, F):
+        if isinstance(value, F) and value.text:
             keep["formulas"].setdefault(self.name, {})[ref] = value.text
         if how.get("fmt", "General") != "General" and value is not None:
             keep["formats"].setdefault(self.name, {})[ref] = how["fmt"]
@@ -139,12 +139,15 @@ class Sheet:
 
 
 class Book:
-    def __init__(self, title, lang="vi-VN", font="Times New Roman", size=12, plain=False, base1904=False):
+    def __init__(self, title, lang="vi-VN", font="Times New Roman", size=12, plain=False, base1904=False, stale=False):
+        self.stale = stale                                              # giá trị ghi sẵn của mọi công thức đều sai, ứng dụng phải tự tính lại
         self.pkg = Package("xl/workbook.xml", SML + "sheet.main+xml", title, lang, "Microsoft Excel")
         self.sheets, self.names, self.fonts, self.fills, self.borders, self.formats, self.xfs, self.dxfs, self.strings, self.priority = [], [], [], ["<fill><patternFill patternType=\"none\"/></fill>", "<fill><patternFill patternType=\"gray125\"/></fill>"], [], {}, [], [], {}, 0
         self.base = EPOCH_1904 if base1904 else EPOCH
         self.font, self.size, self.base1904, self.outside, self.lock, self.people = font, size, base1904, [], False, []
         self.keep = {"sheets": [], "cells": {}, "formulas": {}, "formats": {}, "base_row": {}, "hollow": 0}
+        if stale:
+            self.keep["stale"] = True
         self.xf({})
 
     def sheet(self, name, state="visible"):
@@ -193,8 +196,8 @@ class Book:
         formula, more = "", ""
         if isinstance(value, F):
             more = ' cm="1"' if value.dynamic else ""
-            formula = f'<f t="array" ref="{value.area}">{esc(value.text)}</f>' if value.area else f"<f>{esc(value.text)}</f>"
-            value = value.value
+            formula = "" if not value.text else f'<f t="array" ref="{value.area}">{esc(value.text)}</f>' if value.area else f"<f>{esc(value.text)}</f>"
+            value = value.value if not self.stale else None if value.value is None else "giá trị cũ" if isinstance(value.value, str) else -987654321
         if isinstance(value, (datetime.date, datetime.datetime)):
             value = serial(value, self.base)
         if value is None:
@@ -235,7 +238,7 @@ class Book:
             names.append(f'<definedName name="{name}"{where}{" hidden=%s1%s" % (chr(34), chr(34)) if hidden else ""}>{esc(ref)}</definedName>')
         sheets = "".join(f'<sheet name="{esc(s.name)}" sheetId="{i}"{"" if s.state == "visible" else f" state={chr(34)}{s.state}{chr(34)}"} r:id="{r}"/>' for i, (s, r) in enumerate(zip(self.sheets, ids), 1))
         put(home, f'{HEAD}<workbook {NS}><workbookPr{" date1904=%s1%s" % (chr(34), chr(34)) if self.base1904 else ""} defaultThemeVersion="124226"/>{"<workbookProtection lockStructure=%s1%s/>" % (chr(34), chr(34)) if self.lock else ""}<bookViews><workbookView activeTab="0"/></bookViews><sheets>{sheets}</sheets>'
-            f'{"<externalReferences>" + "".join(f"<externalReference r:id={chr(34)}{i}{chr(34)}/>" for i in outside) + "</externalReferences>" if outside else ""}{"<definedNames>" + "".join(names) + "</definedNames>" if names else ""}<calcPr calcId="191029"/>{f"<pivotCaches>{caches}</pivotCaches>" if caches else ""}</workbook>')
+            f'{"<externalReferences>" + "".join(f"<externalReference r:id={chr(34)}{i}{chr(34)}/>" for i in outside) + "</externalReferences>" if outside else ""}{"<definedNames>" + "".join(names) + "</definedNames>" if names else ""}<calcPr calcId="191029"{" fullCalcOnLoad=%s1%s" % (chr(34), chr(34)) if self.stale else ""}/>{f"<pivotCaches>{caches}</pivotCaches>" if caches else ""}</workbook>')
         return self.pkg.bytes()
 
     def _outside(self):

@@ -1,0 +1,156 @@
+diff --git a/cell/model/Workbook.js b/cell/model/Workbook.js
+index 7f681b3..3d1a3e1 100644
+--- a/cell/model/Workbook.js
++++ b/cell/model/Workbook.js
+@@ -3213,6 +3213,98 @@
+ 		}
+ 	};
+ 
++	// Order of text. The converter calculates again when a workbook is saved, in an engine without the tables of any language, so
++	// localeCompare gives another order there than on the screen. This order is the same in both: letters without regard to case and
++	// accents first, then accents, then case, with the letters that Vietnamese, Czech and Slovak put in places of their own.
++	const TEXT_MARKS = "\u0301\u0300\u0306\u0302\u030C\u030A\u0308\u030B\u0303\u0307\u0338\u0327\u0328\u0304\u0309\u031B\u0323";
++	const TEXT_LETTERS = {
++		"\u0301": "a\u00E1c\u0107e\u00E9g\u01F5i\u00EDk\u1E31l\u013Am\u1E3Fn\u0144o\u00F3p\u1E55r\u0155s\u015Bu\u00FAw\u1E83y\u00FDz\u017A",
++		"\u0300": "a\u00E0e\u00E8i\u00ECn\u01F9o\u00F2u\u00F9w\u1E81y\u1EF3", "\u0306": "a\u0103e\u0115g\u011Fi\u012Do\u014Fu\u016D",
++		"\u0302": "a\u00E2c\u0109e\u00EAg\u011Dh\u0125i\u00EEj\u0135o\u00F4s\u015Du\u00FBw\u0175y\u0177z\u1E91",
++		"\u030C": "a\u01CEc\u010Dd\u010Fe\u011Bg\u01E7i\u01D0k\u01E9l\u013En\u0148o\u01D2r\u0159s\u0161t\u0165u\u01D4z\u017E", "\u030A": "a\u00E5u\u016F",
++		"\u0308": "a\u00E4e\u00EBi\u00EFo\u00F6u\u00FCw\u1E85y\u00FF", "\u030B": "o\u0151u\u0171", "\u0303": "a\u00E3e\u1EBDi\u0129n\u00F1o\u00F5u\u0169y\u1EF9",
++		"\u0307": "b\u1E03c\u010Bd\u1E0Be\u0117g\u0121h\u1E23m\u1E41n\u1E45o\u022Fp\u1E57r\u1E59s\u1E61t\u1E6Bz\u017C", "\u0338": "b\u0180d\u0111g\u01E5h\u0127l\u0142o\u00F8t\u0167z\u01B6",
++		"\u0327": "c\u00E7g\u0123k\u0137l\u013Cn\u0146r\u0157s\u015Ft\u0163", "\u0328": "a\u0105e\u0119i\u012Fo\u01EBu\u0173", "\u0304": "a\u0101e\u0113i\u012Bo\u014Du\u016By\u0233",
++		"\u0309": "a\u1EA3e\u1EBBi\u1EC9o\u1ECFu\u1EE7y\u1EF7", "\u031B": "o\u01A1u\u01B0", "\u0323": "a\u1EA1b\u1E05d\u1E0De\u1EB9h\u1E25i\u1ECBk\u1E33l\u1E37m\u1E43n\u1E47o\u1ECDr\u1E5Bs\u1E63t\u1E6Du\u1EE5y\u1EF5z\u1E93",
++		"\u0306\u0301": "a\u1EAF", "\u0306\u0300": "a\u1EB1", "\u0306\u0309": "a\u1EB3", "\u0306\u0303": "a\u1EB5", "\u0306\u0323": "a\u1EB7",
++		"\u0302\u0301": "a\u1EA5e\u1EBFo\u1ED1", "\u0302\u0300": "a\u1EA7e\u1EC1o\u1ED3", "\u0302\u0309": "a\u1EA9e\u1EC3o\u1ED5", "\u0302\u0303": "a\u1EABe\u1EC5o\u1ED7", "\u0302\u0323": "a\u1EADe\u1EC7o\u1ED9",
++		"\u031B\u0301": "o\u1EDBu\u1EE9", "\u031B\u0300": "o\u1EDDu\u1EEB", "\u031B\u0309": "o\u1EDFu\u1EED", "\u031B\u0303": "o\u1EE1u\u1EEF", "\u031B\u0323": "o\u1EE3u\u1EF1"
++	};
++	// The language is the low part of the region (LCID). own: letters with a mark that come after the plain letter, marks: another order of the marks
++	const TEXT_LANGUAGES = {
++		0x2A: {own: ["a\u0306", "a\u0302", "d\u0338", "e\u0302", "o\u0302", "o\u031B", "u\u031B"], marks: "\u0300\u0309\u0303\u0301\u0323"},
++		0x05: {own: ["c\u030C", "r\u030C", "s\u030C", "z\u030C"], ch: true},
++		0x1B: {own: ["a\u0308", "c\u030C", "o\u0302", "r\u030C", "s\u030C", "z\u030C"], ch: true}
++	};
++	const TEXT_KNOWN = 0x2000;
++	let textOrders = {}, textOrder = null, textOrderLCID;
++
++	function getTextOrder() {
++		const LCID = AscCommon.g_oDefaultCultureInfo.LCID;
++		if (textOrder && LCID === textOrderLCID) {
++			return textOrder;
++		}
++		const language = TEXT_LANGUAGES[LCID & 0x3FF] || {own: []}, key = language.marks || language.ch ? LCID & 0x3FF : 0;
++		textOrderLCID = LCID;
++		textOrder = textOrders[key];
++		if (textOrder) {
++			return textOrder;
++		}
++		// weight: place of the letter, then place of its marks (two at most, five bits each), then 1 for a capital
++		const weights = new Int32Array(TEXT_KNOWN), marks = {}, own = {}, order = (language.marks || "") + TEXT_MARKS;
++		let place = 0, count = 0, i, c, lower;
++		const put = function (code, letter, mark) { weights[code] = letter * 2048 + mark * 2; };
++		for (i = 0; i < order.length; ++i) {
++			marks[order[i]] = marks[order[i]] || ++count;
++		}
++		const signs = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
++		for (i = 0; i < signs.length; ++i) {
++			put(signs.charCodeAt(i), ++place, 0);
++		}
++		for (i = 0x80; i < TEXT_KNOWN; ++i) {
++			c = String.fromCharCode(i);
++			if (c.toLowerCase() === c.toUpperCase() && i < 0x250) {
++				put(i, ++place, 0);
++			}
++		}
++		for (i = 48; i < 58; ++i) {
++			put(i, ++place, 0);
++		}
++		const letters = {};
++		for (i = 97; i < 123; ++i) {
++			c = String.fromCharCode(i);
++			letters[c] = ++place;
++			put(i, place, 0);
++			language.own.forEach(function (letter) {
++				if (letter[0] === c) {
++					own[letter] = ++place;
++				}
++			});
++			if ("h" === c && language.ch) {
++				own["ch"] = ++place;
++			}
++		}
++		for (c in TEXT_LETTERS) {
++			for (i = 0; i < TEXT_LETTERS[c].length; i += 2) {
++				const letter = TEXT_LETTERS[c][i], special = own[letter + c[0]], first = special ? c[1] : c[0], second = special ? undefined : c[1];
++				put(TEXT_LETTERS[c].charCodeAt(i + 1), special || letters[letter], (first ? marks[first] * 32 : 0) + (second ? marks[second] : 0));
++			}
++		}
++		for (i = 65; i < TEXT_KNOWN; ++i) {
++			c = String.fromCharCode(i);
++			lower = c.toLowerCase();
++			if (lower !== c && 1 === lower.length && lower.charCodeAt(0) < TEXT_KNOWN && weights[lower.charCodeAt(0)]) {
++				weights[i] = weights[lower.charCodeAt(0)] + 1;
++			} else if (!weights[i] && !(0x300 <= i && i < 0x370)) {
++				// Greek, Cyrillic and other letters follow in the order of Unicode, small and capital together
++				put(i, 0x400 + (1 === lower.length ? lower.charCodeAt(0) : i), 0);
++				weights[i] += lower !== c ? 1 : 0;
++			}
++		}
++		textOrders[key] = textOrder = {weights: weights, marks: marks, own: own, letters: letters, ch: own["ch"]};
++		return textOrder;
++	}
++
+ 	/**
+ 	 * @param {string} s1
+ 	 * @param {string} s2
+@@ -3222,7 +3314,51 @@
+ 		if (s1 === s2) {
+ 			return 0;
+ 		}
+-		return s1.localeCompare(s2, "en");
++		const order = getTextOrder(), weights = order.weights, l1 = s1.length, l2 = s2.length;
++		let i = 0, j = 0, accents = 0, capitals = 0, w1, w2, code;
++		// The weight of the letter at the position i of s1 or j of s2, moves the position behind the letter and the marks after it
++		const read = function (text, at, length) {
++			let weight;
++			code = text.charCodeAt(at++);
++			if (order.ch && (99 === code || 67 === code) && at < length && 104 === (text.charCodeAt(at) | 32)) {
++				weight = order.ch * 2048 + (67 === code ? 1 : 0);
++				++at;
++			} else {
++				weight = code < TEXT_KNOWN ? weights[code] : (0x400 + code) * 2048;
++			}
++			for (let seen = 0; at < length && (code = text.charCodeAt(at)) >= 0x300 && code < 0x370; ++at) {
++				const mark = order.marks[text[at]], letter = String.fromCharCode(text.charCodeAt(at - 1) | 32) + text[at];
++				if (mark && 0 === seen && 0 === (weight & 2047) >> 1 && order.own[letter]) {
++					weight = order.own[letter] * 2048 + (weight & 1);
++				} else if (mark && 0 === seen && 0 === (weight & 2047) >> 1) {
++					weight += mark * 64;
++					++seen;
++				} else if (mark && seen < 2 && 0 === ((weight >> 1) & 31)) {
++					weight += mark * 2;
++					seen = 2;
++				}
++			}
++			position = at;
++			return weight;
++		};
++		let position = 0;
++		while (i < l1 && j < l2) {
++			w1 = read(s1, i, l1);
++			i = position;
++			w2 = read(s2, j, l2);
++			j = position;
++			if (w1 !== w2) {
++				if (w1 >> 11 !== w2 >> 11) {
++					return w1 >> 11 < w2 >> 11 ? -1 : 1;
++				}
++				accents = accents || (w1 >> 1) - (w2 >> 1);
++				capitals = capitals || (w1 & 1) - (w2 & 1);
++			}
++		}
++		if (i < l1 || j < l2) {
++			return i < l1 ? 1 : -1;
++		}
++		return accents ? (accents < 0 ? -1 : 1) : capitals ? (capitals < 0 ? -1 : 1) : 0;
+ 	}
+ 	function ForwardTransformationFormula(elem, formula, parsed) {
+ 		this.elem = elem;

@@ -27,6 +27,11 @@ Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một
 | Chương trình tự ký thay người dùng để thành mặc định; gỡ xong không trả lại chương trình cũ | `patches/desktop-apps` |
 | Trình chiếu có SmartArt thiếu dữ liệu trình bày không mở được | `patches/sdkjs` |
 | Viền kép, chấm, gạch của đoạn, bảng, trang thành nét đơn khi hiện, in và lưu; hóa đơn khổ A5 mở ở chương trình khác thành A4 | `patches/sdkjs` |
+| Ctrl+S ghi vào tệp giá trị khác trên màn hình khi máy để vùng Việt Nam: 05/01/2026 thành 1 tháng 5, "₫" thành "$", COUNTIF ra 0 | `patches/sdkjs` |
+| Tệp yêu cầu tính lại khi mở (`fullCalcOnLoad`) vẫn hiện số cũ | `patches/sdkjs` |
+| Sắp xếp lẫn D với Đ, và thứ tự trong tệp khác trên màn hình | `patches/sdkjs` |
+| CEILING, FLOOR số âm, MROUND trên 2 tỷ, VLOOKUP có dấu `*`, hàm thống kê lấy dữ liệu ở trang khác tính sai | `patches/sdkjs` |
+| Từ điển gạch đỏ "hóa, xóa, khóa, hủy, tùy" | `tools/brand/words.py`, bổ sung từ điển khi dựng |
 | Lưu bài trình chiếu làm mất hết các phần (section) | `patches/sdkjs`; số trang của từng phần chỉ `core` biết (`OOXML/Binary/Presentation/Converter.cpp`) |
 | **Xuất PDF sang TXT mất cột của bảng và mất dấu cách** | **Chỉ có thể ở `core`** (`TxtFile/Source/TxtRenderer.cpp`) |
 | **Chữ trong PDF xuất ra không tìm và không sao chép được trong Chrome** | **Chỉ có thể ở `core`** (`PdfFile/SrcWriter/FontCidTT.cpp`) |

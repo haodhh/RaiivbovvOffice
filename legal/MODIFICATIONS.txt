@@ -51,6 +51,14 @@ The modifications made by the @name@ contributors, with their dates:
 2026-12-27  Double, dotted, dashed and other borders of paragraphs, tables and pages are drawn and saved
             as they are, not as single lines.
 2026-12-27  Saved workbooks no longer tell other programs to take the paper of the printer.
+2026-12-27  Every save of a workbook knows the region of the user, so that dates, decimals, currency and
+            day names in calculated cells are the same in the file as on the screen.
+2026-12-27  A workbook that asks for a full calculation gets it when it opens.
+2026-12-27  Text is sorted and compared in the alphabetical order of the user's language, the same on
+            the screen and in the file.
+2026-12-27  VLOOKUP and HLOOKUP accept wildcards. CEILING, FLOOR, MROUND, AGGREGATE, COVAR, PEARSON, RSQ,
+            STEYX, DGET, FILTER and the text functions give the values that Excel gives.
+2026-12-27  The Vietnamese spelling dictionary knows both ways to place the tone marks.
 2026-12-27  Opening a web page or a Markdown file fetches nothing from the web and from no other computer.
 2026-12-27  Files written by the converter alone name RaiivbovvOffice as the program that made them.
 2026-12-27  The Visual C++ package inside the installer is a fixed file instead of the newest one.
