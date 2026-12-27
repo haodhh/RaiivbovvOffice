@@ -41,7 +41,9 @@ async function suite(o, t) {
     if (put.status !== 0) throw new Error(`không cất được hồ sơ cũ: ${put.out || put.err}`);
     saved = true;
     const windows = run('powershell', ['-NoProfile', '-Command', '(Get-WinUserLanguageList)[0].LanguageTag; (Get-UICulture).Name'], { ms: 60000 }).out.trim().split(/\s+/).at(-1);
-    for (const turn of [1, 2]) {
+    for (const turn of [1, 2, 'cs']) {
+      // Lần cuối đổi giao diện sang tiếng Séc, như khi chọn ngôn ngữ ở phần Thiết lập
+      if (turn === 'cs') run('reg', ['add', 'HKCU\\Software\\RaiivbovvOffice\\DesktopEditors', '/v', 'locale', '/t', 'REG_SZ', '/d', 'cs-CZ', '/f'], { ms: 30000 });
       started = true;
       await t.start();
       const home = await Page.open((await targets()).find(x => x.url.includes('index.html?')).id, true);
@@ -51,7 +53,8 @@ async function suite(o, t) {
         const want = /^en/i.test(windows) ? 'vi-VN' : windows;
         book.add('new.language', language.slice(0, 2) === want.slice(0, 2) ? 'PASS' : 'FAIL', { text: `giao diện lần đầu: ${language}, Windows: ${windows}`, expected: want, actual: language, reason: language.slice(0, 2) === want.slice(0, 2) ? undefined : `cần ${want}` });
       }
-      const rules = EXPECT[language];
+      if (turn === 'cs') book.add('new.cs.language', language === 'cs-CZ' ? 'PASS' : 'FAIL', { expected: 'cs-CZ', actual: language, reason: language === 'cs-CZ' ? undefined : `giao diện là ${language}` });
+      const rules = turn === 'cs' && language !== 'cs-CZ' ? null : EXPECT[language];
       for (const kind of Object.keys(TILE)) {
         const key = `new.${turn}.${kind}`;
         if (!rules) { book.add(key, 'BLOCKED', { reason: `chưa có đáp án cho giao diện ${language}` }); continue; }

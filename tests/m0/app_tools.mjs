@@ -111,7 +111,7 @@ export async function closeFile(page) {
   for (let n = 1, at; !at; n++) {
     await page.click(...await page.center('.toolbar .tabs li a[data-tab="file"]'));
     at = await page.center('#fm-btn-exit', 2500).catch(e => { if (n === 5) throw e; });
-    if (at) await page.click(...at);
+    if (at) await page.click(...at).catch(e => { if (!/trang đã đóng/.test(e.message)) throw e; });
   }
   for (const start = Date.now(); (await targets()).some(t => t.id === page.target.id); await sleep(100)) if (Date.now() - start > 15000) throw new Error('thẻ tài liệu không đóng');
 }

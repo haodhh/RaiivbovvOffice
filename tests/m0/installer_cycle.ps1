@@ -61,6 +61,7 @@ function Find-Traces {
     @($found | Where-Object { $_ -notmatch 'MuiCache|OpenWithList\s|\\Local Settings\\' } | Select-Object -Unique)
 }
 
+try {
 $types = @((Get-Types 'may-sach.json').PSObject.Properties.Name)
 Set-Office 'OtherOffice' $types
 Set-Office 'ThirdOffice' @('xlsx')
@@ -113,6 +114,7 @@ $code = Invoke-Clicker 'huy' @('-StopAt', '3')
 $six = Get-Owners (Get-Types '6-huy.json'); $diff = Get-Changes $five $six
 Test-Item ($code -ne 0 -and $diff.Count -eq 0 -and -not (Get-Item -LiteralPath "Registry::$un" -ErrorAction SilentlyContinue) -and -not (Test-Path -LiteralPath (Join-Path $dir 'editors.exe'))) "bấm Hủy: không cài gì, không loại tệp nào đổi (mã $code)"
 
+} catch { $script:failed++; Write-Line "SAI  bài thử dừng ở dòng $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)" }
 Write-Line $(if ($script:failed) { "$($script:failed) mục SAI" } else { 'Tất cả đạt' })
 [IO.File]::WriteAllLines((Join-Path $Out 'ket-qua.txt'), [string[]]$report, (New-Object System.Text.UTF8Encoding $false))
 exit $(if ($script:failed) { 1 } else { 0 })

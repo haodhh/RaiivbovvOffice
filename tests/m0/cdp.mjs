@@ -28,8 +28,10 @@ export class Page {
       const d = JSON.parse(m.data);
       if (d.method === 'Runtime.executionContextCreated') page.contexts.set(d.params.context.id, d.params.context);
       if (d.method === 'Runtime.executionContextDestroyed') page.contexts.delete(d.params.executionContextId);
-      if (d.id && page.waiting.has(d.id)) { page.waiting.get(d.id)(d); page.waiting.delete(d.id); }
+      if (d.id && page.waiting.has(d.id)) { page.waiting.get(d.id).ok(d); page.waiting.delete(d.id); }
     };
+    // Bấm nút Đóng thì trang có thể biến mất trước khi kịp trả lời: báo ngay, đừng chờ hết 30 giây
+    page.ws.onclose = () => { for (const w of page.waiting.values()) w.no(); page.waiting.clear(); };
     await new Promise((ok, no) => { page.ws.onopen = ok; page.ws.onerror = () => no(new Error('không nối được')); });
     await page.send('Runtime.enable');
     await page.send('Page.enable');
@@ -40,7 +42,7 @@ export class Page {
     this.ws.send(JSON.stringify({ id, method, params }));
     const d = await new Promise((ok, no) => {
       const timer = setTimeout(() => no(new Error(`${method}: quá 30 giây`)), 30000);
-      this.waiting.set(id, v => { clearTimeout(timer); ok(v); });
+      this.waiting.set(id, { ok: v => { clearTimeout(timer); ok(v); }, no: () => { clearTimeout(timer); no(new Error(`${method}: trang đã đóng`)); } });
     });
     if (d.error) throw new Error(`${method}: ${d.error.message}`);
     return d.result;

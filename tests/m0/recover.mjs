@@ -186,6 +186,7 @@ async function suite(o, t) {
       };
       const enter = async (p, text) => { await p.key('a', 'KeyA', 65, 2); await p.send('Input.insertText', { text }); await p.key('Enter', 'Enter', 13); await sleep(1500); };
       let known = new Set((await targets()).map(x => x.id));
+      const others = new Set(fs.existsSync(bin) ? fs.readdirSync(bin) : []);              // bản nháp của những tài liệu khác, nếu bài trước để lại
       await t.desk().run(path.join(o.app, 'editors.exe'), [secret], open);
       let p = await locker(known);
       if (!p) throw new Error('tệp có mật khẩu mà ứng dụng không hỏi');
@@ -199,7 +200,7 @@ async function suite(o, t) {
       await crash();
       const found = [], needles = [PLAIN, 'thanh toán'].flatMap(x => [Buffer.from(x, 'utf8'), Buffer.from(x, 'utf16le')]);
       const look = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) look(f); else { const b = fs.readFileSync(f); if (needles.some(n => b.includes(n))) found.push(path.relative(bin, f)); } } };
-      if (fs.existsSync(bin)) look(bin);
+      for (const d of fs.existsSync(bin) ? fs.readdirSync(bin) : []) if (!others.has(d)) look(path.join(bin, d));
       book.add('recover.secret', found.length ? 'FAIL' : 'PASS', { reason: found.length ? `đọc được chữ trong ${found.slice(0, 3).join(', ')}` : undefined, actual: found.length });
       await start();
       let why = '';

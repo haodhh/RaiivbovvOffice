@@ -95,6 +95,9 @@ def plan(suite, profile, only=(), method=None):
         for n in (1, 2):
             for kind in ("docx", "xlsx", "pptx"):
                 add(f"new.{n}.{kind}", f"tài liệu {kind} mới, lần mở ứng dụng thứ {n}: ngôn ngữ, khổ giấy, phông, đơn vị", kind=kind, turn=n)
+        add("new.cs.language", "chọn tiếng Séc thì lần mở sau giao diện là tiếng Séc")
+        for kind in ("docx", "xlsx", "pptx"):
+            add(f"new.cs.{kind}", f"tài liệu {kind} mới khi giao diện là tiếng Séc: ngôn ngữ, khổ giấy, đơn vị theo tiếng Séc", kind=kind)
         add("new.options", "tham số gỡ lỗi của lượt trước không bị lưu lại")
         add("new.close", "đóng bằng nút X, không sót tiến trình")
         return out
