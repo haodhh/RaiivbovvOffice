@@ -1,0 +1,51 @@
+# 0001 · Sửa lỗi ở tầng nào
+
+Ngày 27/12/2026. Tình trạng: đang áp dụng.
+
+## Bối cảnh
+
+RaiivbovvOffice không giữ mã của Euro-Office trong kho này. Mỗi lần dựng lấy mã gốc đúng commit đã ghim rồi áp phần khác biệt lên.
+Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một giờ, còn gói dựng sẵn thì tải vài phút. Trước nay công cụ cấm sửa
+`core` hoàn toàn. Tới nay đã gặp tám lỗi, và một trong số đó chỉ sửa được trong `core`.
+
+| Lỗi | Sửa ở đâu |
+|---|---|
+| Lặp chữ khi ô bảng tính hiện gợi ý | `patches/sdkjs` |
+| Biểu đồ mất cột khi tệp ghi hai trục cùng một phía | `patches/sdkjs` |
+| Tự đổi dấu gạch | `patches/web-apps` |
+| Chữ gõ nhận ngôn ngữ của bàn phím | `patches/desktop-sdk`, `patches/desktop-apps` |
+| Để lại `debug.log`; tham số gỡ lỗi bị lưu lại | `patches/desktop-sdk` |
+| Mẫu trống trỏ tới phần không có trong tệp | `brand/files/document-templates` |
+| Đổi XLSX chưa có giá trị tính sẵn sang ODS thì ô công thức không có giá trị | Chưa sửa. Trong giao diện, tệp được tính lại trước khi lưu; dòng lệnh sẽ tính lại trước khi đổi |
+| **Xuất PDF sang TXT mất cột của bảng và mất dấu cách** | **Chỉ có thể ở `core`** (`TxtFile/Source/TxtRenderer.cpp`) |
+
+## Quyết định
+
+Thử theo thứ tự, dừng ở mức đầu tiên giải quyết được:
+
+1. Cấu hình hoặc giá trị mặc định.
+2. Tệp thay thế trong `brand/files`, quy tắc trong `tools/brand/rules.py`.
+3. Plugin hoặc chương trình riêng.
+4. Bản vá nhỏ trong `patches/` cho `desktop-apps`, `desktop-sdk`, `sdkjs`, `web-apps`.
+5. Nâng commit đã ghim, nếu bản gốc đã sửa.
+6. Bản vá cho `core` trong `core-patches/`.
+
+`tools/apply_brand.py` tiếp tục từ chối mọi thay đổi trong `core`. Mức 6 đi qua một công cụ riêng là `tools/patch_core.py`, với các điều kiện:
+
+- Mỗi bản vá nằm trong `core-patches/allowed.json` kèm mã băm, phạm vi thư mục, lý do và bài thử tái hiện lỗi. Tệp lạ, tệp đã đổi
+  hoặc tệp sửa ngoài phạm vi đều làm dừng cả lượt dựng.
+- Khóa của gói lõi là mã cây mã nguồn (git tree) sau khi vá. Công cụ của Euro-Office tìm gói theo đúng mã này và không nhận gói cho
+  một bản `core` có thay đổi. Vì vậy gói cũ không thể bị dùng cho mã mới. Quy trình `Core` kiểm lại điều này ở mỗi lần dựng.
+- `Build` chỉ nhận gói từ quy trình `Core` của chính kho này, đúng tên, đúng mã cây, đúng mã băm.
+- Bản dựng mang tệp `converter/core.json` ghi lõi đang dùng. `tools/check_package.py` so tệp đó với `allowed.json`, nên một gói mang
+  lõi cũ bị chặn trước khi thử.
+- Bản vá đụng tới thư mục dùng chung với WebAssembly phải khai báo, và khi đó cả hai lõi cùng được dựng lại.
+
+## Quay về
+
+Bỏ bản vá khỏi `core-patches/` và khỏi `allowed.json`. Cây mã nguồn trở lại như gốc, `Build` tự dùng gói dựng sẵn của Euro-Office.
+
+## Hệ quả
+
+Khi có bản vá cho `core`, lần dựng đầu sau mỗi thay đổi tốn thêm thời gian dựng lõi. Gói tự dựng được giữ 90 ngày; hết hạn thì chạy lại
+quy trình `Core`. Mỗi lần nâng commit gốc phải thử lại từng bản vá, và nên gửi bản vá ngược cho Euro-Office để bớt phần phải giữ riêng.

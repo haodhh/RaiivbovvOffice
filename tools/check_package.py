@@ -104,6 +104,12 @@ def check(pkg, windows, commit=None):
         f = f"converter/empty/{ours.parent.name}/{ours.name}"
         need(f in pkg.names and pkg.read(f) == ours.read_bytes(), f"{f} không phải mẫu trống của {name}")
 
+    if windows:
+        core, want = json.loads(text("converter/core.json") or "{}"), json.loads((ROOT / "core-patches" / "allowed.json").read_text(encoding="utf-8"))
+        need(core.get("commit") == want["core_commit"], f"lõi trong gói dựng từ {str(core.get('commit'))[:12]}, cần {want['core_commit'][:12]}")
+        need([p["sha256"] for p in core.get("patches", [])] == [p["sha256"] for p in want["patches"]], "lõi trong gói không mang đúng các bản vá đang có trong core-patches")
+        need(not want["patches"] or core.get("tree") == want["tree"], f"lõi trong gói có cây {str(core.get('tree'))[:12]}, cần {want['tree'][:12]}")
+
     langs = {n.split("/")[2] for n in pkg.names if n.startswith("converter/templates/")}
     need(langs == {"EN"}, f"bộ mẫu: {sorted(langs)}")
     longest = max(pkg.names, key=len, default="")

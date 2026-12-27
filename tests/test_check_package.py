@@ -15,6 +15,7 @@ import check_package as C  # noqa: E402
 BRAND = json.loads((ROOT / "brand" / "brand.json").read_text(encoding="utf-8"))
 SHA = "a" * 40
 NAME, REPO = BRAND["name"], BRAND["repo"]
+CORE = json.loads((ROOT / "core-patches" / "allowed.json").read_text(encoding="utf-8"))
 
 
 def build(folder):
@@ -27,6 +28,7 @@ def build(folder):
         **{f"editors/web-apps/apps/{e}/main/app.js": NAME for e in C.EDITORS},
         **{f"editors/sdkjs/{e}/sdk-all.js": NAME for e in ("word", "cell", "slide")},
         "converter/templates/EN/a.docx": "x",
+        "converter/core.json": json.dumps({"tree": CORE["tree"], "commit": CORE["core_commit"], "patches": [{"file": p["file"], "sha256": p["sha256"]} for p in CORE["patches"]]}),
     }
     for name in [*C.COMMON, *C.WINDOWS, *text, *(f"fonts/{i}.ttf" for i in range(2000))]:
         p = Path(folder) / name
@@ -73,6 +75,12 @@ class Package(unittest.TestCase):
     def test_wrong_commit(self):
         self.assertIn("cần bbbbbbbbbbbb", "\n".join(self.faults("b" * 40)))
         self.assertIn("commit", self.changed("NOTICE", f"{NAME} is a modified version of Euro-Office ONLYOFFICE Ascensio System SIA {REPO}/tree/"))
+
+    def test_old_core_is_refused(self):
+        if CORE["patches"]:
+            self.assertIn("bản vá", self.changed("converter/core.json", json.dumps({"commit": CORE["core_commit"], "tree": "0" * 40, "patches": []})))
+        self.assertIn("lõi trong gói", self.changed("converter/core.json", json.dumps({"commit": "0" * 40})))
+        self.assertIn("lõi trong gói", self.changed("converter/core.json"))
 
     def test_upstream_names_and_templates(self):
         self.assertIn("tiêu đề", self.changed("editors/web-apps/apps/pdfeditor/main/index.html", "<title>Euro-Office</title>"))

@@ -1,0 +1,16 @@
+{
+  "core_commit": "75391c1a78c9b79852710c44f6fbbd6d69fd816f",
+  "tree": "2b8a0808803fc304ef891902896018ed7e2ecca1",
+  "patches": [
+    {
+      "file": "0001-text-from-pdf-keeps-columns-and-spaces.patch",
+      "sha256": "b60b182a2b7c70c8d74c3dfefe04e6df9b2399e12a9ef8c7b7d5448e28f18081",
+      "paths": [
+        "TxtFile/Source/"
+      ],
+      "wasm": false,
+      "why": "Xuất PDF sang TXT bỏ hẳn chữ nằm xa trên cùng một dòng (mất cột của bảng) và mất dấu cách khi PDF không ghi ký tự cách. Mã này nằm trong x2t, không có đường nào bên ngoài core sửa được.",
+      "test": "tests/m0/pdf_text.py"
+    }
+  ]
+}

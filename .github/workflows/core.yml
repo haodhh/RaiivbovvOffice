@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Dựng lõi C++ từ mã nguồn đã vá theo core-patches/, khi có bản vá. Kết quả là gói cùng định dạng với gói của Euro-Office,
+# mang mã cây mã nguồn trong tên. Build chỉ nhận gói có đúng mã đó. Không có bản vá thì quy trình này không làm gì.
+name: Core
+
+on:
+  workflow_dispatch:
+    inputs:
+      again:
+        description: "Dựng lại dù đã có gói cho cây này"
+        type: boolean
+        default: false
+  push:
+    branches: [main, core]
+    paths: ["core-patches/**", "tools/patch_core.py", "tools/fetch_upstream.sh", "brand/brand.json", ".github/workflows/core.yml"]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: core-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Cần dựng gì
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tree: ${{ steps.plan.outputs.tree }}
+      commit: ${{ steps.plan.outputs.commit }}
+      windows: ${{ steps.plan.outputs.windows }}
+      wasm: ${{ steps.plan.outputs.needwasm }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AGAIN: ${{ inputs.again || 'false' }}
+        run: |
+          set -euo pipefail
+          python3 tools/patch_core.py --plan | tee plan.txt >> "$GITHUB_OUTPUT"
+          . ./plan.txt
+          need() {
+            [ "$patched" = true ] || { echo false; return; }
+            [ "$AGAIN" = true ] && { echo true; return; }
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=core-$1-$tree" --jq '[.artifacts[] | select(.expired | not)] | length')
+            [ "$n" = 0 ] && echo true || echo false
+          }
+          echo "windows=$(need windows-x64)" >> "$GITHUB_OUTPUT"
+          { [ "$wasm" = true ] && echo "needwasm=$(need wasm)" || echo "needwasm=false"; } >> "$GITHUB_OUTPUT"
+          cat plan.txt "$GITHUB_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
+
+  windows:
+    name: Lõi Windows x64
+    needs: plan
+    if: needs.plan.outputs.windows == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 350
+    env:
+      PYTHONUTF8: "1"
+      VCPKG_ROOT: C:\vcpkg
+      TREE: ${{ needs.plan.outputs.tree }}
+      CCACHE_DIR: D:\ccache
+      CCACHE_MAXSIZE: 2G
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lấy lõi đúng commit và vá
+        run: |
+          git init -q D:\core
+          git -C D:\core config core.longpaths true
+          git -C D:\core config core.autocrlf false
+          git -C D:\core remote add origin https://github.com/Euro-Office/core.git
+          for ($i = 1; ; $i++) {
+            git -C D:\core fetch -q --depth 1 origin ${{ needs.plan.outputs.commit }}
+            if (-not $LASTEXITCODE) { break }
+            if ($i -ge 4) { throw 'không lấy được mã của core' }
+            Start-Sleep (15 * $i)
+          }
+          git -C D:\core checkout -q FETCH_HEAD
+          python tools/patch_core.py D:\core
+          if ($LASTEXITCODE) { throw 'patch_core' }
+          if ((git -C D:\core rev-parse 'HEAD^{tree}') -ne $env:TREE) { throw 'sai cây mã nguồn' }
+      - name: Gói dựng sẵn của bản gốc phải bị từ chối
+        run: |
+          $env:EO_CORE_CACHE = 'require'
+          $said = python D:\core\scripts\core_package.py fetch --core D:\core --platform windows-x64 --product desktop --dest D:\cu 2>&1 | Out-String
+          Write-Host $said
+          if ($LASTEXITCODE -ne 1 -or $said -notmatch 'no prebuilt core' -or (Test-Path D:\cu)) { throw 'gói cũ vẫn được nhận cho mã đã vá' }
+      - uses: cygwin/cygwin-install-action@006ad0b0946ca6d0a3ea2d4437677fa767392401 # v4
+        with:
+          install-dir: C:\cygwin64
+          add-to-path: false
+          packages: automake cmake make git python3 python3-devel
+      - name: Xếp thứ tự công cụ
+        run: |
+          # Như quy trình của core: Perl, Python, Git, CMake của Windows trước, rồi tới Cygwin
+          $dirs = foreach ($t in 'perl', 'python', 'git', 'cmake') {
+            $d = Split-Path (Get-Command $t).Source
+            if ($t -eq 'git' -and $d -like '*\Git\bin') { $d = Join-Path (Split-Path $d) 'cmd' }
+            $d
+          }
+          "PATH=$((@($dirs | Select-Object -Unique) + 'C:\cygwin64\bin' + $env:PATH) -join ';')" >> $env:GITHUB_ENV
+          'CYGWIN_ROOT=C:\cygwin64' >> $env:GITHUB_ENV
+          "IMAGE=$env:ImageVersion" >> $env:GITHUB_ENV
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            D:\ccache
+            D:\vcpkg-cache
+          key: core-windows-${{ env.IMAGE }}-${{ needs.plan.outputs.commit }}-${{ github.run_id }}
+          restore-keys: |
+            core-windows-${{ env.IMAGE }}-${{ needs.plan.outputs.commit }}-
+            core-windows-${{ env.IMAGE }}-
+      - name: Dựng lõi
+        run: |
+          New-Item -ItemType Directory -Force D:\ccache, D:\vcpkg-cache | Out-Null
+          $env:VCPKG_BINARY_SOURCES = 'clear;files,D:\vcpkg-cache,readwrite'
+          D:\core\scripts\build.ps1 -Arch x64 -SdkVersion 10.0.22621.0 -BuildDir D:\core\build -Ccache '-DEO_NO_WARNINGS=ON'
+      - name: Đóng gói theo mã cây
+        run: |
+          # Thư mục build nằm trong core nhưng không được theo dõi, nên cây mã nguồn vẫn là cây đã vá
+          python D:\core\scripts\core_package.py pack --from D:\core\build\package --out goi --platform windows-x64 --product desktop --core D:\core --toolchain "$env:ImageOS $env:ImageVersion"
+          if ($LASTEXITCODE) { throw 'pack' }
+          $m = Get-Content goi\windows-x64--desktop.json -Raw | ConvertFrom-Json
+          if ($m.tree -ne $env:TREE) { throw "gói mang cây $($m.tree)" }
+          python tools/patch_core.py D:\core --install goi --dest D:\thu
+          if ($LASTEXITCODE) { throw 'install' }
+          "Gói lõi ``$($m.tree)``, $([math]::Round($m.size / 1MB)) MB, SHA-256 ``$($m.sha256)``" >> $env:GITHUB_STEP_SUMMARY
+          Write-Host "::notice title=Gói lõi Windows::cây $($m.tree), SHA-256 $($m.sha256)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-windows-x64-${{ needs.plan.outputs.tree }}
+          path: goi
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+
+  wasm:
+    name: Lõi WebAssembly
+    needs: plan
+    if: needs.plan.outputs.wasm == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    container: ghcr.io/euro-office/emsdk:5.0.4
+    env:
+      TREE: ${{ needs.plan.outputs.tree }}
+      CCACHE_DIR: /ccache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lấy lõi, vá, dựng và đóng gói
+        run: |
+          set -eu
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends ccache ninja-build pkg-config git python3 > /dev/null
+          git init -q /core && git -C /core remote add origin https://github.com/Euro-Office/core.git
+          git -C /core fetch -q --depth 1 origin ${{ needs.plan.outputs.commit }} && git -C /core checkout -q FETCH_HEAD
+          python3 tools/patch_core.py /core
+          /core/scripts/build.sh --wasm --ccache --build-dir /build-wasm --output /build-wasm/dist
+          python3 /core/scripts/core_package.py pack --from /build-wasm/dist --out goi --platform wasm --product engine --core /core --toolchain emsdk-5.0.4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-wasm-${{ needs.plan.outputs.tree }}
+          path: goi
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90

@@ -1,0 +1,163 @@
+diff --git a/TxtFile/Source/TxtRenderer.cpp b/TxtFile/Source/TxtRenderer.cpp
+index f89d1db..632eab2 100644
+--- a/TxtFile/Source/TxtRenderer.cpp
++++ b/TxtFile/Source/TxtRenderer.cpp
+@@ -40,6 +40,8 @@
+ 
+ #include "TxtRenderer.h"
+ 
++#include <algorithm>
++#include <cmath>
+ #include <vector>
+ 
+ #include "../../DesktopEditor/common/Directory.h"
+@@ -88,20 +90,61 @@ public:
+ 	bool m_bIsFontSizeDecrease = false;
+ 
+ private:
+-	struct CTextLine
++	struct CTextPiece
+ 	{
+-		double dTop;
+-		double dBot;
+ 		double dLeft;
+ 		double dRight;
+ 		std::wstring wsData;
++	};
++	struct CTextLine
++	{
++		double dTop;
++		double dBot;
++		std::vector<CTextPiece> arPieces;
++
++		// Adds text that stands on this line, wherever it is. Nothing is dropped except text that is drawn again
++		// over itself, as some programs do to make it bold.
++		void Add(const double& dLeft, const double& dRight, const std::wstring& wsText, const double& dSplit, const double& dSpace)
++		{
++			// Text mostly goes on where the last piece ended
++			for (auto piece = arPieces.rbegin(); piece != arPieces.rend(); ++piece)
++			{
++				// some_text+more_text
++				if (fabs(piece->dRight - dLeft) < dSplit && dRight - piece->dRight > c_dX_PRECISION_MM)
++				{
++					if (dLeft - piece->dRight > dSpace)
++						piece->wsData += L" ";
++					piece->wsData += wsText;
++					piece->dRight = dRight;
++					return;
++				}
++				// more_text+some_text
++				if (fabs(piece->dLeft - dRight) < dSplit && piece->dLeft - dLeft > c_dX_PRECISION_MM)
++				{
++					piece->wsData = wsText + (piece->dLeft - dRight > dSpace ? L" " : L"") + piece->wsData;
++					piece->dLeft = dLeft;
++					return;
++				}
++				if (dLeft > piece->dLeft - c_dX_PRECISION_MM && dRight < piece->dRight + c_dX_PRECISION_MM)
++					return;
++			}
++			arPieces.push_back({dLeft, dRight, wsText});
++		}
+ 
+-		bool IsOnlySpaces() const
++		// The pieces from left to right. They stand far apart, like the columns of a table: put a tab between them.
++		std::wstring GetText()
+ 		{
+-			for (const auto& sym : wsData)
+-				if (sym != L' ')
+-					return false;
+-			return true;
++			std::stable_sort(arPieces.begin(), arPieces.end(), [] (const CTextPiece& a, const CTextPiece& b) { return a.dLeft < b.dLeft; });
++			std::wstring wsText;
++			for (const auto& piece : arPieces)
++			{
++				if (piece.wsData.find_first_not_of(L' ') == std::wstring::npos)
++					continue;
++				if (!wsText.empty())
++					wsText += L"\t";
++				wsText += piece.wsData;
++			}
++			return wsText;
+ 		}
+ 	};
+ 	std::vector<std::shared_ptr<CTextLine>> m_arCurrPageTextLines{};
+@@ -120,8 +163,11 @@ void CTxtRenderer::CTxtRendererImpl::EndCommand(const DWORD& lType)
+ 	if (lType == c_nPageType)
+ 	{
+ 		for (auto& line : m_arCurrPageTextLines)
+-			    if (!line->IsOnlySpaces())
+-					m_arTxtData.push_back(std::move(line->wsData));
++		{
++			std::wstring text = line->GetText();
++			if (!text.empty())
++				m_arTxtData.push_back(std::move(text));
++		}
+ 		m_arTxtData.push_back(L" ");
+ 	}
+ }
+@@ -169,44 +215,22 @@ void CTxtRenderer::CTxtRendererImpl::AddText(const unsigned int* pUnicodes, unsi
+ 			if (!IsUnicodeSymbol(pUnicodes[i]))
+ 				text_utf32[i] = ' ';
+ 
+-	const double split_distance = w * c_dSPLIT_WIDTH_COEF;
+-	const double space_distance = w * c_dSPACE_WIDTH_COEF;
++	// Compared with the size of the font, not only with the width of the next letter: most letters are wider than
++	// a space, so text that was drawn without space characters lost its spaces
++	const double em = m_oFont.Size * c_dPtToMM;
++	const double split_distance = em > 0.0 ? em * c_dSPLIT_EM_COEF : w * c_dSPLIT_WIDTH_COEF;
++	const double space_distance = em > 0.0 ? std::min(w * c_dSPACE_WIDTH_COEF, em * c_dSPACE_EM_COEF) : w * c_dSPACE_WIDTH_COEF;
+ 	double y_precision = c_dY_PRECISION_MM;
+ 	if (m_bIsFontSizeDecrease) y_precision *= 3; // for possible super/sub script
+ 
+-	std::wstring new_text = text_utf32.ToStdWString();
+-	if (m_pCurrLine != nullptr && fabs(m_pCurrLine->dBot - b) < y_precision)
+-	{
+-		// some_text+more_text
+-		if (fabs(m_pCurrLine->dRight - l) < split_distance && r - m_pCurrLine->dRight > c_dX_PRECISION_MM)
+-		{
+-			if (fabs(m_pCurrLine->dRight - l) > space_distance)
+-				new_text = L" " + new_text;
+-
+-			m_pCurrLine->wsData += new_text;
+-			m_pCurrLine->dRight = r;
+-		}
+-		// more_text+some_text
+-		else if (fabs(m_pCurrLine->dLeft - r) < split_distance && m_pCurrLine->dLeft - l > c_dX_PRECISION_MM)
+-		{
+-			if (fabs(m_pCurrLine->dLeft - r) > space_distance)
+-				new_text += L" ";
+-
+-			m_pCurrLine->wsData = new_text + m_pCurrLine->wsData;
+-			m_pCurrLine->dLeft = l;
+-		}
+-	}
+-	else
++	if (m_pCurrLine == nullptr || fabs(m_pCurrLine->dBot - b) >= y_precision)
+ 	{
+ 		m_pCurrLine = std::make_shared<CTextLine>();
+ 		m_pCurrLine->dTop = t;
+ 		m_pCurrLine->dBot = b;
+-		m_pCurrLine->dLeft = l;
+-		m_pCurrLine->dRight = r;
+-		m_pCurrLine->wsData.reserve(100);
+-		m_pCurrLine->wsData = new_text;
+ 		m_arCurrPageTextLines.push_back(m_pCurrLine);
+ 	}
++	m_pCurrLine->Add(l, r, text_utf32.ToStdWString(), split_distance, space_distance);
+ }
+ 
+ CTxtRenderer::CTxtRenderer()
+diff --git a/TxtFile/Source/TxtRenderer.h b/TxtFile/Source/TxtRenderer.h
+index 801eff1..4d17a88 100644
+--- a/TxtFile/Source/TxtRenderer.h
++++ b/TxtFile/Source/TxtRenderer.h
+@@ -47,6 +47,9 @@ constexpr double c_dY_PRECISION_MM = 1.0;
+ constexpr double c_dX_PRECISION_MM = 0.05;
+ constexpr double c_dSPACE_WIDTH_COEF = 0.8;
+ constexpr double c_dSPLIT_WIDTH_COEF = 2.0;
++// Parts of the font size: a gap wider than the first is a space, wider than the second separates columns
++constexpr double c_dSPACE_EM_COEF = 0.15;
++constexpr double c_dSPLIT_EM_COEF = 2.0;
+ constexpr double c_dFONT_SIZE_DECREASE_COEF = 0.7;
+ 
+ const unsigned int c_SPACE_SYM = 0x20;
