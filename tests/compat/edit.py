@@ -188,6 +188,7 @@ def xlsx(parts, step):
                 if cell is not None and not any(k.name == "f" for k in cell.kids):
                     changes.append((cell.start, cell.stop, f'<c r="{ref}"{style(cell)}/>'))
                 continue
+            value = value["error"] if isinstance(value, dict) else value        # đáp án ghi giá trị lỗi thành {"error": "#N/A"}
             kind, shown = ("b", int(value)) if isinstance(value, bool) else ("", repr(value) if isinstance(value, float) and not value.is_integer() else int(value)) if isinstance(value, (int, float)) else ("e", value) if re.fullmatch(r"#[A-Z/0!?]+", value) else ("str", value)
             keep = "" if cell is None or key == f"{step['sheet']}!{step['cell']}" else "".join(raw[k.start:k.stop].decode("utf-8") for k in cell.kids if k.name == "f")
             new = f'<c r="{ref}"{style(cell)}{f" t={chr(34)}{kind}{chr(34)}" if kind else ""}{moved(cell) if keep else ""}>{keep}<v>{escape(str(shown))}</v></c>'

@@ -28,7 +28,9 @@ Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một
 | Trình chiếu có SmartArt thiếu dữ liệu trình bày không mở được | `patches/sdkjs` |
 | Viền kép, chấm, gạch của đoạn, bảng, trang thành nét đơn khi hiện, in và lưu; hóa đơn khổ A5 mở ở chương trình khác thành A4 | `patches/sdkjs` |
 | Ctrl+S ghi vào tệp giá trị khác trên màn hình khi máy để vùng Việt Nam: 05/01/2026 thành 1 tháng 5, "₫" thành "$", COUNTIF ra 0 | `patches/sdkjs` |
-| Tệp yêu cầu tính lại khi mở (`fullCalcOnLoad`) vẫn hiện số cũ | `patches/sdkjs` |
+| Tệp yêu cầu tính lại khi mở (`fullCalcOnLoad`) hoặc đặt tính thủ công vẫn hiện số cũ | `patches/sdkjs` |
+| **Cột lũy kế `SUM($G$2:G9)` giữ số cũ sau khi sửa một dòng, nếu nơi khác cũng cộng vùng đó; `SUM(G9:G$2)` kéo qua dòng cố định thì cả cột sai ngay khi mở** | `patches/sdkjs`: bộ máy báo thay đổi giữa các ô |
+| Kết quả tự tràn (`FILTER`, `UNIQUE`…) đổi số dòng thì công thức biến thành chữ khi máy để vùng Việt Nam hoặc Séc | `patches/sdkjs` |
 | Sắp xếp lẫn D với Đ, và thứ tự trong tệp khác trên màn hình | `patches/sdkjs` |
 | CEILING, FLOOR số âm, MROUND trên 2 tỷ, VLOOKUP có dấu `*`, hàm thống kê lấy dữ liệu ở trang khác tính sai | `patches/sdkjs` |
 | Mở rồi lưu CSV làm hỏng mã hàng, ngày, dấu ngăn cột, bảng mã, và chạy công thức lạ trong tệp | `brand/files/sdkjs/cell/model/TextFile.js` quyết định từng ô, `textfile.h` giữ dạng của tệp |
@@ -37,7 +39,7 @@ Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một
 | **Xuất PDF sang TXT mất cột của bảng và mất dấu cách** | **Chỉ có thể ở `core`** (`TxtFile/Source/TxtRenderer.cpp`) |
 | **Chữ trong PDF xuất ra không tìm và không sao chép được trong Chrome** | **Chỉ có thể ở `core`** (`PdfFile/SrcWriter/FontCidTT.cpp`) |
 | **Sửa rồi lưu PDF có bảng tra hỏng thì mất nội dung cũ** | **Chỉ có thể ở `core`** (`PdfFile/PdfEditor.cpp`) |
-| **Mở tệp HTML, Markdown thì bộ chuyển tự tải ảnh trên mạng và mở thư mục mạng, làm lộ tên đăng nhập Windows** | **Chỉ có thể ở `core`** (`HtmlFile2`, `X2tConverter`) |
+| **Mở tệp HTML, Markdown thì bộ chuyển tự tải ảnh trên mạng; DOCX, XLSX, PPTX, ODT có liên kết `\\\\máy\\…` làm Windows gửi tên đăng nhập và mã băm mật khẩu cho máy đó** | **Chỉ có thể ở `core`** (`HtmlFile2`, `X2tConverter`, `DesktopEditor/common`) |
 
 ## Quyết định
 

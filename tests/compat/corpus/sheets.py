@@ -139,7 +139,8 @@ class Sheet:
 
 
 class Book:
-    def __init__(self, title, lang="vi-VN", font="Times New Roman", size=12, plain=False, base1904=False, stale=False):
+    def __init__(self, title, lang="vi-VN", font="Times New Roman", size=12, plain=False, base1904=False, stale=False, manual=False):
+        self.manual = manual                                            # người lập sổ đặt chế độ tính thủ công (F9)
         self.stale = stale                                              # giá trị ghi sẵn của mọi công thức đều sai, ứng dụng phải tự tính lại
         self.pkg = Package("xl/workbook.xml", SML + "sheet.main+xml", title, lang, "Microsoft Excel")
         self.sheets, self.names, self.fonts, self.fills, self.borders, self.formats, self.xfs, self.dxfs, self.strings, self.priority = [], [], [], ["<fill><patternFill patternType=\"none\"/></fill>", "<fill><patternFill patternType=\"gray125\"/></fill>"], [], {}, [], [], {}, 0
@@ -238,7 +239,7 @@ class Book:
             names.append(f'<definedName name="{name}"{where}{" hidden=%s1%s" % (chr(34), chr(34)) if hidden else ""}>{esc(ref)}</definedName>')
         sheets = "".join(f'<sheet name="{esc(s.name)}" sheetId="{i}"{"" if s.state == "visible" else f" state={chr(34)}{s.state}{chr(34)}"} r:id="{r}"/>' for i, (s, r) in enumerate(zip(self.sheets, ids), 1))
         put(home, f'{HEAD}<workbook {NS}><workbookPr{" date1904=%s1%s" % (chr(34), chr(34)) if self.base1904 else ""} defaultThemeVersion="124226"/>{"<workbookProtection lockStructure=%s1%s/>" % (chr(34), chr(34)) if self.lock else ""}<bookViews><workbookView activeTab="0"/></bookViews><sheets>{sheets}</sheets>'
-            f'{"<externalReferences>" + "".join(f"<externalReference r:id={chr(34)}{i}{chr(34)}/>" for i in outside) + "</externalReferences>" if outside else ""}{"<definedNames>" + "".join(names) + "</definedNames>" if names else ""}<calcPr calcId="191029"{" fullCalcOnLoad=%s1%s" % (chr(34), chr(34)) if self.stale else ""}/>{f"<pivotCaches>{caches}</pivotCaches>" if caches else ""}</workbook>')
+            f'{"<externalReferences>" + "".join(f"<externalReference r:id={chr(34)}{i}{chr(34)}/>" for i in outside) + "</externalReferences>" if outside else ""}{"<definedNames>" + "".join(names) + "</definedNames>" if names else ""}<calcPr calcId="191029"{" calcMode=%smanual%s" % (chr(34), chr(34)) if self.manual else " fullCalcOnLoad=%s1%s" % (chr(34), chr(34)) if self.stale else ""}/>{f"<pivotCaches>{caches}</pivotCaches>" if caches else ""}</workbook>')
         return self.pkg.bytes()
 
     def _outside(self):

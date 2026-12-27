@@ -1,0 +1,17 @@
+diff --git a/cell/view/WorksheetView.js b/cell/view/WorksheetView.js
+index f7b3f43..75eed58 100644
+--- a/cell/view/WorksheetView.js
++++ b/cell/view/WorksheetView.js
+@@ -9822,7 +9822,11 @@ function isAllowPasteLink(pastedWb) {
+         var cc = Math.min(this.model.colWidthToCharCount((width + pad * zoomScale) / (zoomScale)), Asc.c_oAscMaxColumnWidth);
+ 
+         if (cc > oldColWidth) {
+-            History.Create_NewPoint();
++            // The column gets wider for a number that was just entered, so one undo takes back both. With an undo step of its own the first
++            // Ctrl+Z did nothing that the user could see. After a save the last step is closed
++            if (c_oAscCanChangeColWidth.numbers !== this.canChangeColWidth || History.Index < 0 || History.Index <= History.SavedIndex) {
++                History.Create_NewPoint();
++            }
+             History.StartTransaction();
+             // Выставляем, что это bestFit
+             this.model.setColBestFit(true, this.model.charCountToModelColWidth(cc), col, col);

@@ -1,0 +1,155 @@
+diff --git a/cell/model/FormulaObjects/parserFormula.js b/cell/model/FormulaObjects/parserFormula.js
+index c7d79fc..b677b60 100644
+--- a/cell/model/FormulaObjects/parserFormula.js
++++ b/cell/model/FormulaObjects/parserFormula.js
+@@ -10932,13 +10932,56 @@ function parserFormula( formula, parent, _ws ) {
+ 				var sharedBBox = bboxElem.getSharedRangeBbox(this.shared.ref, this.shared.base);
+ 				var intersection = bbox.intersection(sharedBBox);
+ 				if (intersection) {
+-					var bboxSharedRef = sharedBBox.getSharedIntersect(this.shared.ref, intersection);
++					var bboxSharedRef = this._isTurningInShared(bboxElem) ? this.shared.ref.clone() : sharedBBox.getSharedIntersect(this.shared.ref, intersection);
+ 					ref = ref ? bboxSharedRef.union(ref) : bboxSharedRef;
+ 				}
+ 			}
+ 		}
+ 		return ref;
+ 	};
++	/**
++	 * SUM(G$8:G2) filled down past row 8 turns round there. Which cells of the shared formula use a given row can't be worked out from
++	 * the first and the last cell then.
++	 * @param {Asc.Range} bbox a reference of this formula
++	 * @returns {boolean}
++	 */
++	parserFormula.prototype._isTurningInShared = function(bbox) {
++		const ref = this.shared.ref, base = this.shared.base, first = bbox.clone(), last = bbox.clone();
++		first.setOffsetWithAbs(new AscCommon.CellBase(ref.r1 - base.nRow, ref.c1 - base.nCol), false, false);
++		last.setOffsetWithAbs(new AscCommon.CellBase(ref.r2 - base.nRow, ref.c2 - base.nCol), false, false);
++		return first.refType1 !== last.refType1;
++	};
++	/**
++	 * The cells of this shared formula that depend on a part of an area it listens to. All formulas that listen to an area have one
++	 * record of it, and the $ signs there are those of the first one: SUM($G$2:G2) filled down looked like the SUM(G2:G13) below it,
++	 * so only one running total followed a change. That is why the references of this formula are used here.
++	 * @param {Asc.Range} area
++	 * @param {Asc.Range} changed
++	 * @returns {Asc.Range}
++	 */
++	parserFormula.prototype.getSharedDependents = function(area, changed) {
++		const ref = this.shared.ref, base = this.shared.base;
++		let res = null;
++		for (let i = 0; i < this.outStack.length; i++) {
++			const elem = this.outStack[i];
++			let bbox = null;
++			if (elem.type === cElementType.cell || elem.type === cElementType.cellsRange || elem.type === cElementType.cell3D) {
++				bbox = elem.isValid() && elem.getRange().getBBox0();
++			} else if (elem.type === cElementType.cellsRange3D) {
++				bbox = elem.isValid() && elem.getBBox0();
++			}
++			const listening = bbox && bbox.getSharedRangeBbox(ref, base);
++			if (!listening || !listening.isEqual(area)) {
++				continue;
++			}
++			if (this._isTurningInShared(bbox)) {
++				return ref;
++			}
++			const part = listening.getSharedIntersect(ref, changed);
++			res = res ? res.union(part) : part;
++		}
++		return res || ref;
++	};
+ 	parserFormula.prototype.canShiftShared = function(bHor) {
+ 		if (this.shared && this.shared.isOneDimension() && !(bHor ^ this.shared.isHor())) {
+ 			//cut off formulas with absolute reference. it is shifted unexpectedly
+diff --git a/cell/model/Workbook.js b/cell/model/Workbook.js
+index 32d23ac..9b33fa5 100644
+--- a/cell/model/Workbook.js
++++ b/cell/model/Workbook.js
+@@ -3002,24 +3002,21 @@
+ 		return sortedIndex;
+ 	}
+ 	BroadcastHelper.prototype._mergeDeleteSorted = function (events, eventsLen, del, delLen) {
+-		//todo нельзя рассчитывать, что в addDelete будут приходить элементы из curElems и в порядке forEach(есть другие вызовы addDelete)
+-		//The forEach() method executes per each pair in insertion order.
+-		let eventsIndex = 0;
+-		let delIndex = 0;
++		//The elements in del can stand in another order than in events, and some are not in events at all: an area that ends above the
++		//next changed row is never inserted. An area that was left behind here made the search miss other areas, and their formulas
++		//kept the old values.
+ 		let eventsCurIndex = 0;
+-		while (eventsIndex < eventsLen && delIndex < delLen) {
+-			if (events[eventsIndex] !== del[delIndex]) {
+-				events[eventsCurIndex] = events[eventsIndex];
++		for (let i = 0; i < delLen; ++i) {
++			del[i].isDeleted = true;
++		}
++		for (let i = 0; i < eventsLen; ++i) {
++			if (!events[i].isDeleted) {
++				events[eventsCurIndex] = events[i];
+ 				eventsCurIndex++;
+-			} else {
+-				delIndex++;
+ 			}
+-			eventsIndex++;
+ 		}
+-		while (eventsIndex < eventsLen) {
+-			events[eventsCurIndex] = events[eventsIndex];
+-			eventsIndex++;
+-			eventsCurIndex++;
++		for (let i = 0; i < delLen; ++i) {
++			del[i].isDeleted = false;
+ 		}
+ 		return eventsCurIndex;
+ 	};
+@@ -3028,8 +3025,8 @@
+ 			this.nextRow();
+ 			return;
+ 		}
+-		//deleteFrom,deleteTo - presorted; need sort deleteToUnsorted;
+-		this.deleteToUnsorted.sort(this.cmpDeleteTo);
++		//deleteToUnsorted is not sorted here: the array still has elements of earlier rows behind deleteToUnsortedLen, and sorting mixed
++		//them in
+ 		this.eventsFromLen = this._mergeDeleteSorted(this.eventsFrom, this.eventsFromLen, this.deleteFrom, this.deleteFromLen);
+ 		this.deleteFromLen = 0;
+ 		this.eventsToLen = this._mergeDeleteSorted(this.eventsTo, this.eventsToLen, this.deleteTo, this.deleteToLen);
+@@ -16815,7 +16812,7 @@
+ 			} else if (oListeners[i].getShared() && !oListeners[i].is3D && oCellListeners.bbox) {
+ 				const oShared = oListeners[i].getShared();
+ 				const oCurrentRange = new Asc.Range(oCell.nCol, oCell.nRow, oCell.nCol, oCell.nRow);
+-				const oListenerSharedRange = oCellListeners.bbox.getSharedIntersect(oShared.ref, oCurrentRange);
++				const oListenerSharedRange = oListeners[i].getSharedDependents(oCellListeners.bbox, oCurrentRange);
+ 				oListenerCell.ws._getCell(oListenerSharedRange.r1, oListenerSharedRange.c1, function (oCell) {
+ 					oListenerCell = oCell;
+ 				});
+@@ -18609,8 +18606,7 @@
+ 		var dependencyFormulas = this.ws.workbook.dependencyFormulas;
+ 		if (shared) {
+ 			if (areaData) {
+-				var bbox = areaData.bbox;
+-				var changedRange = bbox.getSharedIntersect(shared.ref, areaData.changedBBox);
++				var changedRange = eventData.formula.getSharedDependents(areaData.bbox, areaData.changedBBox);
+ 				dependencyFormulas.addToChangedRange2(this.ws.getId(), changedRange);
+ 			} else {
+ 				dependencyFormulas.addToChangedRange2(this.ws.getId(), shared.ref);
+diff --git a/cell/utils/utils.js b/cell/utils/utils.js
+index f0aa19c..9a37cc0 100644
+--- a/cell/utils/utils.js
++++ b/cell/utils/utils.js
+@@ -909,7 +909,8 @@
+ 				temp = this.r1;
+ 				this.r1 = this.r2;
+ 				this.r2 = temp;
+-				if (!isAbsRow1 && isAbsRow2) {
++				//a formula filled down is calculated by moving it to each cell and back: the $ has to come back too
++				if (isAbsRow1 !== isAbsRow2) {
+ 					isAbsRow1 = !isAbsRow1;
+ 					isAbsRow2 = !isAbsRow2;
+ 					this.setAbs(isAbsRow1, isAbsCol1, isAbsRow2, isAbsCol2);
+@@ -919,7 +920,7 @@
+ 				temp = this.c1;
+ 				this.c1 = this.c2;
+ 				this.c2 = temp;
+-				if (!isAbsCol1 && isAbsCol2) {
++				if (isAbsCol1 !== isAbsCol2) {
+ 					isAbsCol1 = !isAbsCol1;
+ 					isAbsCol2 = !isAbsCol2;
+ 					this.setAbs(isAbsRow1, isAbsCol1, isAbsRow2, isAbsCol2);

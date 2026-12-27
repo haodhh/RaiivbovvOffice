@@ -39,10 +39,10 @@ index f44d068..f532ab5 100644
  		  let res;
  		  this.saveLogicDocumentToZip(undefined, undefined, function(data) {
 diff --git a/cell/model/Serialize.js b/cell/model/Serialize.js
-index 04840e4..905ff4e 100644
+index bb27124..d5073a2 100644
 --- a/cell/model/Serialize.js
 +++ b/cell/model/Serialize.js
-@@ -11079,13 +11079,19 @@
+@@ -11084,13 +11084,19 @@
  					pos: null, len: null, bNoBuildDep: bNoBuildDep, ws: ws, row: new AscCommonExcel.Row(ws),
  					cell: new AscCommonExcel.Cell(ws), formula: new OpenFormula(), sharedFormulas: {},
  					prevFormulas: {}, siFormulas: {}, prevRow: -1, prevCol: -1, formulaArray: [],
@@ -64,7 +64,7 @@ index 04840e4..905ff4e 100644
  
  				if (!bNoBuildDep) {
  					this.InitOpenManager.setArrayFormulasOpen(tmp);
-@@ -12268,6 +12274,43 @@
+@@ -12273,6 +12279,43 @@
                  res = c_oSerConstants.ReadUnknown;
              return res;
          };
@@ -108,7 +108,7 @@ index 04840e4..905ff4e 100644
          this.ReadSheetData = function(type, length, tmp)
          {
              var res = c_oSerConstants.ReadOk;
-@@ -12378,6 +12421,7 @@
+@@ -12383,6 +12426,7 @@
  			{
  				tmp.cell.clear();
  				tmp.formula.clean();
@@ -116,7 +116,7 @@ index 04840e4..905ff4e 100644
  				res = this.bcr.Read1(length, function(t,l){
  					return oThis.ReadCell(t,l, tmp, tmp.cell, tmp.prevRow);
  				});
-@@ -12391,6 +12435,10 @@
+@@ -12396,6 +12440,10 @@
  					tmp.prevCol++;
  					tmp.cell.setRowCol(tmp.prevRow, tmp.prevCol);
  				}
@@ -127,7 +127,7 @@ index 04840e4..905ff4e 100644
  				this.InitOpenManager.initCellAfterRead(tmp);
  			}
  			else
-@@ -12435,6 +12483,9 @@
+@@ -12440,6 +12488,9 @@
  					return oThis.ReadFormula(t,l, tmp.formula);
  				});
  			}

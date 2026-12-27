@@ -1,8 +1,20 @@
 diff --git a/cell/model/Serialize.js b/cell/model/Serialize.js
-index 4ce1b7f..04840e4 100644
+index 4ce1b7f..bb27124 100644
 --- a/cell/model/Serialize.js
 +++ b/cell/model/Serialize.js
-@@ -15096,7 +15096,9 @@
+@@ -9657,6 +9657,11 @@
+ 				res = this.bcr.Read1(length, function(t, l) {
+ 					return oThis.ReadCalcPr(t, l, oThis.oWorkbook.calcPr);
+ 				});
++				// This program always calculates. With manual calculation the values in the file can be old, and a change would add new ones to
++				// old ones
++				if (Asc.c_oAscCalcMode.manual === this.oWorkbook.calcPr.calcMode) {
++					this.oWorkbook.calcPr.fullCalcOnLoad = true;
++				}
+ 			}
+ 			else if ( c_oSerWorkbookTypes.ExternalReferences === type )
+ 			{
+@@ -15096,7 +15101,9 @@
              if (curFormula.parsed && curFormula.parsed.cm != null) {
                  tmp.ws.dynamicArrayManager && tmp.ws.dynamicArrayManager.addDynamicFormula(curFormula.parsed.cm);
              }
@@ -13,7 +25,7 @@ index 4ce1b7f..04840e4 100644
                  tmp.ws.workbook.dependencyFormulas.addToChangedCell(cell);
              }
          }
-@@ -15107,8 +15109,7 @@
+@@ -15107,8 +15114,7 @@
  	InitOpenManager.prototype.setArrayFormulasOpen = function(tmp) {
  		let wb = tmp.ws.workbook;
  		let sheetId = tmp.ws.getId();
@@ -23,7 +35,7 @@ index 4ce1b7f..04840e4 100644
  		let isFullCalcOnLoad = !!wb.calcPr.fullCalcOnLoad;
  		for (let i = 0; i < tmp.formulaArray.length; i++) {
  			let parsed = tmp.formulaArray[i];
-@@ -15116,7 +15117,7 @@
+@@ -15116,7 +15122,7 @@
  			let ref = parsed.getArrayFormulaRef();
  			// a dynamic array (cm, read with the formula) may be resized by its calculation
  			let isRecalcCellsWithoutValue = isFullCalcOnLoad || null != parsed.cm;

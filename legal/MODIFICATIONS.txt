@@ -58,11 +58,17 @@ The modifications made by the @name@ contributors, with their dates:
             the screen and in the file.
 2026-12-27  VLOOKUP and HLOOKUP accept wildcards. CEILING, FLOOR, MROUND, AGGREGATE, COVAR, PEARSON, RSQ,
             STEYX, DGET, FILTER and the text functions give the values that Excel gives.
+2026-12-27  A running total such as SUM($G$2:G9) follows every change, also when another formula adds up the
+            same cells. SUM(G9:G$2) filled down past its fixed row gives the right values.
+2026-12-27  A result that spills over more or fewer cells after a change stays a formula where the region
+            puts semicolons between arguments. It used to turn into text.
+2026-12-27  A workbook with manual calculation is calculated when it opens.
 2026-12-27  The Vietnamese spelling dictionary knows both ways to place the tone marks.
 2026-12-27  A CSV or TSV file that is opened, edited and saved keeps every other cell as it is: codes with
             leading zeros, long numbers, dates and amounts. Its formulas don't run. It also keeps its
             delimiter, encoding, byte order mark and line ends.
-2026-12-27  Opening a web page or a Markdown file fetches nothing from the web and from no other computer.
+2026-12-27  Opening a document fetches nothing from the web and from no other computer than the one that
+            keeps the document. Windows used to send the user's name and a hash of the password there.
 2026-12-27  Files written by the converter alone name RaiivbovvOffice as the program that made them.
 2026-12-27  The Visual C++ package inside the installer is a fixed file instead of the newest one.
 2026-12-27  The working files of a document with a password are encrypted with it, and after a crash

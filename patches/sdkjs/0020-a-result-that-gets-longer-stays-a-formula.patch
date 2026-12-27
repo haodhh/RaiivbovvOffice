@@ -1,0 +1,110 @@
+diff --git a/cell/model/FormulaObjects/parserFormula.js b/cell/model/FormulaObjects/parserFormula.js
+index b677b60..0a889b9 100644
+--- a/cell/model/FormulaObjects/parserFormula.js
++++ b/cell/model/FormulaObjects/parserFormula.js
+@@ -10507,7 +10507,7 @@ function parserFormula( formula, parent, _ws ) {
+ 				}
+ 				ws._getCell(row, col, function(cell) {
+ 					if (cell) {
+-						cell.setValue("=" + formula.Formula, null, null, newRange, null, {range: newRange});
++						cell.setValue("=" + formula.Formula, null, true, newRange, null, {range: newRange});
+ 					}
+ 				});
+ 			}
+@@ -10570,8 +10570,6 @@ function parserFormula( formula, parent, _ws ) {
+ 			return;
+ 		}
+ 
+-		this.ref = newRange;
+-		
+ 		let cmIndex = this.getCm();
+ 		if (cmIndex && this.ws.dynamicArrayManager) {
+ 			//this.ws.dynamicArrayManager.updateDynamicArrayCollapsedState(cmIndex, false);
+@@ -10589,6 +10587,8 @@ function parserFormula( formula, parent, _ws ) {
+ 				}
+ 			}
+ 		}
++		//not before the old cells are cleared: undo puts back the size that the array has at that moment
++		this.ref = newRange;
+ 
+ 		let ws = this.ws;
+ 		let formula = this;
+@@ -10599,7 +10599,9 @@ function parserFormula( formula, parent, _ws ) {
+ 				}
+ 				ws._getCell(row, col, function(cell) {
+ 					if (cell) {
+-						cell.setValue("=" + formula.Formula, null, null, newRange, null, {range: newRange});
++						//formula.Formula is written the way a file has it. Read in the form of the region, FILTER(A1:B9,B1:B9>0) became a text
++						//where ; stands between the arguments
++						cell.setValue("=" + formula.Formula, null, true, newRange, null, {range: newRange});
+ 						cell.setIsDirty(true);//ws.workbook.dependencyFormulas.addToChangedCell(cell.formulaParsed.parent);
+ 					}
+ 				});
+diff --git a/cell/model/UndoRedo.js b/cell/model/UndoRedo.js
+index 834aa9f..63d9913 100644
+--- a/cell/model/UndoRedo.js
++++ b/cell/model/UndoRedo.js
+@@ -5212,7 +5212,8 @@ function (window, undefined) {
+ 				if (!bUndo) {
+ 					AscCommonExcel.executeInR1C1Mode(false, function () {
+ 						if (formula) {
+-							range.setValue(formula, null, null, bbox, null, (cmIndex != null || vmIndex != null) ? {cmIndex: cmIndex, vmIndex: vmIndex, range: bbox} : null);
++							//the cell can have the text format, taken from the arguments. The formula still is a formula
++							range.setValue(formula, null, true, bbox, null, (cmIndex != null || vmIndex != null) ? {cmIndex: cmIndex, vmIndex: vmIndex, range: bbox} : null);
+ 						}
+ 						if (cmIndex != null) {
+ 							ws.getRange3(bbox.r1, bbox.c1, bbox.r1, bbox.c1)._foreach(function(cell) {
+@@ -5239,7 +5240,7 @@ function (window, undefined) {
+ 						range = ws.getRange3(bbox.r1, bbox.c1, bbox.r1, bbox.c1);
+ 						bbox = new Asc.Range(bbox.c1, bbox.r1, bbox.c1, bbox.r1);
+ 					}
+-					range.setValue(formula, null, null, bbox, null, {cmIndex: cmIndex, vmIndex: vmIndex, range: bbox});
++					range.setValue(formula, null, true, bbox, null, {cmIndex: cmIndex, vmIndex: vmIndex, range: bbox});
+ 				}
+ 				break;
+ 			case AscCH.historyitem_ArrayFromula_ChangeValueMetaDataIndex:
+diff --git a/cell/model/Workbook.js b/cell/model/Workbook.js
+index 9b33fa5..88e37f4 100644
+--- a/cell/model/Workbook.js
++++ b/cell/model/Workbook.js
+@@ -15697,7 +15697,8 @@
+ 		}
+ 		//sortDependency вызывается ниже AscCommon.History.Add(AscCH.historyitem_Cell_ChangeValue, потому что в ней может быть выставлен формат ячейки(если это текстовый, то принимая изменения формула станет текстом)
+ 		this.ws.workbook.sortDependency();
+-		if (!this.ws.workbook.dependencyFormulas.isLockRecal()) {
++		//an array that is written again in its new size, or by undo, leaves the formats of its cells alone
++		if (!this.ws.workbook.dependencyFormulas.isLockRecal() && !(isCopyPaste && dynamicRangeProps)) {
+ 			this._adjustCellFormat();
+ 		}
+ 
+@@ -22791,7 +22792,7 @@
+ 														_p_.changeOffset(offset);
+ 
+ 														var rangeFormulaArray = oCopyCell.ws.getRange3(intersectionTo.r1, intersectionTo.c1, intersectionTo.r2, intersectionTo.c2);
+-														rangeFormulaArray.setValue("=" + _p_.assemble(true), function (r) {}, null, intersectionTo);
++														rangeFormulaArray.setValue("=" + _p_.assemble(true), function (r) {}, true, intersectionTo);
+ 
+ 														AscCommon.History.Add(AscCommonExcel.g_oUndoRedoArrayFormula,
+ 															AscCH.historyitem_ArrayFromula_AddFormula, oCopyCell.ws.getId(),
+@@ -25726,7 +25727,7 @@
+ 									ws.workbook.checkRemoveMetadataByVmIndex(formula.getVm(), formula);
+ 									// formula.setVm(null);
+ 									// cell.setFormulaInternal(formula);
+-									cell.setValue("=" + formula.Formula, null, null, newRef, null, {range: newRef/*, beforeSpillRange: firstCellRef*/})
++									cell.setValue("=" + formula.Formula, null, true, newRef, null, {range: newRef/*, beforeSpillRange: firstCellRef*/})
+ 								}
+ 							});
+ 						}
+diff --git a/cell/view/WorkbookView.js b/cell/view/WorkbookView.js
+index 7e2df45..5a2436b 100644
+--- a/cell/view/WorkbookView.js
++++ b/cell/view/WorkbookView.js
+@@ -5952,7 +5952,7 @@
+ 												if (range) {
+ 													let sF = prepared.listeners[listenerId].assemble();
+ 													if (sF) {
+-														range.setValue("=" + sF, null, null, formula.ref);
++														range.setValue("=" + sF, null, true, formula.ref);
+ 													}
+ 												}
+ 											}
