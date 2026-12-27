@@ -199,7 +199,10 @@ jobs:
       - name: Kiểm nội dung và commit của bản đang thử
         if: matrix.key != 'cycle'
         run: |
-          python tools/check_package.py $env:APP --commit $env:COMMIT
+          # Chấm gói theo quy tắc của chính commit đã dựng ra nó: bài thử mới có thể đi trước gói, khi đó lõi và bản vá của hai bên khác nhau
+          git fetch -q --depth 1 origin $env:COMMIT
+          git worktree add -q --detach "$env:RUNNER_TEMP\goi-nguon" $env:COMMIT
+          python "$env:RUNNER_TEMP\goi-nguon\tools\check_package.py" $env:APP --commit $env:COMMIT
           if ($LASTEXITCODE) { throw 'check_package' }
           python tests/m0/tree.py list $env:APP out/tep.json
           python tests/m0/make_samples.py out/mau

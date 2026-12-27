@@ -53,6 +53,7 @@ public static class Desk {
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Visit f, IntPtr p);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr ReadText(IntPtr h, uint m, IntPtr w, StringBuilder l, uint flags, uint ms, out IntPtr r);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr Select(IntPtr h, uint m, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr r);
     static IntPtr desk = IntPtr.Zero;
     static string name;
 
@@ -143,7 +144,8 @@ public static class Desk {
             if (edit == IntPtr.Zero || ok == IntPtr.Zero) return false;
             // Hộp vừa hiện còn tự điền tên của nó sau đó một lúc: chỉ bấm khi chữ đã đứng yên
             for (int i = 0; i < 12; i++) {
-                if (TextOf(edit) != file) WriteText(edit, 0x000C, IntPtr.Zero, file, 2, 5000, out r);
+                // Thay chữ như người dùng bôi đen rồi gõ (EM_REPLACESEL), để hộp biết là tên đã đổi; đặt chữ thẳng thì có đời Windows vẫn dùng tên cũ
+                if (TextOf(edit) != file) { Select(edit, 0x00B1, IntPtr.Zero, (IntPtr)(-1), 2, 2000, out r); WriteText(edit, 0x00C2, (IntPtr)1, file, 2, 5000, out r); }
                 System.Threading.Thread.Sleep(250);
                 if (TextOf(edit) != file) continue;
                 System.Threading.Thread.Sleep(250);
