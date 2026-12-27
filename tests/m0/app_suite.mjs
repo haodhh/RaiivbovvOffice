@@ -17,6 +17,15 @@ export function answer(r, who) {
   return { problem: `${who} lỗi (mã ${r.status}): ${last || 'không in gì'}`.slice(0, 300) };
 }
 
+// Ghi mục "đang thử đúng gói nào": commit, mã kiểm tra, khớp từng tệp. Hồ sơ smoke không nêu gói thì bỏ qua mục này
+export function known(o, t, book, plan, suite) {
+  const got = answer(t.python('manifest.py', o.out, '--app', o.app, '--samples', o.samples, ...(o.pack ? ['--package', o.pack] : []), '--command', JSON.stringify(o.command || [])), 'manifest.py'), key = `${suite}.source`;
+  const found = got.value || { status: 'BLOCKED', reason: got.problem };
+  if (found.status !== 'PASS' && plan[key].need !== 'must') found.status = 'SKIP';
+  book.add(key, found.status, { reason: found.reason, actual: found.commit });
+  return found;
+}
+
 export async function runSuite(o, t) {
   const planned = t.python('report.py', 'plan', 'app', o.profile, ...(o.only.length ? ['--only', o.only.join(',')] : []), ...(o.method ? ['--method', o.method] : []));
   const { value: plan, problem } = answer(planned, 'report.py');
@@ -42,11 +51,8 @@ export async function runSuite(o, t) {
     if (await t.isRunning()) return book.finish(judge, new Error('RaiivbovvOffice đang mở, hãy đóng rồi chạy lại'));
 
     // 2. Đang thử đúng gói nào
-    const source = answer(t.python('manifest.py', o.out, '--app', o.app, '--samples', o.samples, ...(o.pack ? ['--package', o.pack] : []), '--command', JSON.stringify(o.command || [])), 'manifest.py');
-    const known = source.value || { status: 'BLOCKED', reason: source.problem };
-    if (known.status !== 'PASS' && plan['app.source'].need !== 'must') known.status = 'SKIP';
-    book.note(`RaiivbovvOffice ${known.version || '?'}, commit ${known.commit?.slice(0, 7) || 'không rõ'}, hồ sơ ${o.profile}${o.method ? `, gõ bằng phím thật kiểu ${o.method}` : ''}`);
-    book.add('app.source', known.status, { reason: known.reason, actual: known.commit });
+    const now = known(o, t, book, plan, 'app');
+    book.note(`RaiivbovvOffice ${now.version || '?'}, commit ${now.commit?.slice(0, 7) || 'không rõ'}, hồ sơ ${o.profile}${o.method ? `, gõ bằng phím thật kiểu ${o.method}` : ''}`);
 
     // 3. Phím phải gõ, lấy trước khi mở ứng dụng để lỗi của bộ thử không bị tính cho ứng dụng
     const keys = {};

@@ -5,7 +5,7 @@
 // Danh sách cỡ cửa sổ và số lần nằm ở catalog.json. Mã thoát như report.py.
 import fs from 'node:fs';
 import path from 'node:path';
-import { answer } from './app_suite.mjs';
+import { answer, known } from './app_suite.mjs';
 import { realTools } from './app_tools.mjs';
 import { Book } from './book.mjs';
 import { options } from './run_app.mjs';
@@ -19,8 +19,7 @@ async function matrix(o, t) {
   try {
     if (!fs.existsSync(sample)) throw new Error(`thiếu tệp mẫu ${path.basename(sample)}`);
     if (await t.isRunning()) throw new Error('RaiivbovvOffice đang mở, hãy đóng rồi chạy lại');
-    const known = answer(t.python('manifest.py', o.out, '--app', o.app, '--samples', o.samples, ...(o.pack ? ['--package', o.pack] : []), '--command', JSON.stringify(o.command)), 'manifest.py').value || { status: 'BLOCKED', reason: 'manifest.py lỗi' };
-    book.add('pdf.source', known.status !== 'PASS' && plan['pdf.source'].need !== 'must' ? 'SKIP' : known.status, { reason: known.reason, actual: known.commit });
+    known(o, t, book, plan, 'pdf');
     const read = file => answer(t.python('typing_kit.py', 'check', '--json', file), 'typing_kit.py');
     const plainFile = read(sample).value?.[0];
     book.add('pdf.control', plainFile && plainFile.right === 0 ? 'PASS' : 'FAIL', { reason: plainFile?.right === 0 ? undefined : 'trình kiểm cho tệp chưa chèn gì là đúng' });

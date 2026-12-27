@@ -5,7 +5,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { answer } from './app_suite.mjs';
+import { answer, known } from './app_suite.mjs';
 import { closeFile, homePage, positions, powershell, realTools } from './app_tools.mjs';
 import { Book } from './book.mjs';
 import { Page, targets } from './cdp.mjs';
@@ -79,6 +79,7 @@ async function suite(o, t) {
 
   try {
     if (await t.isRunning()) throw new Error('RaiivbovvOffice đang mở, hãy đóng rồi chạy lại');
+    known(o, t, book, plan, 'recover');
     const put = powershell('fresh_profile.ps1', ['-Folder', kept, '-Save'], 60000);
     if (put.status !== 0) throw new Error(`không cất được hồ sơ cũ: ${put.out || put.err}`);
     saved = true;

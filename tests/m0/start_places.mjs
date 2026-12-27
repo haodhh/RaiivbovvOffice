@@ -4,7 +4,7 @@
 //   node tests/m0/start_places.mjs <thư mục cài> <thư mục tệp mẫu> <thư mục kết quả> [--profile smoke|qualification] [--package <zip|exe>] [--hidden]
 import fs from 'node:fs';
 import path from 'node:path';
-import { answer } from './app_suite.mjs';
+import { answer, known } from './app_suite.mjs';
 import { realTools, run } from './app_tools.mjs';
 import { Book } from './book.mjs';
 import { Page, targets } from './cdp.mjs';
@@ -33,8 +33,7 @@ async function suite(o, t) {
   try {
     if (!fs.existsSync(sample)) throw new Error(`thiếu tệp mẫu ${path.basename(sample)}`);
     if (await t.isRunning()) throw new Error('RaiivbovvOffice đang mở, hãy đóng rồi chạy lại');
-    const known = answer(t.python('manifest.py', o.out, '--app', o.app, '--samples', o.samples, ...(o.pack ? ['--package', o.pack] : []), '--command', JSON.stringify(o.command)), 'manifest.py').value || { status: 'BLOCKED', reason: 'manifest.py lỗi' };
-    book.add('start.source', known.status !== 'PASS' && plan['start.source'].need !== 'must' ? 'SKIP' : known.status, { reason: known.reason, actual: known.commit });
+    known(o, t, book, plan, 'start');
     const registered = run('reg', ['query', `HKCR\\${CLASS}\\shell\\open\\command`, '/ve'], { ms: 30000 }), forThis = registered.status === 0 && registered.out.toLowerCase().includes(o.app.toLowerCase());
     const program = () => fs.readdirSync(o.app).filter(f => /\.(log|txt|dmp)$/i.test(f)), before = program();
     desk = await Desk.open(o.app, o.hidden ? 'RaiivbovvOfficeThu' : '');

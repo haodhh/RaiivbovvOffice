@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
-import { answer } from './app_suite.mjs';
+import { answer, known } from './app_suite.mjs';
 import { closeFile, homePage, positions, realTools, run } from './app_tools.mjs';
 import { Book } from './book.mjs';
 import { Page, targets } from './cdp.mjs';
@@ -27,6 +27,7 @@ async function suite(o, t) {
   let running = false, error = null;
   try {
     if (await t.isRunning()) throw new Error('RaiivbovvOffice đang mở, hãy đóng rồi chạy lại');
+    known(o, t, book, plan, 'untrusted');
     await new Promise(ok => server.listen(0, '127.0.0.1', ok));
     const pipe = `rbv-${process.pid}`, url = `http://127.0.0.1:${server.address().port}`, folder = path.resolve(o.out, 'tep'), made = answer(t.python('untrusted_files.py', folder, url, pipe), 'untrusted_files.py').value;
     if (!made) throw new Error('không tạo được tệp thử');

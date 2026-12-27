@@ -4,7 +4,7 @@
 // không thấy yêu cầu đối chứng thì không được dùng để kết luận là yên.
 import fs from 'node:fs';
 import path from 'node:path';
-import { answer } from './app_suite.mjs';
+import { answer, known } from './app_suite.mjs';
 import { Book } from './book.mjs';
 
 const KINDS = ['docx', 'xlsx', 'pptx', 'pdf'];
@@ -25,8 +25,7 @@ export async function runNetwork(o, t) {
   const start = async log => { const r = await t.start(log); open = true; return r; };
   try {
     if (await t.isRunning()) throw new Error('RaiivbovvOffice đang mở, hãy đóng rồi chạy lại');
-    const known = answer(t.python('manifest.py', o.out, '--app', o.app, '--samples', o.samples, ...(o.pack ? ['--package', o.pack] : []), '--command', JSON.stringify(o.command)), 'manifest.py').value || { status: 'BLOCKED', reason: 'manifest.py lỗi' };
-    book.add('network.source', known.status !== 'PASS' && plan['network.source'].need !== 'must' ? 'SKIP' : known.status, { reason: known.reason, actual: known.commit });
+    known(o, t, book, plan, 'network');
     t.profile('-Save');
     saved = true;
     const why = t.trace('-Start');

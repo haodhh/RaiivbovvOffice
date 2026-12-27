@@ -4,7 +4,7 @@
 // Hồ sơ RaiivbovvOffice đang có được cất đi trong lúc thử rồi trả lại nguyên vẹn (fresh_profile.ps1).
 import fs from 'node:fs';
 import path from 'node:path';
-import { answer } from './app_suite.mjs';
+import { answer, known } from './app_suite.mjs';
 import { powershell, realTools, run } from './app_tools.mjs';
 import { Book } from './book.mjs';
 import { Page, targets } from './cdp.mjs';
@@ -35,8 +35,7 @@ async function suite(o, t) {
   let started = false, saved = false, error = null, closed = { closed: true };
   try {
     if (await t.isRunning()) throw new Error('RaiivbovvOffice đang mở, hãy đóng rồi chạy lại');
-    const known = answer(t.python('manifest.py', o.out, '--app', o.app, ...(o.pack ? ['--package', o.pack] : []), '--command', JSON.stringify(o.command)), 'manifest.py').value || { status: 'BLOCKED', reason: 'manifest.py lỗi' };
-    book.add('new.source', known.status !== 'PASS' && plan['new.source'].need !== 'must' ? 'SKIP' : known.status, { reason: known.reason, actual: known.commit });
+    known(o, t, book, plan, 'new');
     const put = powershell('fresh_profile.ps1', ['-Folder', kept, '-Save'], 60000);
     if (put.status !== 0) throw new Error(`không cất được hồ sơ cũ: ${put.out || put.err}`);
     saved = true;
