@@ -46,6 +46,9 @@ The modifications made by the @name@ contributors, with their dates:
 2026-12-27  What the user types is kept at least every ten seconds, also when they never pause.
 2026-12-27  An open document that nobody touches no longer keeps the processor busy.
 2026-12-27  A document never opens with the leftover draft of another document.
+2026-12-27  Sections of a presentation stay when it is edited and saved.
+2026-12-27  Opening a web page or a Markdown file fetches nothing from the web and from no other computer.
+2026-12-27  Files written by the converter alone name RaiivbovvOffice as the program that made them.
 2026-12-27  The Visual C++ package inside the installer is a fixed file instead of the newest one.
 2026-12-27  The working files of a document with a password are encrypted with it, and after a crash
             such a document opens only with its password.

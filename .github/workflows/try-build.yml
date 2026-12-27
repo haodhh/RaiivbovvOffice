@@ -85,6 +85,7 @@ jobs:
           - { key: save, form: installer, name: Lưu khi có sự cố, app: 'C:\Program Files\RaiivbovvOffice\DesktopEditors' }
           - { key: recover, form: zip, name: Khôi phục khi tắt ngang, app: 'C:\Bộ văn phòng 2026\RaiivbovvOffice' }
           - { key: cycle, form: installer, name: Vòng đời bộ cài, app: 'C:\Program Files\RaiivbovvOffice\DesktopEditors' }
+          - { key: untrusted, form: zip, name: Tệp không tin cậy, app: 'C:\Bộ văn phòng 2026\RaiivbovvOffice' }
           - { key: compat, form: zip, name: Giữ nguyên tệp mẫu, app: 'C:\Bộ văn phòng 2026\RaiivbovvOffice' }
     runs-on: windows-2022
     timeout-minutes: 50
@@ -218,6 +219,7 @@ jobs:
           # Hai bộ này cần quyền quản trị (ghi sự kiện mạng, tạo ổ đĩa thử) và chạy lâu, nên mỗi bộ một máy
           if ('${{ matrix.key }}' -eq 'save') { $suites = [ordered]@{ 'Lưu khi có sự cố' = { node tests/m0/save_faults.mjs $env:APP out/mau out/luu --package $env:PACKAGE --profile qualification } } }
           if ('${{ matrix.key }}' -eq 'recover') { $suites = [ordered]@{ 'Khôi phục khi tắt ngang' = { node tests/m0/recover.mjs $env:APP out/mau out/khoi-phuc --package $env:PACKAGE --profile qualification } } }
+          if ('${{ matrix.key }}' -eq 'untrusted') { $suites = [ordered]@{ 'Tệp không tin cậy' = { node tests/m0/untrusted.mjs $env:APP out/mau out/tep-la --package $env:PACKAGE --profile qualification } } }
           if ('${{ matrix.key }}' -eq 'compat') {
             $suites = [ordered]@{
               'Mở, sửa, lưu hai vòng' = {
@@ -225,6 +227,7 @@ jobs:
                 # Mã 3: chưa có tệp thật, chúng không nằm trong kho công khai
                 if ($LASTEXITCODE -in 0, 3) { node tests/compat/roundtrip.mjs $env:APP out/bo-mau out/hai-vong --rounds 2 }
               }
+              'Các phần của bài trình chiếu' = { node tests/compat/sections.mjs $env:APP out/bo-mau out/phan }
               # Bảng tính do LibreOffice vẽ ở việc sau: nó tính lại mọi công thức, còn bộ chuyển của ứng dụng in số lưu sẵn
               'So hình từng trang'    = { python tests/compat/render.py out/bo-mau out/hai-vong out/hinh --with "app=$env:APP" --only DOCX,PPTX,PDF,PHU }
             }

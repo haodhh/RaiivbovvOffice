@@ -1,0 +1,188 @@
+diff --git a/common/Drawings/Format/Format.js b/common/Drawings/Format/Format.js
+index 259b2bc..9eb8c74 100644
+--- a/common/Drawings/Format/Format.js
++++ b/common/Drawings/Format/Format.js
+@@ -15898,10 +15898,56 @@
+ 			this.attrShowSpecialPlsOnTitleSld = null;
+ 			this.attrStrictFirstAndLastChars = null;
+ 
++			this.sections = [];
+ 		}
+ 
+ 		InitClass(CPres, CBaseNoIdObject, 0);
+ 
++		CPres.prototype.readSections = function(s) {
++			const sections = [];
++			const end = s.cur + s.GetULong() + 4;
++			while (s.cur < end) {
++				if (0 !== s.GetUChar()) {
++					s.SkipRecord();
++					continue;
++				}
++				s.Skip2(4); // len
++				for (let count = s.GetULong(); count > 0; --count) {
++					s.Skip2(1);
++					const section = {id: null, name: "", slides: []};
++					const endSection = s.cur + s.GetULong() + 4;
++					s.Skip2(1); // start attributes
++					for (let at = s.GetUChar(); at !== g_nodeAttributeEnd; at = s.GetUChar()) {
++						if (0 === at)
++							section.id = s.GetString2();
++						else if (1 === at)
++							section.name = s.GetString2();
++						else
++							break;
++					}
++					while (s.cur < endSection) {
++						if (0 !== s.GetUChar()) {
++							s.SkipRecord();
++							continue;
++						}
++						s.Skip2(4); // len
++						for (let slides = s.GetULong(); slides > 0; --slides) {
++							s.Skip2(1);
++							const endSlide = s.cur + s.GetULong() + 4;
++							s.Skip2(1); // start attributes
++							if (0 === s.GetUChar())
++								section.slides.push(parseInt(s.GetString2(), 10) - 256); // the converter numbers slides from 256
++							s.Seek2(endSlide);
++						}
++					}
++					s.Seek2(endSection);
++					sections.push(section);
++				}
++			}
++			s.Seek2(end);
++			return sections;
++		};
++
+ 		CPres.prototype.readSz = function(s) {
+ 			const oSldSize = new AscCommonSlide.CSlideSize();
+ 			s.Skip2(5); // len + start attributes
+@@ -16107,6 +16153,10 @@
+ 						s.Seek2(_end_rec2);
+ 						break;
+ 					}
++					case 7: {
++						this.sections = this.readSections(s);
++						break;
++					}
+ 					case 8: {
+ 						oPresentattion.Api.vbaProject = new AscCommon.VbaProject();
+ 						oPresentattion.Api.vbaProject.fromStream(s);
+diff --git a/common/Shapes/Serialize.js b/common/Shapes/Serialize.js
+index b8eff53..fd6546b 100644
+--- a/common/Shapes/Serialize.js
++++ b/common/Shapes/Serialize.js
+@@ -505,6 +505,15 @@ function BinaryPPTYLoader()
+                 {
+                     this.presentation.insertSlide(i, this.ReadSlide(i)) ;
+                 }
++                if (this.presentation.pres)
++                {
++                    this.presentation.pres.sections.forEach(function(section) {
++                        section.slides.forEach(function(index) {
++                            if (this.presentation.Slides[index])
++                                this.presentation.Slides[index].section = section;
++                        }, this);
++                    }, this);
++                }
+                 if(this.Api)
+                 {
+                     this.Api.bNoSendComments = bOldVal;
+diff --git a/common/Shapes/SerializeWriter.js b/common/Shapes/SerializeWriter.js
+index d3d917d..9074df0 100644
+--- a/common/Shapes/SerializeWriter.js
++++ b/common/Shapes/SerializeWriter.js
+@@ -1290,6 +1290,35 @@ function CBinaryFileWriter()
+                 this.EndRecord();
+             }
+         }
++        const sections = !this.IsUseFullUrl && presentation.getSections ? presentation.getSections() : [];
++        if (sections.length > 0)
++        {
++            this.StartRecord(7);
++            this.StartRecord(0);
++            this.WriteULong(sections.length);
++            sections.forEach(function(section) {
++                this.StartRecord(0);
++                this.WriteUChar(g_nodeAttributeStart);
++                this._WriteString2(0, section.id);
++                this._WriteString2(1, section.name);
++                this.WriteUChar(g_nodeAttributeEnd);
++
++                this.StartRecord(0);
++                this.WriteULong(section.slides.length);
++                section.slides.forEach(function(index) {
++                    this.StartRecord(0);
++                    this.WriteUChar(g_nodeAttributeStart);
++                    this._WriteString1(0, "" + (256 + index)); // the converter numbers slides from 256
++                    this.WriteUChar(g_nodeAttributeEnd);
++                    this.EndRecord();
++                }, this);
++                this.EndRecord();
++
++                this.EndRecord();
++            }, this);
++            this.EndRecord();
++            this.EndRecord();
++        }
+         this.WriteRecord4(8, presentation.Api.vbaProject);
+ 
+ 		var macros = presentation.Api.macros.GetData();
+diff --git a/slide/Editor/Format/Presentation.js b/slide/Editor/Format/Presentation.js
+index 2a8fde3..e15ceac 100644
+--- a/slide/Editor/Format/Presentation.js
++++ b/slide/Editor/Format/Presentation.js
+@@ -2100,6 +2100,51 @@ CPresentation.prototype.CheckIsMixedSelection = function(aSelectedIdx)
+ 	}
+ 	return false;
+ };
++/**
++ * Sections in order, each with the indexes of its slides as they are now. A slide keeps the section it was opened with. One that is new,
++ * or was moved among slides of another section, belongs to the section it is in.
++ * @returns {{id: ?string, name: string, slides: number[]}[]}
++ */
++CPresentation.prototype.getSections = function () {
++	const sections = this.pres ? this.pres.sections : [];
++	const result = sections.map(function (section) {
++		return {id: section.id, name: section.name, slides: []};
++	});
++	if (0 === result.length)
++		return result;
++
++	// The longest run of slides that are still in the order of the sections, the others were moved
++	const own = this.Slides.map(function (slide) {
++		return sections.indexOf(slide.section);
++	});
++	const best = result.map(function () {
++		return {length: 0, last: -1};
++	});
++	const before = [];
++	own.forEach(function (section, index) {
++		if (section < 0)
++			return;
++		const from = best.slice(0, section + 1).reduce(function (a, b) {
++			return b.length > a.length ? b : a;
++		});
++		before[index] = from.last;
++		best[section] = {length: from.length + 1, last: index};
++	});
++	const inOrder = [];
++	let first = 0;
++	for (let index = best.reduce(function (a, b) {return b.length > a.length ? b : a;}).last; index >= 0; index = before[index]) {
++		inOrder[index] = true;
++		first = own[index];
++	}
++
++	let current = first;
++	own.forEach(function (section, index) {
++		if (inOrder[index])
++			current = section;
++		result[current].slides.push(index);
++	});
++	return result;
++};
+ CPresentation.prototype.GetSlidesCount = function () {
+ 	return this.GetAllSlides().length;
+ };

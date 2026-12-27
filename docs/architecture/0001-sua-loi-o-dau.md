@@ -26,9 +26,11 @@ Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một
 | Tệp bị nơi khác sửa bị ghi đè không báo | `patches/desktop-sdk`, `patches/desktop-apps` |
 | Chương trình tự ký thay người dùng để thành mặc định; gỡ xong không trả lại chương trình cũ | `patches/desktop-apps` |
 | Trình chiếu có SmartArt thiếu dữ liệu trình bày không mở được | `patches/sdkjs` |
+| Lưu bài trình chiếu làm mất hết các phần (section) | `patches/sdkjs`; số trang của từng phần chỉ `core` biết (`OOXML/Binary/Presentation/Converter.cpp`) |
 | **Xuất PDF sang TXT mất cột của bảng và mất dấu cách** | **Chỉ có thể ở `core`** (`TxtFile/Source/TxtRenderer.cpp`) |
 | **Chữ trong PDF xuất ra không tìm và không sao chép được trong Chrome** | **Chỉ có thể ở `core`** (`PdfFile/SrcWriter/FontCidTT.cpp`) |
 | **Sửa rồi lưu PDF có bảng tra hỏng thì mất nội dung cũ** | **Chỉ có thể ở `core`** (`PdfFile/PdfEditor.cpp`) |
+| **Mở tệp HTML, Markdown thì bộ chuyển tự tải ảnh trên mạng và mở thư mục mạng, làm lộ tên đăng nhập Windows** | **Chỉ có thể ở `core`** (`HtmlFile2`, `X2tConverter`) |
 
 ## Quyết định
 

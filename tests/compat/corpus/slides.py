@@ -246,14 +246,16 @@ class Deck:
         for s in self.slides:
             put(s.part, f'{HEAD}<p:sld {NS}{" show=%s0%s" % (chr(34), chr(34)) if s.hidden else ""}><p:cSld>{s.back}<p:spTree>{TREE}{"".join(s.shapes)}</p:spTree></p:cSld>{SAME}{s.after}</p:sld>', PML + "slide+xml")
             self.keep["slides"].append(s.texts)
-        rows = "".join(f'<p:sldId id="{255 + s.n}" r:id="{link(home, "slide", s.part)}"/>' for s in self.slides)
+        # Bài đã qua vài lần kéo trang thì số trang không còn theo thứ tự: PowerPoint cấp số một lần rồi giữ mãi
+        number = (lambda n: 256 + n * 7 % 31) if self.sections else (lambda n: 255 + n)
+        rows = "".join(f'<p:sldId id="{number(s.n)}" r:id="{link(home, "slide", s.part)}"/>' for s in self.slides)
         note = self._notes(home) if self.notes else ""
         self._comments(home)
         parts = ""
         if self.sections:
             k, body = 0, ""
             for i, (name, n) in enumerate(self.sections):
-                body += f'<p14:section name="{esc(name)}" id="{{0000000{i + 1}-0000-4000-8000-000000000000}}"><p14:sldIdLst>{"".join(f"<p14:sldId id={chr(34)}{256 + j}{chr(34)}/>" for j in range(k, k + n))}</p14:sldIdLst></p14:section>'
+                body += f'<p14:section name="{esc(name)}" id="{{0000000{i + 1}-0000-4000-8000-000000000000}}"><p14:sldIdLst>{"".join(f"<p14:sldId id={chr(34)}{number(j + 1)}{chr(34)}/>" for j in range(k, k + n))}</p14:sldIdLst></p14:section>'
                 k += n
             parts = f'<p:extLst><p:ext uri="{{521415D9-36F7-43E2-AB2F-B90AF26B5E84}}"><p14:sectionLst xmlns:p14="{P14}">{body}</p14:sectionLst></p:ext></p:extLst>'
             self.keep["sections"] = [list(x) for x in self.sections]
