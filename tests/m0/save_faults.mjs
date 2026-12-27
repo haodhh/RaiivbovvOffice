@@ -75,7 +75,8 @@ process.exitCode = await runSave(o, {
         const dialog = await wait(d => d.texts.some(save), 40);
         if (!dialog) return { offered: '' };
         await t.desk().ask({ do: 'shot', handle: dialog.handle, file: `${o.out}/dung-chung-luu.png` }).catch(() => {});
-        const offered = dialog.texts.find(x => /\.docx$/i.test(x)) || '';
+        // Máy mới cài giấu đuôi tệp, khi đó ô tên không có đuôi nhưng tệp ghi ra vẫn có
+        const offered = dialog.name && !/\.docx$/i.test(dialog.name) ? `${dialog.name}.docx` : dialog.name || '';
         await t.desk().ask({ do: 'answer', text: dialog.texts.find(save).replace('&', '') });
         await sleep(800);
         return { offered };
