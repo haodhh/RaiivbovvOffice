@@ -132,15 +132,22 @@ public static class Desk {
     [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr WriteText(IntPtr h, uint m, IntPtr w, string l, uint flags, uint ms, out IntPtr r);
     // Ô tên tệp có mã 1001 ở hộp Lưu và 1148 ở hộp Mở; nút chính luôn có mã 1
+    static void FileBox(long h, out IntPtr edit, out IntPtr ok) {
+        IntPtr e = IntPtr.Zero, b = IntPtr.Zero;
+        EnumChildWindows((IntPtr)h, (c, p) => {
+            var s = new StringBuilder(64); GetClassNameW(c, s, 64); int id = GetDlgCtrlID(c);
+            if (s.ToString() == "Edit" && IsWindowVisible(c) && (id == 1001 || id == 1148)) e = c;
+            if (s.ToString() == "Button" && id == 1) b = c;
+            return true;
+        }, IntPtr.Zero);
+        edit = e; ok = b;
+    }
+    // Tên đang nằm trong ô tên tệp, rỗng nếu đây không phải hộp Mở hay Lưu. Windows giấu đuôi tệp thì tên không có đuôi
+    public static string FileName(long h) { return On(() => { IntPtr edit, ok; FileBox(h, out edit, out ok); return edit == IntPtr.Zero ? "" : TextOf(edit); }); }
     public static bool PickFile(long h, string file) {
         return On(() => {
-            IntPtr edit = IntPtr.Zero, ok = IntPtr.Zero, r;
-            EnumChildWindows((IntPtr)h, (c, p) => {
-                var s = new StringBuilder(64); GetClassNameW(c, s, 64); int id = GetDlgCtrlID(c);
-                if (s.ToString() == "Edit" && IsWindowVisible(c) && (id == 1001 || id == 1148)) edit = c;
-                if (s.ToString() == "Button" && id == 1) ok = c;
-                return true;
-            }, IntPtr.Zero);
+            IntPtr edit, ok, r;
+            FileBox(h, out edit, out ok);
             if (edit == IntPtr.Zero || ok == IntPtr.Zero) return false;
             // Hộp vừa hiện còn tự điền tên của nó sau đó một lúc: chỉ bấm khi chữ đã đứng yên
             for (int i = 0; i < 12; i++) {
@@ -174,7 +181,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             'run' { @{ pid = [Desk]::Run($c.exe, [string[]]@($c.args), "$($c.cwd)") } }
             'shell' { @{ opened = [Desk]::Shell($c.file, "$($c.class)") } }
             'windows' { @{ windows = @([Desk]::Windows([int[]]@(Get-Ours)) | ForEach-Object { @{ handle = $_.Handle; pid = $_.Pid; class = $_.Class; title = $_.Title; x = $_.X; y = $_.Y; w = $_.W; h = $_.H; owned = $_.Owned } }) } }
-            'dialogs' { @{ dialogs = @(Get-Dialogs | ForEach-Object { @{ handle = $_.Handle; title = $_.Title.Trim(); texts = @([Desk]::Texts($_.Handle)) } }) } }
+            'dialogs' { @{ dialogs = @(Get-Dialogs | ForEach-Object { @{ handle = $_.Handle; title = $_.Title.Trim(); name = [Desk]::FileName($_.Handle); texts = @([Desk]::Texts($_.Handle)) } }) } }
             'answer' { @{ pressed = [bool]@(Get-Dialogs | Where-Object { [Desk]::Press($_.Handle, $c.text) }).Count } }
             'file' { @{ picked = [bool]@(Get-Dialogs | Where-Object { [Desk]::PickFile($_.Handle, $c.file) }).Count } }
             'shot' { @{ saved = [Desk]::Shot([long]$c.handle, $c.file) } }
