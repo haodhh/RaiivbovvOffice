@@ -7,7 +7,7 @@
 
 Mỗi mẫu có <mã>-<tên>.<đuôi> và <mã>.json chứa đáp án: keep là những gì phải còn, edit là thao tác sửa và kết quả phải ra. Bộ gồm 120 chỗ: 100 tệp do
 corpus/ dựng lại được từng byte ở mọi máy, 20 chỗ dành cho tệp thật đã xóa thông tin riêng. Tệp thật nằm ngoài kho công khai và được đối chiếu bằng
-SHA-256. Mã thoát: 0 đủ và đúng, 1 sai hoặc trùng, 2 gọi sai, 3 thiếu tệp thật.
+SHA-256. Tệp phụ (PHU-...) là những trường hợp khó, không tính vào 120. Mã thoát: 0 đủ và đúng, 1 sai hoặc trùng, 2 gọi sai, 3 thiếu tệp thật.
 """
 import argparse
 import hashlib
@@ -28,14 +28,15 @@ LANGS = {"-cz": "cs-CZ", "-en": "en-US"}
 def build(only=()):
     """Từng mẫu: (thông tin, nội dung tệp, đáp án)."""
     for kind, (module, _, app) in GROUPS.items():
-        for key, slug, make, critical, why in module.FILES:
+        for key, slug, make, critical, why in [*module.FILES, *getattr(module, "EXTRA", [])]:
             if only and key not in only:
                 continue
             made, edit = make()
             data = made.bytes()
             answer = {"id": key, "keep": made.keep, "edit": edit}
             text = json.dumps(answer, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
-            info = {"id": key, "file": f"{key.lower()}-{slug}.{kind}", "kind": kind, "critical": bool(critical), "about": why, "origin": "generated", "rights": "AGPL-3.0-only, dữ liệu bịa",
+            info = {"set": "extra"} if key.startswith("PHU") else {}
+            info |= {"id": key, "file": f"{key.lower()}-{slug}.{kind}", "kind": kind, "critical": bool(critical), "about": why, "origin": "generated", "rights": "AGPL-3.0-only, dữ liệu bịa",
                     "locale": next((v for k, v in LANGS.items() if slug.endswith(k)), "vi-VN"), "fonts": fonts(made), "made_by": f"tests/compat/corpus, theo cấu trúc của {app}",
                     "sha256": hashlib.sha256(data).hexdigest(), "answer_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
             yield info, data, text
@@ -54,7 +55,7 @@ def write():
         for n in range(len(module.FILES) + 1, total + 1):
             key = f"{kind.upper()}-{n:02}"
             rows.append(old.get(key) if old.get(key, {}).get("sha256") else {"id": key, "kind": kind, "critical": True, "about": "chỗ dành cho tệp thật", "origin": "real", "rights": "", "sha256": None})
-    rows.sort(key=lambda e: (list(GROUPS).index(e["kind"]), e["id"]))
+    rows.sort(key=lambda e: ("set" in e, list(GROUPS).index(e["kind"]), e["id"]))
     MANIFEST.write_text(json.dumps({"version": 1, "files": rows}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     return rows
 
@@ -70,7 +71,8 @@ def main(argv):
     a = ap.parse_args(argv)
     if a.write:
         rows = write()
-        print(f"đã ghi {MANIFEST.name}: {sum(e['origin'] == 'generated' for e in rows)} tệp dựng, {sum(e['origin'] == 'real' for e in rows)} chỗ cho tệp thật, {sum(e['critical'] for e in rows)} trọng yếu")
+        main = [e for e in rows if "set" not in e]
+        print(f"đã ghi {MANIFEST.name}: {sum(e['origin'] == 'generated' for e in main)} tệp dựng, {sum(e['origin'] == 'real' for e in main)} chỗ cho tệp thật, {sum(e['critical'] for e in main)} trọng yếu, thêm {len(rows) - len(main)} tệp phụ")
         return 0
     if not a.folder:
         ap.error("cần thư mục đích, hoặc --write")

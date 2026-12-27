@@ -45,6 +45,11 @@ class Slide:
             self.note("links", [text, f"slide {to}"])
         return f'<a:r><a:rPr lang="{lang or self.deck.lang}"{f" sz={chr(34)}{size * 100}{chr(34)}" if size else ""}{" b=%s1%s" % (chr(34), chr(34)) if b else ""}{" i=%s1%s" % (chr(34), chr(34)) if i else ""}>{more}</a:rPr><a:t>{esc(text)}</a:t></a:r>'
 
+    def named(self, name, before):
+        """Nhớ chữ cuối của hình có tên này: thao tác sửa gõ tiếp vào đó."""
+        if len(self.texts) > before:
+            self.deck.keep.setdefault("named", {}).setdefault(str(self.n), {})[name] = self.texts[-1]
+
     def paras(self, lines, **how):
         """Mỗi dòng là chữ, hoặc (cấp, chữ), hoặc (cấp, chữ, kiểu số), hoặc danh sách các đoạn chữ đã dựng [(chữ, thuộc tính)]."""
         out = ""
@@ -65,17 +70,20 @@ class Slide:
         n = self.next()
         ph = f'<p:ph{f" type={chr(34)}{kind}{chr(34)}" if kind else ""}{f" idx={chr(34)}{idx}{chr(34)}" if idx is not None else ""}/>'
         name = name or {"title": "Tiêu đề", "ctrTitle": "Tiêu đề", "subTitle": "Phụ đề"}.get(kind, "Nội dung")
+        before = len(self.texts)
         self.shapes.append(f'<p:sp><p:nvSpPr><p:cNvPr id="{n}" name="{name}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr>{ph}</p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>{self.paras(lines)}</p:txBody></p:sp>')
+        self.named(name, before)
         self.note("holders", kind or "body")
         return n
 
     def text(self, x, y, w, h, lines, shape="rect", fill="", line="", name="", rot=0, anchor="t", gradient=(), flip="", **how):
-        n = self.next()
+        n, before = self.next(), len(self.texts)
         paint = f'<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="{gradient[0]}"/></a:gs><a:gs pos="100000"><a:srgbClr val="{gradient[1]}"/></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/></a:gradFill>' if gradient else f'<a:solidFill><a:srgbClr val="{fill}"/></a:solidFill>' if fill else "<a:noFill/>"
         edge = f'<a:ln w="12700"><a:solidFill><a:srgbClr val="{line}"/></a:solidFill></a:ln>' if line else ""
         more = (f' rot="{rot * 60000}"' if rot else "") + (f' {flip}="1"' if flip else "")
         xml = f'<p:sp><p:nvSpPr><p:cNvPr id="{n}" name="{name or f"Hình {n}"}"/><p:cNvSpPr{" txBox=%s1%s" % (chr(34), chr(34)) if not fill and not gradient and not line else ""}/><p:nvPr/></p:nvSpPr><p:spPr>{box(x, y, w, h, more=more)}<a:prstGeom prst="{shape}"><a:avLst/></a:prstGeom>{paint}{edge}</p:spPr><p:txBody><a:bodyPr wrap="square" anchor="{anchor}"/><a:lstStyle/>{self.paras(lines, **how) if lines else "<a:p><a:endParaRPr/></a:p>"}</p:txBody></p:sp>'
         self.shapes.append(xml)
+        self.named(name or f"Hình {n}", before)
         return n
 
     def picture(self, data, ext, x, y, w, h, alt="", crop=None, extra="", record=True):
@@ -119,7 +127,7 @@ class Slide:
         part = self.deck.pkg.put(f"ppt/charts/chart{k}.xml", chart(kind, title, cats, series, **how) % '<c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData>', OFFICE + "drawingml.chart+xml")
         self.deck.pkg.link(part, "package", self.deck.pkg.put(f"ppt/embeddings/chart{k}.xlsx", book))
         self.shapes.append(f'<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="{n}" name="Biểu đồ {n}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>{box(x, y, w, h, "p")}<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="{self.link("chart", part)}"/></a:graphicData></a:graphic></p:graphicFrame>')
-        self.note("charts", chart_answer(kind, title, series, how.get("second", ())))
+        self.note("charts", chart_answer(kind, title, cats, series, second=how.get("second", ())))
         return n
 
     def group(self, x, y, w, h, first):

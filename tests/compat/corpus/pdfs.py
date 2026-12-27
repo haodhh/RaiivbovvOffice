@@ -179,18 +179,29 @@ class Pdf:
             rows += f"/{name} {self.add(f'<< /Type /Font /Subtype /Type0 /BaseFont /{base} /Encoding /Identity-H /DescendantFonts [{child} 0 R] /ToUnicode {self.stream(chr(32), cmap)} 0 R >>')} 0 R "
         self.objs[self.fonts - 1] = f"<< {rows}/Helv {self.add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>')} 0 R >>"
 
-    def bytes(self, legacy=False, broken=False, packed=False, extra=""):
+    def bytes(self, legacy=False, broken=False, packed=False, hybrid=False, nested=False):
+        """legacy: chữ sao chép ra mã TCVN3. broken: bảng tra sai chỗ. packed: gom đối tượng vào luồng, bảng tra cũng là luồng.
+        hybrid: như tệp do Word xuất ra, bảng thường cho nội dung, còn những đối tượng trong self.hidden nằm trong luồng và chỉ tra được qua XRefStm. nested: cây trang hai tầng, trang thừa hưởng khổ giấy và phông."""
+        packed, extra = packed or hybrid, ""
         refs = []
         for p in self.pages:
             images = " ".join(f"/{k} {v} 0 R" for k, v in p.images.items())
             inside = self.stream(" ", "\n".join(p.ops))
             notes = f"/Annots [{' '.join(f'{n} 0 R' for n in p.notes)}]" if p.notes else ""
-            refs.append(self.add(f"<< /Type /Page /Parent {self.tree} 0 R /MediaBox [0 0 {num(p.w)} {num(p.h)}] {f'/Rotate {p.turn}' if p.turn else ''} /Resources << /Font {self.fonts} 0 R {f'/XObject << {images} >>' if images else ''} {p.more} >> /Contents {inside} 0 R {notes} {getattr(p, 'entry', '')} >>"))
+            shape = f"/MediaBox [0 0 {num(p.w)} {num(p.h)}] {f'/Rotate {p.turn}' if p.turn else ''} /Resources << /Font {self.fonts} 0 R {f'/XObject << {images} >>' if images else ''} {p.more} >>"
+            refs.append(self.add(f"<< /Type /Page /Parent {self.tree} 0 R {'' if nested else shape} /Contents {inside} 0 R {notes} {getattr(p, 'entry', '')} >>"))
         self.refs = refs
         for hook in getattr(self, "later", ()):
             hook(refs)
         self._fonts(legacy)
         self.objs[self.tree - 1] = f"<< /Type /Pages /Count {len(refs)} /Kids [{' '.join(f'{r} 0 R' for r in refs)}] >>"
+        if nested:
+            half = (len(refs) + 1) // 2
+            groups = [self.add(f"<< /Type /Pages /Parent {self.tree} 0 R {shape} /Count {len(g)} /Kids [{' '.join(f'{r} 0 R' for r in g)}] >>") for g in (refs[:half], refs[half:])]
+            for g, node in zip((refs[:half], refs[half:]), groups):
+                for r in g:
+                    self.objs[r - 1] = self.objs[r - 1].replace(f"/Parent {self.tree} 0 R", f"/Parent {node} 0 R")
+            self.objs[self.tree - 1] = f"<< /Type /Pages /Count {len(refs)} /Kids [{' '.join(f'{g} 0 R' for g in groups)}] >>"
         self.objs[self.root - 1] = f"<< /Type /Catalog /Pages {self.tree} 0 R /Lang {self.s(self.lang)} {self.catalog} >>"
         info = self.add(f"<< /Title {self.s(self.title)} /Author {self.s('Nguyễn Văn An')} /Producer {self.s('RaiivbovvOffice test corpus')} /CreationDate {self.s('D:20261227090000+07' + chr(39) + '00' + chr(39))} >>")
         ident = hashlib.md5(self.title.encode("utf-8")).digest()
@@ -204,7 +215,7 @@ class Pdf:
                 return f"<{(lock.lock(n, raw) if lock else raw).hex()}>"
             return re.sub(f"{MARK}([0-9a-f]*){MARK}", one, text)
         out, at = bytearray(f"%PDF-{self.version}\n%\xe2\xe3\xcf\xd3\n".encode("latin-1")), {}
-        plain = {n for n, o in enumerate(self.objs, 1) if packed and isinstance(o, str)}
+        plain = set(self.hidden) if hybrid else {n for n, o in enumerate(self.objs, 1) if packed and isinstance(o, str)}
         for n, o in enumerate(self.objs, 1):
             if n in plain:
                 continue
@@ -225,6 +236,16 @@ class Pdf:
             data = (heads + body).encode("latin-1")
             out += f"{pack} 0 obj\n<< /Type /ObjStm /N {len(plain)} /First {len(heads)} /Length {len(data)} >>\nstream\n".encode() + data + b"\nendstream\nendobj\n"
             at[table], order = len(out), sorted(plain)
+            if hybrid:                                                # bảng thường cho phần để riêng; phần gom trong luồng chỉ tra được qua XRefStm
+                rows = b"".join(b"\2" + struct.pack(">IH", pack, order.index(n)) for n in order)
+                index = " ".join(f"{n} 1" for n in order)
+                out += f"{table} 0 obj\n<< /Type /XRef /Size {table + 1} /W [1 4 2] /Index [{index}] /Length {len(rows)} {trailer} >>\nstream\n".encode() + rows + b"\nendstream\nendobj\n"
+                start = len(out)
+                out += f"xref\n0 {table + 1}\n0000000000 65535 f \n".encode() + b"".join(b"0000000000 65535 f \n" if n in plain else f"{at[n]:010} 00000 n \n".encode() for n in range(1, table + 1))
+                out += f"trailer\n<< /Size {table + 1} {trailer} >>\nstartxref\n{start}\n%%EOF\n".encode()
+                last = len(out)
+                out += f"xref\n0 0\ntrailer\n<< /Size {table + 1} {trailer} /Prev {start} /XRefStm {at[table]} >>\nstartxref\n{last}\n%%EOF".encode()
+                return bytes(out)
             rows = b"\0" + struct.pack(">IH", 0, 65535) + b"".join(b"\2" + struct.pack(">IH", pack, order.index(n)) if n in plain else b"\1" + struct.pack(">IH", at[n], 0) for n in range(1, table + 1))
             rows = store(rows)
             out += f"{table} 0 obj\n<< /Type /XRef /Size {table + 1} /W [1 4 2] /Filter /FlateDecode /Length {len(rows)} {trailer} >>\nstream\n".encode() + rows + f"\nendstream\nendobj\nstartxref\n{at[table]}\n%%EOF\n".encode()
@@ -406,7 +427,7 @@ def chu_thich():
     p.note("Square", (320, 230, 120, 60), f"/C [0 0.4 0.8] /BS << /W 2 >> {who('Khung cần thay ảnh')}", "0 0.4 0.8 RG 2 w 1 1 118 58 re S", text="Khung cần thay ảnh")
     p.note("Ink", (60, 300, 100, 40), f"/C [0.2 0.2 0.8] /InkList [[60 {p.h - 340} 90 {p.h - 300} 120 {p.h - 340} 160 {p.h - 300}]] {who('Ký nháy')}", "0.2 0.2 0.8 RG 2 w 0 0 m 30 40 l 60 0 l 100 40 l S", text="Ký nháy")
     p.note("Stamp", (380, 320, 130, 40), f"/Name /Draft {who('BẢN NHÁP')}", "0.75 0.1 0.1 RG 2 w 1 1 128 38 re S " + d.look("BẢN NHÁP", 18, 40, font="Bold", color=RED, x=14), text="BẢN NHÁP")
-    return d, {"note": "Text", "page": 1, "at": [300, 400], "type": "Đã xem"}
+    return d, type_at(1, 60, 600, "Đã xem")
 
 
 def dau_trang():
@@ -650,6 +671,30 @@ def ban_ve():
     return d, None
 
 
+def phu(title, note, how=None, pages=1, after=lambda b: b):
+    """Tệp phụ: cùng nội dung, khác cách đóng gói."""
+    d = Pdf(title)
+    for n in range(1, pages + 1):
+        p = d.page()
+        heading(p, title.upper())
+        p.text(60, 120, f"Trang {n}. {note}", tag="P" if (how or {}).get("hybrid") else "")
+    if (how or {}).get("hybrid"):
+        root, leaf = d.add(""), d.add("")
+        d.objs[root - 1] = f"<< /Type /StructTreeRoot /K [{leaf} 0 R] >>"
+        d.later = [lambda refs: d.objs.__setitem__(leaf - 1, f"<< /Type /StructElem /S /P /P {root} 0 R /Pg {refs[0]} 0 R /K 0 >>")]
+        d.hidden, d.catalog, d.keep["tags"] = [root, leaf], f"/MarkInfo << /Marked true >> /StructTreeRoot {root} 0 R", ["P"]
+    make = d.bytes
+    d.bytes = lambda: after(make(**(how or {})))
+    return d, type_at(1, 60, 200, "Đã thêm dòng này")
+
+
+# Ngoài 120 tệp chính: những kiểu PDF dễ mất nội dung khi sửa rồi lưu
+EXTRA = [
+    ("PHU-PDF-01", "sai-dia-chi", lambda: phu("Tệp sai địa chỉ bảng tra", "Đối tượng nằm trong luồng, địa chỉ bảng tra bị lệch.", dict(packed=True), after=lambda b: re.sub(rb"startxref\n\d+", b"startxref\n11", b)), 0, "đối tượng trong luồng, địa chỉ bảng tra sai"),
+    ("PHU-PDF-02", "kieu-word", lambda: phu("Tệp kiểu Word", "Vừa có bảng tra thường vừa có bảng tra dạng luồng.", dict(hybrid=True)), 0, "bảng tra lai như Word xuất ra"),
+    ("PHU-PDF-03", "rac-o-dau", lambda: phu("Tệp có rác ở đầu", "Vài byte lạ đứng trước phần đầu tệp.", after=lambda b: b"HTTP/1.1 200 OK\r\n\r\n" + b), 0, "byte lạ trước %PDF"),
+    ("PHU-PDF-04", "cay-trang-long", lambda: phu("Tệp có cây trang lồng", "Khổ giấy và phông thừa hưởng từ nút cha.", dict(nested=True), pages=5), 0, "cây trang hai tầng, thuộc tính thừa hưởng"),
+]
 FILES = [
     ("PDF-01", "phieu-thu", phieu_thu, 1, "chữ và bảng, hai trang"), ("PDF-02", "hop-dong", hop_dong, 1, "15 điều, tự ngắt trang"), ("PDF-03", "smlouva-cz", tieng_sec, 0, "tiếng Séc"), ("PDF-04", "trang-xoay-nhieu-kho", xoay_trang, 1, "sáu trang xoay và khác khổ"), ("PDF-05", "giay-quet", anh_quet, 1, "ảnh quét, cần nhận dạng chữ"),
     ("PDF-06", "giay-quet-co-chu", quet_co_chu, 0, "ảnh quét kèm lớp chữ ẩn"), ("PDF-07", "don-dang-ky", bieu_mau, 1, "biểu mẫu: chữ, danh sách, hộp chọn, nút tròn"), ("PDF-08", "ban-nhap-chu-thich", chu_thich, 1, "tám loại chú thích"), ("PDF-09", "sach-dau-trang", dau_trang, 0, "dấu trang hai cấp"), ("PDF-10", "ho-so-dinh-kem", dinh_kem, 0, "tệp đính kèm"),

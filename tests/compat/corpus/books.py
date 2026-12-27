@@ -205,7 +205,7 @@ def ham_dong():
     for i in range(1, 4):
         s.put(f"J{i + 2}", 10 + 5 * i)
     s.widths.update({4: 18, 6: 14})
-    return b, change("Mảng động", "B3", "500", {"G3": 500, "F3": "Đà Nẵng"}, change("Mảng động", "A2", "Lào Cai", {"D2": "Lào Cai"}))
+    return b, change("Mảng động", "B3", "500", {"F3": "Đà Nẵng", "G3": 500, "F4": "Huế", "G4": 150, "F5": "Cần Thơ", "G5": 210, "F6": "Đà Nẵng", "G6": 400}, change("Mảng động", "A2", "Lào Cai", {"D2": "Lào Cai"}))
 
 
 def pivot():
@@ -286,7 +286,7 @@ def bieu_do():
     for i, (m, x, y) in enumerate(data, 2):
         s.row(i, [m, x, y, F(f"(B{i}-C{i})/B{i}", (x - y) / x)], each=[None, None, None, dict(fmt="0.0%")])
     cats, ref = [d[0] for d in data], lambda c: f"'Doanh thu'!${c}$2:${c}$13"
-    s.chart("F2", 160, 80, "bar", "Doanh thu và tỷ suất lợi nhuận", cats, [("Doanh thu", [d[1] for d in data]), ("Chi phí", [d[2] for d in data]), ("Tỷ suất", [round((x - y) / x, 6) for _, x, y in data])], (ref("A"), [f"'Doanh thu'!${c}$1" for c in "BCD"], [ref(c) for c in "BCD"]), second=(2,))
+    s.chart("F2", 160, 80, "bar", "Doanh thu và tỷ suất lợi nhuận", cats, [("Doanh thu", [d[1] for d in data]), ("Chi phí", [d[2] for d in data]), ("Tỷ suất", [(x - y) / x for _, x, y in data])], (ref("A"), [f"'Doanh thu'!${c}$1" for c in "BCD"], [ref(c) for c in "BCD"]), second=(2,))
     s.chart("F20", 100, 80, "pie", "Cơ cấu quý 1", cats[:3], [("Doanh thu", [d[1] for d in data[:3]])], ("'Doanh thu'!$A$2:$A$4", ["'Doanh thu'!$B$1"], ["'Doanh thu'!$B$2:$B$4"]))
     s.chart("L20", 100, 80, "line", "Chi phí theo tháng", cats, [("Chi phí", [d[2] for d in data])], (ref("A"), ["'Doanh thu'!$C$1"], [ref("C")]))
     x, y = data[0][1:]
@@ -305,7 +305,7 @@ def khoa_trang():
     s.protect, b.lock = "", True
     b.keep["locked_book"] = True
     s.widths.update({1: 26, 2: 18})
-    return b, change("Tính lãi", "B5", "6", {"B7": 2750000}, change("Tính lãi", "B4", "0.06", {"B7": 3000000}))
+    return b, change("Tính lãi", "B5", "6", {"B7": 2750000}, change("Tính lãi", "B4", "0,06", {"B7": 3000000}))
 
 
 def an_hien():
@@ -357,7 +357,7 @@ def ngay_gio():
     s.put("B15", F("DATE(2027,2,6)-B2", 41), fmt="0")
     s.widths.update({1: 20, 2: 40})
     b.keep["shown"] = {"Chấm công!B2": "27/12/2026", "Chấm công!C14": "31:00", "Chấm công!B7": "29/02/2028"}
-    return b, change("Chấm công", "A12", "0.375", {"C12": 20.5 / 24 - 0.375}, change("Chấm công", "B2", "28/12/2026", {"B15": 40}))
+    return b, change("Chấm công", "A12", "0,375", {"C12": 20.5 / 24 - 0.375}, change("Chấm công", "B2", "28/12/2026", {"B15": 40}))
 
 
 def faktura():
@@ -414,7 +414,7 @@ def ten_vung():
     s.put("D1", "Ghi chú của trang này")
     s.put("C2", F("SUM(GiaUSD)", 625))
     s.put("C3", F("TongVND*(1+ThueSuat)+PhiCoDinh", 625 * 26350 * 1.08 + 150000), fmt=WHOLE)
-    return b, change("Tính", "A2", "220", {"C2": 725, "C3": 725 * 26350 * 1.08 + 150000}, change("Tham số", "B1", "0.1", {"Tính!C3": 725 * 26350 * 1.1 + 150000}))
+    return b, change("Tính", "A2", "220", {"C2": 725, "C3": 725 * 26350 * 1.08 + 150000}, change("Tham số", "B1", "0,1", {"Tính!C3": 725 * 26350 * 1.1 + 150000}))
 
 
 def bang_cau_truc():
@@ -480,11 +480,7 @@ def ghi_chu():
     b.sheet("Danh sách").put("A1", "An, Bình, Cường")
     s.comment("A2", "Nguyễn Văn An", "Nhớ đối chiếu với sao kê ngân hàng.\nXong trước 17 giờ.")
     s.comment("B3", "Trần Thị Bình", "Cần thêm một người.")
-    s.comment("C4", "Lê Văn Cường", "Có thể lùi hai ngày không?")
-    who = "{11111111-2222-4333-8444-555555555555}"
-    b.people.append(("Lê Văn Cường", who))
-    s.threads += [("C4", who, "{A0000001-0000-4000-8000-000000000001}", "", "Có thể lùi hai ngày không?"), ("C4", who, "{A0000001-0000-4000-8000-000000000002}", "{A0000001-0000-4000-8000-000000000001}", "Đã đồng ý lùi.")]
-    b.keep["threads"] = {"Kế hoạch": [["C4", "Có thể lùi hai ngày không?"], ["C4", "Đã đồng ý lùi."]]}
+    s.thread("C4", ("Lê Văn Cường", "Có thể lùi hai ngày không?"), ("Nguyễn Văn An", "Đã đồng ý lùi."))
     s.widths.update({1: 22, 3: 13, 4: 18})
     return b, change("Kế hoạch", "B2", "An và Hà", {}, change("Kế hoạch", "A5", "Họp tổng kết", {}))
 
@@ -682,7 +678,7 @@ def du_lieu_lon():
     s.freeze = "A5"
     s.widths.update({1: 12, 2: 16, 3: 22, 4: 14, 5: 12, 6: 16})
     q, p = 8, 1037
-    return b, change("Dữ liệu", "D5", "100", {"F5": 100 * p, "B1": total + (100 - q) * p}, change("Dữ liệu", "E6", "0", {"F6": 0}))
+    return b, change("Dữ liệu", "D5", "100", {"F5": 100 * p, "B1": total + (100 - q) * p} | {"sums": {f"Dữ liệu!F5:F{n + 4}": total + (100 - q) * p}}, change("Dữ liệu", "E6", "0", {"F6": 0}))
 
 
 FILES = [

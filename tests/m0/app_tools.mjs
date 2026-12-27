@@ -57,7 +57,7 @@ export async function fold(page, on) {
 }
 
 // Chuyển tới một ô: gõ địa chỉ vào ô tên ở góc trái rồi Enter
-async function goTo(page, cell) {
+export async function goTo(page, cell) {
   await page.click(...await page.center('#ce-cell-name'));
   await page.key('a', 'KeyA', 65, 2);
   await page.send('Input.insertText', { text: cell });
@@ -68,14 +68,14 @@ async function goTo(page, cell) {
 // Khung chữ mới nằm dưới phần chữ có sẵn của phieu-thu.pdf, tính bằng mm trên trang rồi đổi ra điểm trên màn hình.
 // Trang đang hiện ở đâu, phóng to bao nhiêu cũng được, miễn khung nằm trọn trong vùng nhìn thấy.
 export const BOX = { x: 22, y: 90, w: 165, h: 28 };
-export async function addPdfText(page) {
+export async function addPdfText(page, box = BOX, index = 0) {
   const on = `document.querySelector('#slot-btn-tb-edit-mode button')?.classList.contains('active')`;
   if (!await page.eval(on, 'main/index')) await command(page, '#slot-btn-tb-edit-mode button');
   for (const start = Date.now(); !await page.eval(`${on} && !!document.querySelector('.pdfedit .slot-instext button.inner-box-icon')`, 'main/index'); await sleep(100)) if (Date.now() - start > 15000) throw new Error('chế độ sửa PDF không bật được');
   const where = await command(page, '.pdfedit .slot-instext button.inner-box-icon');
   await sleep(600);
-  const at = await page.eval(`(() => { const v = Asc.editor.getDocumentRenderer(), r = document.querySelector('#id_viewer').getBoundingClientRect(), p = (x, y) => { const c = v.ConvertCoordsToCursor(x, y, 0); return [r.x + c.x, r.y + c.y]; };
-    return { a: p(${BOX.x}, ${BOX.y}), b: p(${BOX.x + BOX.w}, ${BOX.y + BOX.h}), view: [r.x, r.y, r.right, r.bottom] }; })()`, 'main/index');
+  const at = await page.eval(`(() => { const v = Asc.editor.getDocumentRenderer(), r = document.querySelector('#id_viewer').getBoundingClientRect(), p = (x, y) => { const c = v.ConvertCoordsToCursor(x, y, ${index}); return [r.x + c.x, r.y + c.y]; };
+    return { a: p(${box.x}, ${box.y}), b: p(${box.x + box.w}, ${box.y + box.h}), view: [r.x, r.y, r.right, r.bottom] }; })()`, 'main/index');
   const [x1, y1] = at.a, [x2, y2] = at.b, [l, t, rr, bb] = at.view;
   if (x1 < l || y1 < t || x2 > rr || y2 > bb) throw new Error(`khung chữ nằm ngoài vùng nhìn thấy: ${JSON.stringify(at)}`);
   await page.drag(x1, y1, x2, y2);

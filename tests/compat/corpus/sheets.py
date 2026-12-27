@@ -111,8 +111,23 @@ class Sheet:
         self.note("links", [ref, target])
 
     def comment(self, ref, author, text):
-        self.notes.append((ref, author, text))
+        self.notes.append((ref, author, text, ""))
         self.note("comments", [ref, author, text])
+
+    def thread(self, ref, *said):
+        """Trao đổi nhiều lượt như Excel đời mới: ghi trong threadedComments, kèm một ghi chú thường cho chương trình đời cũ."""
+        first = ""
+        for author, text in said:
+            key = f"{{A0000001-0000-4000-8000-{len(self.threads) + 1:012}}}"
+            who = next((g for n, g in self.book.people if n == author), None)
+            if who is None:
+                who = f"{{B0000001-0000-4000-8000-{len(self.book.people) + 1:012}}}"
+                self.book.people.append((author, who))
+            self.threads.append((ref, who, key, first, text))
+            self.note("comments", [ref, author, text])
+            first = first or key
+        old = "[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel.\n\nComment:\n    " + "\nReply:\n    ".join(t for _, t in said)
+        self.notes.append((ref, f"tc={first}", old, first))
 
     def picture(self, data, ext, cell, w, h):
         self.pictures.append((data, ext, cell, w, h))
@@ -120,7 +135,7 @@ class Sheet:
 
     def chart(self, cell, w, h, kind, title, cats, series, refs, **how):
         self.charts.append((cell, w, h, chart(kind, title, cats, series, refs, **how) % ""))
-        self.note("charts", chart_answer(kind, title, series, how.get("second", ())))
+        self.note("charts", chart_answer(kind, title, cats, series, refs, how.get("second", ())))
 
 
 class Book:
@@ -315,10 +330,10 @@ class Book:
         return self.pkg.put(name, f'{HEAD}<xdr:wsDr xmlns:xdr="{XDR}" xmlns:a="{A}" xmlns:r="{O}" xmlns:pic="{PIC}">{body}</xdr:wsDr>', OFFICE + "drawing+xml")
 
     def _notes(self, i, s, me):
-        authors = list(dict.fromkeys(a for _, a, _ in s.notes))
-        body = "".join(f'<comment ref="{r}" authorId="{authors.index(a)}"><text><r><rPr><sz val="10"/><rFont val="Tahoma"/></rPr><t xml:space="preserve">{esc(t)}</t></r></text></comment>' for r, a, t in s.notes)
-        self.pkg.link(me, "comments", self.pkg.put(f"xl/comments{i}.xml", f'{HEAD}<comments {NS}><authors>{"".join(f"<author>{esc(a)}</author>" for a in authors)}</authors><commentList>{body}</commentList></comments>', SML + "comments+xml"))
-        shapes = "".join(f'<v:shape id="_x0000_s{1025 + k}" type="#_x0000_t202" style="position:absolute;margin-left:80pt;margin-top:5pt;width:160pt;height:60pt;z-index:{k + 1};visibility:hidden" fillcolor="#ffffe1" o:insetmode="auto"><v:fill color2="#ffffe1"/><v:textbox/><x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:AutoFill>False</x:AutoFill><x:Row>{at(r)[1] - 1}</x:Row><x:Column>{at(r)[0] - 1}</x:Column></x:ClientData></v:shape>' for k, (r, _, _) in enumerate(s.notes))
+        authors, mine = list(dict.fromkeys(a for _, a, _, _ in s.notes)), 'xmlns:xr="http://schemas.microsoft.com/office/spreadsheetml/2014/revision"'
+        body = "".join(f'<comment ref="{r}" authorId="{authors.index(a)}"' + (f' xr:uid="{g}"' if g else "") + f'><text><r><rPr><sz val="10"/><rFont val="Tahoma"/></rPr><t xml:space="preserve">{esc(t)}</t></r></text></comment>' for r, a, t, g in s.notes)
+        self.pkg.link(me, "comments", self.pkg.put(f"xl/comments{i}.xml", f'{HEAD}<comments {NS} {mine}><authors>{"".join(f"<author>{esc(a)}</author>" for a in authors)}</authors><commentList>{body}</commentList></comments>', SML + "comments+xml"))
+        shapes = "".join(f'<v:shape id="_x0000_s{1025 + k}" type="#_x0000_t202" style="position:absolute;margin-left:80pt;margin-top:5pt;width:160pt;height:60pt;z-index:{k + 1};visibility:hidden" fillcolor="#ffffe1" o:insetmode="auto"><v:fill color2="#ffffe1"/><v:textbox/><x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:AutoFill>False</x:AutoFill><x:Row>{at(r)[1] - 1}</x:Row><x:Column>{at(r)[0] - 1}</x:Column></x:ClientData></v:shape>' for k, (r, *_) in enumerate(s.notes))
         drawing = self.pkg.link(me, "vmlDrawing", self.pkg.put(f"xl/drawings/vmlDrawing{i}.vml", f'<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>{shapes}</xml>'))
         if s.threads:
             rows = "".join(f'<threadedComment ref="{r}" dT="2026-12-27T02:00:00.00" personId="{p}" id="{g}"{f" parentId={chr(34)}{parent}{chr(34)}" if parent else ""}><text>{esc(t)}</text></threadedComment>' for r, p, g, parent, t in s.threads)

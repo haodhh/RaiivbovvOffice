@@ -39,7 +39,8 @@ class Corpus(unittest.TestCase):
     def test_counts(self):
         count = {}
         for e in LISTED.values():
-            count.setdefault(e["kind"], []).append(e["origin"])
+            if "set" not in e:                                        # tệp phụ không được tráo vào 120 tệp chính
+                count.setdefault(e["kind"], []).append(e["origin"])
         self.assertEqual({k: len(v) for k, v in count.items()}, {"docx": 35, "xlsx": 40, "pptx": 20, "pdf": 25})
         self.assertTrue(all("real" in v and "generated" in v for v in count.values()))
         self.assertGreaterEqual(sum(e["critical"] for e in LISTED.values()), 30)

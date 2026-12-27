@@ -256,7 +256,7 @@ class Doc:
         n = self.next()
         part = self.pkg.put(f"word/charts/chart{n}.xml", chart(kind, title, cats, series, **how) % '<c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData>', OFFICE + "drawingml.chart+xml")
         self.pkg.link(part, "package", self.pkg.put(f"word/embeddings/chart{n}.xlsx", book))
-        self.note("charts", chart_answer(kind, title, series, how.get("second", ())))
+        self.note("charts", chart_answer(kind, title, cats, series, second=how.get("second", ())))
         inner = f'<wp:docPr id="{n}" name="Biểu đồ {n}"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="{self.pkg.link("word/document.xml", "chart", part)}"/></a:graphicData></a:graphic>'
         return R(f'<w:r><w:drawing>{self.anchor(inner, w, h, "", (0, 0))}</w:drawing></w:r>')
 

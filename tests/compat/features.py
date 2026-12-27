@@ -3,10 +3,14 @@
 """Đọc mọi đối tượng đáng giữ trong tài liệu bằng mã riêng, rồi so với đáp án.
 
     python tests/compat/features.py <tệp> [mật khẩu]           in những gì đọc được
-    python tests/compat/features.py <tệp> --answer <đáp án>    so, nêu từng chỗ khác; mã 1 khi có khác
+    python tests/compat/features.py <tệp> --answer <đáp án> [--after 1|2] [--json]    so, nêu từng chỗ khác; mã 1 khi có khác
+
+--after: tệp đã qua 1 hoặc 2 thao tác sửa ghi trong đáp án.
 
 Không nhờ bộ chuyển của bản đang thử và không dùng chung mã với trình tạo mẫu trong corpus/.
 """
+import copy
+import datetime
 import difflib
 import hashlib
 import json
@@ -75,7 +79,7 @@ def mm(twips):
 def chart(z, part):
     root = z.xml(part)
     title = root.find(f"{C}chart/{C}title")
-    plots, values = [], {}
+    plots, values, refs = [], {}, {}
     for p in root.find(f"{C}chart/{C}plotArea"):
         kind, names = p.tag.replace(C, ""), []
         for s in p.findall(C + "ser"):
@@ -83,12 +87,16 @@ def chart(z, part):
             names.append(name)
             points = {int(q.get("idx")): float(q.findtext(C + "v")) for q in s.iterfind(f"{C}val//{C}pt")}
             values[name] = [points[k] for k in sorted(points)]
+            refs[name] = simple("".join(f.text or "" for f in s.iterfind(f"{C}val//{C}f")))
         if names:
             plots.append([kind, names])
-    return {"title": "".join(t.text or "" for t in title.iter(A + "t")) if title is not None else "", "plots": plots, "values": values}
+    return {"title": "".join(t.text or "" for t in title.iter(A + "t")) if title is not None else "", "plots": plots, "values": values, "refs": refs}
 
 
 # Văn bản
+NO_DEFAULTS = {"font": "Times New Roman", "size": 10.0}               # Word dùng khi tệp không ghi mặc định
+
+
 class Word:
     def __init__(self, path):
         z = self.z = Zip(path)
@@ -97,11 +105,11 @@ class Word:
         self.body = self.root.find(W + "body")
         if self.body is None:
             raise Unreadable("không có thân văn bản")
-        self.styles, self.base = {}, {}
+        self.styles, self.base = {}, dict(NO_DEFAULTS)
         for part in z.of(self.home, "styles"):
             tree = z.xml(part)
             default = tree.find(f"{W}docDefaults/{W}rPrDefault/{W}rPr")
-            self.base = self.props(default)
+            self.base = {**NO_DEFAULTS, **self.props(default)}
             for s in tree.iter(W + "style"):
                 self.styles[s.get(W + "styleId")] = s
                 if s.get(W + "default") in ("1", "true") and s.get(W + "type") == "paragraph":
@@ -275,7 +283,7 @@ class Word:
             out["sections"].append([w, h, "landscape" if w > h else "portrait", [mm(m.get(W + k)) for k in ("top", "right", "bottom", "left")], int(c.get(W + "num", 1)) if c is not None else 1])
             if s.find(W + "pgBorders") is not None and len(s.find(W + "pgBorders")):
                 out["borders"] = True
-        seen = []
+        seen, inside = [], lambda tree: [p for p in tree.iter(W + "p") if p not in {q for b in tree.iter(W + "txbxContent") for q in b.iter(W + "p")}]  # noqa: E731
         for s in body.iter(W + "sectPr"):
             for where in ("header", "footer"):
                 for ref in s.findall(f"{W}{where}Reference"):
@@ -283,11 +291,12 @@ class Word:
                     if part in z.names and part not in seen:
                         seen.append(part)
                         tree = z.xml(part)
-                        out["heads"].append([where, ref.get(W + "type", "default"), [flat(self.text(p)) for p in tree.iter(W + "p")]])
+                        head = [where, ref.get(W + "type", "default"), [flat(self.text(p)) for p in inside(tree)]]
+                        if head not in out["heads"]:                  # mỗi phần có thể mang bản riêng của cùng một đầu trang
+                            out["heads"].append(head)
                         out["fields"] += self.fields(tree)
                         out.setdefault("watermarks", []).extend(t.get("string") for t in tree.iter(V + "textpath") if t.get("string"))
-                        for t in tree.iter(W + "txbxContent"):
-                            out.setdefault("watermarks", []).append(flat("".join(x.text or "" for x in t.iter(W + "t"))))
+                        out["watermarks"] += [t for t in dict.fromkeys(flat("".join(x.text or "" for x in b.iter(W + "t"))) for b in tree.iter(W + "txbxContent")) if t not in out["watermarks"]]
         for tree in settings:
             x = tree.find(W + "documentProtection")
             if x is not None and x.get(W + "enforcement") in ("1", "true"):
@@ -456,7 +465,7 @@ class Sheets:
         return v == "1" if kind == "b" else {"error": v} if kind == "e" else v if kind == "str" else float(v)
 
     def read(self):
-        z, out = self.z, {k: {} for k in ("cells", "formulas", "formats", "merged", "freeze", "hidden_rows", "hidden_cols", "outline", "filters", "rules", "limits", "links", "comments", "threads", "images", "charts", "tables", "sparklines", "pivots", "print", "breaks", "rich", "looks", "arrays", "size")}
+        z, out = self.z, {k: {} for k in ("cells", "formulas", "formats", "merged", "freeze", "hidden_rows", "hidden_cols", "outline", "filters", "rules", "limits", "links", "comments", "images", "charts", "tables", "sparklines", "pivots", "print", "breaks", "rich", "looks", "arrays", "size")}
         out.update(sheets=[], protected=[], names={}, external=[], sums={})
         wb = self.root
         out["date1904"] = (wb.find(S + "workbookPr") is not None and wb.find(S + "workbookPr").get("date1904") in ("1", "true"))
@@ -517,7 +526,7 @@ class Sheets:
             out["protected"].append(name)
         f = root.find(S + "autoFilter")
         put("filters", f.get("ref") if f is not None else "")
-        put("rules", [[c.get("sqref"), r.get("type")] for c in root.findall(S + "conditionalFormatting") for r in c.findall(S + "cfRule")] + [["".join(q.text or "" for q in c.iter(XM + "sqref")), r.get("type")] for c in root.iter(X14 + "conditionalFormatting") for r in c.findall(X14 + "cfRule") if r.get("type") in ("dataBar", "iconSet", "colorScale", "expression", "cellIs")])
+        put("rules", [[c.get("sqref"), r.get("type")] for c in root.findall(S + "conditionalFormatting") for r in c.findall(S + "cfRule")] + [["".join(q.text or "" for q in c.iter(XM + "sqref")), r.get("type")] for c in root.iter(X14 + "conditionalFormatting") for r in c.findall(X14 + "cfRule")])
         put("limits", [[d.get("sqref"), d.get("type"), simple(d.findtext(S + "formula1"))] for d in root.iter(S + "dataValidation")] + [["".join(q.text or "" for q in d.iter(XM + "sqref")), d.get("type"), simple("".join(q.text or "" for q in d.iterfind(f"{X14}formula1/{XM}f")))] for d in root.iter(X14 + "dataValidation")])
         put("links", [[h.get("ref"), links[h.get(R + "id")][1] if h.get(R + "id") in links else simple(h.get("location"))] for h in root.iter(S + "hyperlink")])
         put("breaks", [int(b.get("id")) for b in root.iterfind(f"{S}rowBreaks/{S}brk")])
@@ -535,8 +544,10 @@ class Sheets:
             tree = z.xml(p)
             who = [a.text or "" for a in tree.iter(S + "author")]
             notes += [[c.get("ref"), who[int(c.get("authorId"))], "".join(t.text or "" for t in c.iter(S + "t"))] for c in tree.iter(S + "comment")]
-        put("comments", notes)
-        put("threads", [[c.get("ref"), c.findtext(TC + "text")] for p in z.of(part, "threadedComment") for c in z.xml(p).iter(TC + "threadedComment")])
+        # Trao đổi đời mới kèm một ghi chú thường để chương trình đời cũ đọc; ô đã có trao đổi thì ghi chú đó chỉ là bản sao
+        people = {p.get("id"): p.get("displayName") for q in z.of(self.home, "person") for p in z.xml(q).iter(TC + "person")}
+        talks = [[c.get("ref"), people.get(c.get("personId"), "?"), (c.findtext(TC + "text") or "").strip()] for p in z.of(part, "threadedComment") for c in z.xml(p).iter(TC + "threadedComment")]
+        put("comments", sorted(talks + [[r, a, t.strip()] for r, a, t in notes if r not in {k[0] for k in talks}], key=lambda k: k[0]))
         images, charts = [], []
         for p in z.of(part, "drawing"):
             inner = z.links(p)
@@ -556,7 +567,7 @@ class Sheets:
             style = t.find(S + "tableStyleInfo")
             tables.append({"name": t.get("displayName"), "ref": t.get("ref"), "columns": [c.get("name") for c in t.iter(S + "tableColumn")], "style": style.get("name") if style is not None else "", "totals": int(t.get("totalsRowCount", 0))})
         put("tables", tables)
-        put("sparklines", [[g.get("type", "line"), k.findtext(XM + "sqref"), simple(k.findtext(XM + "f"))] for g in root.iter(X14 + "sparklineGroup") for k in g.iter(X14 + "sparkline")])
+        put("sparklines", [[g.get("type", "line"), k.findtext(XM + "sqref").replace("$", ""), simple(k.findtext(XM + "f"))] for g in root.iter(X14 + "sparklineGroup") for k in g.iter(X14 + "sparkline")])
         pivots = []
         for p in z.of(part, "pivotTable"):
             t = z.xml(p)
@@ -818,8 +829,8 @@ def read(path, password=""):
 
 # So với đáp án
 SUBSET = {"look", "langs", "tabs", "looks", "names", "cells", "formulas", "formats", "print", "rich", "size", "sums", "theme", "fields_pdf"}
-SKIP = {"unicode", "scanned", "password", "damaged", "shown"}          # dành cho bài khác: đổi mã, nhận dạng chữ, hiển thị trong ứng dụng
-ANY_ORDER = {"fields", "bookmarks", "alts", "protected", "options"}
+SKIP = {"unicode", "scanned", "password", "damaged", "shown", "named"}          # dành cho bài khác: đổi mã, nhận dạng chữ, hiển thị trong ứng dụng
+ANY_ORDER = {"heads", "fields", "bookmarks", "alts", "protected", "options"}
 
 
 def same(a, b):
@@ -851,8 +862,9 @@ def compare(want, got):
             a = {s: [[r[0], simple(r[1]) if "!" in r[1] else r[1]] for r in rows] for s, rows in a.items()}
         elif key == "sparklines":
             a = {s: [[k, d, simple(f)] for k, d, f in rows] for s, rows in a.items()}
-        elif key == "charts" and isinstance(a, dict):
-            a = {str(k): v for k, v in a.items()}
+        elif key == "charts":
+            tidy = lambda c: {**c, "refs": {n: simple(r) for n, r in c["refs"].items()}}  # noqa: E731
+            a = {str(k): [tidy(c) for c in v] for k, v in a.items()} if isinstance(a, dict) else [tidy(c) for c in a]
         elif key == "sums":
             out += [(f"sums {k}", v, s) for k, v in a.items() for s in [total(got, k)] if not same(v, s)]
             continue
@@ -881,7 +893,9 @@ def compare(want, got):
         elif isinstance(a, list) and isinstance(b, list):
             rows(key, a, b, out)
         elif isinstance(a, dict) and isinstance(b, dict):
-            for k in a.keys() | b.keys():
+            for k in sorted(a.keys() | b.keys()):
+                if key == "rules":                                    # thứ tự ghi không quan trọng, mức ưu tiên nằm trong từng quy tắc
+                    a, b = ({s: sorted(v) for s, v in x.items()} for x in (a, b))
                 if isinstance(a.get(k), list) and isinstance(b.get(k), list):
                     rows(f"{key} {k}", a[k], b[k], out)
                 elif not same(a.get(k), b.get(k)):
@@ -889,6 +903,56 @@ def compare(want, got):
         elif not same(a, b):
             out.append((key, a, b))
     return out
+
+
+def typed(text):
+    """Giá trị mà ô nhận khi gõ chuỗi này."""
+    day = re.fullmatch(r"(\d\d)/(\d\d)/(\d{4})", text)
+    if day:
+        return (datetime.date(int(day[3]), int(day[2]), int(day[1])) - datetime.date(1899, 12, 30)).days
+    try:
+        return float(re.sub(r"^(-?\d+),(\d+)$", r"\1.\2", text))         # người Việt gõ dấu phẩy thập phân
+    except ValueError:
+        return text
+
+
+def after(keep, step, kind, times):
+    """Đáp án sau khi làm times thao tác sửa. Trả về (đáp án mới, chữ thêm vào trang PDF)."""
+    keep, added = copy.deepcopy(keep), {}
+    for _ in range(times):
+        if not step:
+            break
+        if kind == "docx":
+            i = next(i for i, t in enumerate(keep["text"]) if isinstance(t, str) and flat(t) == flat(step["after"]))
+            keep["text"][i] = flat(keep["text"][i] + step["type"])
+        elif kind == "pptx":
+            last = keep["named"][str(step["slide"])][step["shape"]]
+            rows = keep["slides"][step["slide"] - 1]
+            rows[len(rows) - 1 - rows[::-1].index(last)] = last + step["type"]
+            keep["named"][str(step["slide"])][step["shape"]] = last + step["type"]
+        elif kind == "xlsx":
+            expect = {k if "!" in k else f"{step['sheet']}!{k}": v for k, v in step["expect"].items() if k != "sums"}
+            # Công thức khác có thể đổi theo mà đáp án không nêu: chỉ so công thức, không so giá trị
+            for sheet, rows in keep["formulas"].items():
+                for ref in rows:
+                    if f"{sheet}!{ref}" not in expect:
+                        keep["cells"][sheet].pop(ref, None)
+            for k, v in {f"{step['sheet']}!{step['cell']}": typed(step["type"]), **expect}.items():
+                sheet, ref = k.rsplit("!", 1)
+                keep["cells"][sheet][ref] = v
+            keep["sums"] = {**keep.get("sums", {}), **step["expect"].get("sums", {})}
+            for charts in keep.get("charts", {}).values():
+                for c in charts:
+                    for name, ref in c["refs"].items():
+                        sheet, area = ref.replace("'", "").replace("$", "").split("!")
+                        col, first, end = re.fullmatch(r"([A-Z]+)(\d+):[A-Z]+(\d+)", area).groups()
+                        c["values"][name] = [keep["cells"][sheet].get(f"{col}{r}", v) for r, v in zip(range(int(first), int(end) + 1), c["values"][name])]
+        elif kind == "pdf" and "page" in step:
+            added.setdefault(step["page"], []).append(step["type"])
+        elif kind == "pdf":
+            keep["fields"][step["field"]] = step["type"]
+        step = step.get("then")
+    return keep, added
 
 
 def deep(where, a, b, out):
@@ -910,6 +974,15 @@ def rows(where, a, b, out):
             out.append((f"{where} [{i1 + 1}]", a[i1:i2], b[j1:j2]))
 
 
+def take(pages, n, text):
+    """Bỏ chữ vừa gõ ra khỏi trang, để phần còn lại so được với bản gốc. Trả về có thấy chữ đó không."""
+    joined = flat(" ".join(pages[n - 1])) if n <= len(pages) else ""
+    if text not in joined:
+        return False
+    pages[n - 1] = [joined.replace(text, "", 1)]
+    return True
+
+
 def total(got, area):
     sheet, ref = area.split("!")
     col, first, last = re.fullmatch(r"([A-Z]+)(\d+):[A-Z]+(\d+)", ref).groups()
@@ -929,9 +1002,15 @@ def main(argv):
         print(__doc__)
         return 2
     try:
-        if len(argv) == 3 and argv[1] == "--answer":
-            want = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
-            found = compare(want["keep"], read(argv[0], want["keep"].get("password", {}).get("open", "")))
+        if len(argv) in (3, 5, 6) and argv[1] == "--answer" and argv[3:4] in ([], ["--after"]):
+            want, times = json.loads(Path(argv[2]).read_text(encoding="utf-8")), int(argv[4]) if len(argv) > 4 else 0
+            keep, added = after(want["keep"], want["edit"], Path(argv[0]).suffix[1:].lower(), times)
+            got = read(argv[0], want["keep"].get("password", {}).get("open", ""))
+            lost = [(f"trang {n}: chữ vừa gõ", t, None) for n, rows in added.items() for t in rows if not take(got["pages"], n, t)]
+            found = lost + compare(keep, got)
+            if argv[-1] == "--json":
+                print(json.dumps([[w, a, b] for w, a, b in found], ensure_ascii=False))
+                return 1 if found else 0
             for where, a, b in found:
                 print(f"{where}: cần {show(a)}, thấy {show(b)}")
             print(f"{len(found)} chỗ khác")

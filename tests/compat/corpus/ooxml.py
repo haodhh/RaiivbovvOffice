@@ -153,6 +153,12 @@ def theme(name="Raii", major="Arial", minor="Arial", colors=()):
             f'<a:effectStyleLst>{"<a:effectStyle><a:effectLst/></a:effectStyle>" * 3}</a:effectStyleLst><a:bgFillStyleLst>{fill * 3}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>')
 
 
+def places(cats, series, refs=None):
+    """(vùng nhãn, [vùng tên], [vùng giá trị]); mặc định là trang Sheet1 của bảng tính nhúng."""
+    n = len(cats) + 1
+    return refs or (f"Sheet1!$A$2:$A${n}", [f"Sheet1!${chr(66 + k)}$1" for k in range(len(series))], [f"Sheet1!${chr(66 + k)}$2:${chr(66 + k)}${n}" for k in range(len(series))])
+
+
 def chart(kind, title, cats, series, refs=None, second=(), fmt="General"):
     """XML của một biểu đồ. kind: bar, line, pie, area. series: [(tên, [giá trị])]. refs: (vùng nhãn, [vùng tên], [vùng giá trị]). second: số thứ tự các chuỗi vẽ đường ở trục phụ."""
     def cache(tag, values, ref, number):
@@ -163,7 +169,7 @@ def chart(kind, title, cats, series, refs=None, second=(), fmt="General"):
 
     def one(i):
         name, values = series[i]
-        ref = refs or ("Sheet1!$A$2:$A$%d" % (len(cats) + 1), ["Sheet1!$%s$1" % chr(66 + k) for k in range(len(series))], ["Sheet1!$%s$2:$%s$%d" % (chr(66 + k), chr(66 + k), len(cats) + 1) for k in range(len(series))])
+        ref = places(cats, series, refs)
         text = f'<c:tx><c:strRef><c:f>{esc(ref[1][i])}</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>{esc(name)}</c:v></c:pt></c:strCache></c:strRef></c:tx>'
         return f'<c:ser><c:idx val="{i}"/><c:order val="{i}"/>{text}{cache("cat", cats, ref[0], False)}{cache("val", values, ref[2][i], True)}</c:ser>'
     first = [i for i in range(len(series)) if i not in second]
@@ -186,8 +192,8 @@ def chart(kind, title, cats, series, refs=None, second=(), fmt="General"):
             '<c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>%s</c:chartSpace>')
 
 
-def chart_answer(kind, title, series, second=()):
+def chart_answer(kind, title, cats, series, refs=None, second=()):
     out = [[{"bar": "barChart", "line": "lineChart", "pie": "pieChart", "area": "areaChart"}[kind], [series[i][0] for i in range(len(series)) if i not in second]]]
     if second:
         out.append(["lineChart", [series[i][0] for i in second]])
-    return {"title": title, "plots": out, "values": {name: [float(v) for v in values] for name, values in series}}
+    return {"title": title, "plots": out, "values": {name: [float(v) for v in values] for name, values in series}, "refs": {name: ref for (name, _), ref in zip(series, places(cats, series, refs)[2])}}

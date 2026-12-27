@@ -383,7 +383,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
    "sha256": "1c6aeeed8b43bec743ffd3d0b86f603b401fe3e05f5ed93cf55eebfb77d13a75",
-   "answer_sha256": "9cb596214d572ebe77f1057bef42753bd296d4b3ce96fb83db588ea991105d5f"
+   "answer_sha256": "849c7c6a4455659e0982ea85576e04386066549f09c2a80239a108de5bfd545e"
   },
   {
    "id": "DOCX-25",
@@ -533,7 +533,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "62bd82dddf503023d140237b54f5100f9153f4f5b81bb6ca41774c30239952a1",
-   "answer_sha256": "045979920ae02d1e28a94019455e320882ec94499d10de8613b916ef11298eec"
+   "answer_sha256": "86b890971dbd22e1391351ab0ab84b7f90cbef079fdc4678a4361fdd356f5fd2"
   },
   {
    "id": "XLSX-02",
@@ -661,7 +661,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "9882faa6d4ae38035b25417ef44853fb07afb147a9f2095ddc25e339d3d9e181",
-   "answer_sha256": "f50920b153172c68e303a9704016cd278e8c4f7b55348f517f20075b49701439"
+   "answer_sha256": "b207d91d0addf44ab7eef3df5063e10a668bfc12d84fc4e6cbd7f67f5869d457"
   },
   {
    "id": "XLSX-10",
@@ -724,8 +724,8 @@
     "Times New Roman"
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
-   "sha256": "3abbb7a2e583351519f72ee37548a661cd4f140774de499518eecc4b41f99829",
-   "answer_sha256": "95f52de0e3786a11944b5e8c6a7a2b14d7909c51cafd99004c70ad28cc658d35"
+   "sha256": "be37768adf308a455295083c9a2a41763741b1c82946c7823d62779ee065a9fc",
+   "answer_sha256": "854ea17ae304f5501c29389c2a15edb47ddb95abfe9f4cd2dafb36d8cb49cb85"
   },
   {
    "id": "XLSX-14",
@@ -741,7 +741,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "9208b24aa6dc69ca47769356b6fab7e34a6af58f05fe335b8da28b35f8a2f94b",
-   "answer_sha256": "6bccd31f4b5cda0dac3a73c9dac35cb18e01ad6a5cdb436d062c81f931001f00"
+   "answer_sha256": "47bfb19ab734fec60110e47c1a4ccfea011851e4fd3f1801555ada9e84306cf8"
   },
   {
    "id": "XLSX-15",
@@ -789,7 +789,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "3d13c6eb8f93e9ea8884463f81463090f8fa0fc00a92d9fdcda9297c80de4c62",
-   "answer_sha256": "160fb34d2e4f746c84da9cbce3027776234cbebe63748b87672bb64225bb5e97"
+   "answer_sha256": "d2ef3f872bd31bc50decb8be2167c651393e65305f940289b84a9069ed889ac0"
   },
   {
    "id": "XLSX-18",
@@ -837,7 +837,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "6db0512b1088150d8938104660b2bbf233d0533979c0973dfdc308d48daf1821",
-   "answer_sha256": "862e7f3e89ebd328394ec7e278d4f311d428998b38b3ad76400cf5766faaf3d9"
+   "answer_sha256": "4baeb8e3819657e0648ae910fcb51442550bce4a59a0a0daf111919ce56568b2"
   },
   {
    "id": "XLSX-21",
@@ -884,8 +884,8 @@
     "Times New Roman"
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
-   "sha256": "9eca412758fb6f8bc89362049ab45fd7917e58741ad08aaaf8558ec98852a65f",
-   "answer_sha256": "b780cb5f07573c1af6e070c243ad8e5e07514e6f42b32dad8396fef40d7878c7"
+   "sha256": "9de25da2d2f36e19d6ae9e4e1710a07e6c8b2879d756b819a2e95bab3f6b6e3a",
+   "answer_sha256": "ec92efb738eb51a69c84cc5fb2da6703cde31ce1d2b4e30d58375beaff9a47f7"
   },
   {
    "id": "XLSX-24",
@@ -1061,7 +1061,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "dae16e93107fe1d0f8b0218ddffec15dc28f6b96a57f453c591528f7a4a2e3f4",
-   "answer_sha256": "fa03d1d84804300546fe29495b7abacfcd48729530e795b2bfc484e9297751cb"
+   "answer_sha256": "40a4eae7cd78c9811251aaed47ebf1a9b0124a71cd4b7fd95cc34a5fbef67a99"
   },
   {
    "id": "XLSX-35",
@@ -1131,7 +1131,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "99754117a7d5dfe218cfc2d8068944a712cb80314f21e09518b73f8bbaa045c8",
-   "answer_sha256": "2da96578f6d3f1965e157d3a37aee7c5ad81aaa3c1170faae162eaca86e6430c"
+   "answer_sha256": "93687a0cd9459e6b1929fc4ac83fd61d73378fcf47b99f4c1f3984ba11333b68"
   },
   {
    "id": "PPTX-02",
@@ -1147,7 +1147,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "1be3eeedbf7c3d88f57056c35898f4c21594de95796c677c390f63753ff7ea3e",
-   "answer_sha256": "62606f4c5bf2b794fdcbe6cf6b3fa9fcee748cb319aa255e2dd69365536ffd8a"
+   "answer_sha256": "b12a269cd17c0cc0840cfe1a3bf5fad00b191f1bd0fe9cace7a7386dbe1b8290"
   },
   {
    "id": "PPTX-03",
@@ -1163,7 +1163,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "2cf92aa68a7e296a7b69f0ba3994e0018e575440a2d775d9c0e108d720d210c0",
-   "answer_sha256": "fd8814440776dd16875602203d093d2610ad72a90ca0d8cc4ea4814cf93d9cff"
+   "answer_sha256": "6e0b6f0a4c0d8a523bffc81a5c0df7e8c9e99661e49a6d9842d93b524c4c0326"
   },
   {
    "id": "PPTX-04",
@@ -1179,7 +1179,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "33660f68a85257729084abadfa134db44bf65a5aaba626cfc667ea04c97db4a3",
-   "answer_sha256": "01b92a6dcadff644b5574303c9c464571edc886b907acddbebcfa80b812b18fc"
+   "answer_sha256": "fb89656740035dc8da93b75199f6b163913abbe0cdcdd5648ae96562ae910dbe"
   },
   {
    "id": "PPTX-05",
@@ -1195,7 +1195,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "6778c4da361b853dfb959ab9a2de15a7629072348d53ed2ccd0b8603b09fbc6e",
-   "answer_sha256": "c2ad759266d4bdd28c94ba63989067075219e4eeb2dad08d1dbe642d9dbb0dde"
+   "answer_sha256": "47196d2e7a84b87d05bc01a28ba4f679b55400a8bf4d21d912965f2804f72047"
   },
   {
    "id": "PPTX-06",
@@ -1211,7 +1211,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "add06674bd8018d79fea1fc03a38f79a9ed26808b6ec1280827fcaa437c5be11",
-   "answer_sha256": "6b8611349defa309a3314d55368a62cb9f4ed06d4397319863c241b3ce6ba751"
+   "answer_sha256": "d1f1d1af4ddf55e9bc35ba5c9478c2c96dedf22167cd01afa28c97b3245788f9"
   },
   {
    "id": "PPTX-07",
@@ -1227,7 +1227,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "d864edd4cd2ed3b0d90c33bc873417e02c15605e64b4e0e27851606bab9af745",
-   "answer_sha256": "bd513501d2d264a8d4479b083a34865399457eb29d477dbffac36d3f7a33b301"
+   "answer_sha256": "a1b90b58732f3437dbe2899676dbeb58a79aeea8b9f96bb53ba0ca5b6777f73e"
   },
   {
    "id": "PPTX-08",
@@ -1243,7 +1243,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "834787997b0d54bfb3da63e174d2d1d7d27a20ccb85bf61bf41ecbe32e721b8f",
-   "answer_sha256": "34fe4c6ad5e40905d95701ba497af0c38c94448c1bc92ec02c547d62621835a2"
+   "answer_sha256": "6072d6cd8080a5ee781cb3330199a35fba937b2e539a738c2e236968b3271801"
   },
   {
    "id": "PPTX-09",
@@ -1259,7 +1259,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "c7804fa7da71b57c84da3165e9c4bae8c0699778a6916a4a80cfcaf8f26faa4b",
-   "answer_sha256": "05e76183de0eb34dbc1763b4070039a1540ce2e201147660afe143c3bd98ec38"
+   "answer_sha256": "2c4dbad247b2b588c09d23a4c97f41934e6dc2dd99c2307e5a91e76df042638e"
   },
   {
    "id": "PPTX-10",
@@ -1275,7 +1275,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "7c20da53b2ec5cb9542a4f8352d1b6232ee91b6a5e74ecd151b4d4c88121d477",
-   "answer_sha256": "9f287abbda690b753edbc99eea8585b3c644ccc6f57cecac3e75a7e5962a7833"
+   "answer_sha256": "73bba1d27a3bdddf089adca094e8c5bab5ba139c5079aa20e0c45199542751c9"
   },
   {
    "id": "PPTX-11",
@@ -1291,7 +1291,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "b598f72b4990aa811380d4d4d199326a0070442958396bdd3b3de7771db8e77b",
-   "answer_sha256": "a59884025cd91db01e35100b88911a6afafe7592d735f6ac4cd75b7e3d92716f"
+   "answer_sha256": "ecfcd909121e589ee1ec783d37750cd804e67868ee2f7ffc4c7b5ff04f333044"
   },
   {
    "id": "PPTX-12",
@@ -1307,7 +1307,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "f4a64cb20527dbf95b2d0b59415199002a311deee4048686cca0a71f4a3a0585",
-   "answer_sha256": "755727eb90738d506cfbf5cb9916b3728045a25c1b8fe32e5bdbf4d25fc964b7"
+   "answer_sha256": "0d8bfb2326946db41cf80d5d7aa5a0b90cac5f0548b3c9d04c9d2d700f7dd812"
   },
   {
    "id": "PPTX-13",
@@ -1323,7 +1323,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "08553347733dce2f879f6e97b4650c5210fdbf2814b4f1338e7e4e3b083f24d5",
-   "answer_sha256": "613102e0b5bfc9de6b7a912d922d82d94f9002c090db05877eb9b4211bf6a78d"
+   "answer_sha256": "17f3df152778cc3899eb723fd3ecbe60bfb56844a944dfdc881ca641ecaa471d"
   },
   {
    "id": "PPTX-14",
@@ -1339,7 +1339,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "0940a39137693b440e7c248ec343a3cff619655e144f5d796f099a03d3826dea",
-   "answer_sha256": "95ac2ab0b25ad8d5f989889b1670c81e44b852d4d3f70aa5c88dc40c7dc7dae3"
+   "answer_sha256": "cb6031228f6e886560c730d59b9ef8cf147655cca06df169082a59a7366fd997"
   },
   {
    "id": "PPTX-15",
@@ -1355,7 +1355,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "c4934f84095c3dee308e0c3486ab9364d3307faca86f173e511f0728b0a123b8",
-   "answer_sha256": "d67b2008d4e08ffe308b541b37f6c1c9a7f01e7e4ed4a7261b5521f59ef02db8"
+   "answer_sha256": "664558d453b791ce78ad3b04ec2890f8b384c9387da137cad9b695ebbf38d886"
   },
   {
    "id": "PPTX-16",
@@ -1371,7 +1371,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
    "sha256": "27290c2aaf968559745415755c373763bc9dc106311027ce75b9887a0545c7b6",
-   "answer_sha256": "ff2b05ddb78c85b196f7b1860b165b168791a242cd1c6558d2391429d60f60f6"
+   "answer_sha256": "78ee8558a4166f149f75c11dc4d4ac8ef734d92a78f039310d44b7898326d4ff"
   },
   {
    "id": "PPTX-17",
@@ -1535,7 +1535,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
    "sha256": "549a73e39560964301951630349b5b86ba399864e034eaef5348a145c0f3ce82",
-   "answer_sha256": "dd8c091ed7b93817b4c463609fd06658708d788f140578c3f2a839c8b440053c"
+   "answer_sha256": "16194370c7d3f0536d49f2605d9dd81951c7350c994b373564fb441c23abb722"
   },
   {
    "id": "PDF-09",
@@ -1780,6 +1780,74 @@
    "origin": "real",
    "rights": "",
    "sha256": null
+  },
+  {
+   "set": "extra",
+   "id": "PHU-PDF-01",
+   "file": "phu-pdf-01-sai-dia-chi.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "đối tượng trong luồng, địa chỉ bảng tra sai",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "7816bd7b3e98b24d89f1d4ac911c3b3950072feac9c3812d63fcea66eb0370bb",
+   "answer_sha256": "ee8ac5e735dbe9c3a02fe3f94a0dd9aba2207b4f2bd385fc99affcb97c7ba80b"
+  },
+  {
+   "set": "extra",
+   "id": "PHU-PDF-02",
+   "file": "phu-pdf-02-kieu-word.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "bảng tra lai như Word xuất ra",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "67725492aa4233bbc7a0d7e00a5017b3292e21424af58c4c258806483549a310",
+   "answer_sha256": "f5675eca90174bf689c112e543794dc711b1b390db945674f034c42ffbc3ff42"
+  },
+  {
+   "set": "extra",
+   "id": "PHU-PDF-03",
+   "file": "phu-pdf-03-rac-o-dau.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "byte lạ trước %PDF",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "dbb2555f43c12c78837bff82d97f21ef83d9a021af40685190f099d1ddcf150b",
+   "answer_sha256": "97bcb113b2ee355c4b10667ebccb03c06f03e235fccb655206dda5cf285e835e"
+  },
+  {
+   "set": "extra",
+   "id": "PHU-PDF-04",
+   "file": "phu-pdf-04-cay-trang-long.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "cây trang hai tầng, thuộc tính thừa hưởng",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "6e42aa23195bbfbbefc753da685848b2fccabe3d556799c4e861e09e652d373b",
+   "answer_sha256": "4424ca5019ccbfdb0eef14438d695afa245c6dcc8d1f897ae62e3991212c2e79"
   }
  ]
 }
