@@ -36,7 +36,7 @@ class Broken(Exception):
 
 
 def plan(suite, profile, only=(), method=None):
-    """Danh mục của một lượt: mã -> {need, title, skip, total, issue}.
+    """Danh mục của một lượt: mã -> {need, title, skip, total, most, issue}.
 
     need: must phải đạt; if-present bỏ được khi máy thiếu, có chạy thì phải đạt; known đã biết là sai, ghi lại và
     dẫn tới việc đang theo dõi; skip không thuộc lượt này.
@@ -144,12 +144,12 @@ def plan(suite, profile, only=(), method=None):
         most = CATALOG["recover_seconds"]
         add("recover.list", "tắt ngang với năm tài liệu đang mở: danh sách khôi phục có đủ năm")
         for kind in KINDS:
-            add(f"recover.{kind}", f"khôi phục {kind} đang sửa dở: mất không quá {most} giây", kind=kind, total=most)
-        add("recover.new", f"khôi phục tài liệu mới chưa đặt tên: mất không quá {most} giây", total=most)
-        add("recover.long", f"gõ liền {most + 15} giây không nghỉ rồi tắt ngang: mất không quá {most} giây", total=most)
+            add(f"recover.{kind}", f"khôi phục {kind} đang sửa dở: mất không quá {most} giây", kind=kind, most=most)
+        add("recover.new", f"khôi phục tài liệu mới chưa đặt tên: mất không quá {most} giây", most=most)
+        add("recover.long", f"gõ liền {most + 15} giây không nghỉ rồi tắt ngang: mất không quá {most} giây", most=most)
         steady = CATALOG["recover_steady"]
         for kind in KINDS[1:]:
-            add(f"recover.steady.{kind}", f"gõ liền {steady['typing']} giây vào {kind} rồi tắt ngang: mất không quá {steady['lost']} giây", kind=kind, total=steady["lost"])
+            add(f"recover.steady.{kind}", f"gõ liền {steady['typing']} giây vào {kind} rồi tắt ngang: mất không quá {steady['lost']} giây", kind=kind, most=steady["lost"])
         add("recover.original", "tệp gốc giữ nguyên từng byte cho tới khi người dùng lưu")
         add("recover.done", "tài liệu đã khôi phục và lưu thì rời danh sách")
         add("recover.own", "mở tài liệu khi còn bản nháp cũ của tài liệu khác: không bao giờ nhận nhầm bản nháp đó")
@@ -224,6 +224,9 @@ def judge(data):
         total = item.get("total")
         if c["status"] == "PASS" and total is not None and (c.get("expected"), c.get("actual")) != (total, total):
             c.update(status="BLOCKED", reason=f"ghi là đạt nhưng số đếm không phải {total}/{total}")
+        most, actual = item.get("most"), c.get("actual")
+        if c["status"] == "PASS" and most is not None and not (c.get("expected") == most and isinstance(actual, (int, float)) and 0 <= actual <= most):
+            c.update(status="BLOCKED", reason=f"ghi là đạt nhưng số đo {actual} không nằm trong mức {most}")
         if item["need"] == "skip" and c["status"] != "SKIP":
             raise Broken(f"{key} không thuộc lượt này mà vẫn có kết quả")
         need = item["need"]

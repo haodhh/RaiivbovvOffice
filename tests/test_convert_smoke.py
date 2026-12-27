@@ -240,14 +240,15 @@ class Formulas(unittest.TestCase):
 
 
 class Judge(unittest.TestCase):
-    def book(self, profile="smoke", only=(), method=None, drop=(), **changes):
+    def book(self, profile="smoke", only=(), method=None, drop=(), suite="app", **changes):
         cases = []
-        for key, item in report.plan("app", profile, only, method).items():
+        for key, item in report.plan(suite, profile, only, method).items():
             if item["need"] == "skip" or key in drop:
                 continue
-            total = item.get("total")
-            cases.append({"id": key, "status": "PASS", **({"expected": total, "actual": total} if total else {}), **changes.get(key.replace(".", "_"), {})})
-        return {"schema": 1, "suite": "app", "profile": profile, "only": list(only), "method": method, "finished": "x", "cases": cases}
+            total, most = item.get("total"), item.get("most")
+            count = {"expected": total, "actual": total} if total else {"expected": most, "actual": most / 4} if most else {}
+            cases.append({"id": key, "status": "PASS", **count, **changes.get(key.replace(".", "_"), {})})
+        return {"schema": 1, "suite": suite, "profile": profile, "only": list(only), "method": method, "finished": "x", "cases": cases}
 
     def test_everything_passes(self):
         done, code = report.judge(self.book("qualification"))
@@ -271,6 +272,15 @@ class Judge(unittest.TestCase):
     def test_count_must_match_the_catalog(self):
         for change in ({"actual": 19}, {"expected": 0, "actual": 0}, {"expected": None, "actual": None}):
             self.assertEqual(report.judge(self.book(app_type_telex_docx=change))[1], 3)
+
+    def test_seconds_lost_have_an_upper_limit(self):
+        most = {k: i["most"] for k, i in report.plan("recover", "smoke").items() if "most" in i}
+        self.assertEqual((most["recover.docx"], most["recover.steady.pdf"]), (report.CATALOG["recover_seconds"], report.CATALOG["recover_steady"]["lost"]))
+        self.assertEqual(report.judge(self.book(suite="recover"))[1], 0)
+        for change in ({"actual": 0}, {"actual": most["recover.steady.pdf"]}):
+            self.assertEqual(report.judge(self.book(suite="recover", recover_steady_pdf=change))[1], 0, change)
+        for change in ({"actual": most["recover.steady.pdf"] + 0.1}, {"actual": None}, {"actual": -1}, {"expected": 60}):
+            self.assertEqual(report.judge(self.book(suite="recover", recover_steady_pdf=change))[1], 3, change)
 
     def test_changed_dash_is_shown_but_tracked_elsewhere(self):
         done, code = report.judge(self.book(app_dash_telex_pptx={"status": "FAIL", "reason": "- thành –"}))
