@@ -115,6 +115,7 @@ def plan(suite, profile, only=(), method=None):
                 # Ổ đĩa thử cần quyền quản trị, nên chỉ hồ sơ nghiệm thu mới bắt buộc
                 add(f"save.{fault}.{kind}", f"{what}, {kind}, {times} lượt: còn trọn bản cũ hoặc bản mới, ứng dụng nói đúng", need="if-present" if rare and profile != "qualification" else "must", kind=kind, fault=fault, total=times)
         add("save.closing", "lưu hỏng khi đang đóng: tài liệu ở lại và còn báo chưa lưu")
+        add("save.changed", "tệp bị nơi khác sửa trong lúc ổ vắng mặt: báo trước, giữ cả hai bản", need="must" if profile == "qualification" else "if-present")
         add("save.close", "đóng bằng nút X, không sót tiến trình")
         return out
 

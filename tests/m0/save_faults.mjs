@@ -14,7 +14,7 @@ catch (e) { console.log(e.message); process.exit(2); }
 
 const t = realTools(o), sleep = ms => new Promise(r => setTimeout(r, ms)), user = run('whoami', [], { ms: 30000 }).out.trim();
 const STATE = `(() => { const shown = [...document.querySelectorAll('.asc-window')].filter(e => e.getClientRects().length && e.querySelector('.dlg-btn, button[result]')), a = Asc.editor;
-  return { modified: !!(a.isDocumentModified ? a.isDocumentModified() : a.asc_isDocumentModified()), busy: a.canSave === false, alert: shown.map(e => e.innerText.replace(/\\s+/g, ' ').trim().slice(0, 200)).join(' | ') }; })()`;
+  return { modified: !!(a.isDocumentModified ? a.isDocumentModified() : a.asc_isDocumentModified()), busy: a.canSave === false || a.isLongAction(), alert: shown.map(e => e.innerText.replace(/\\s+/g, ' ').trim().slice(0, 200)).join(' | ') }; })()`;
 let faults;
 process.exitCode = await runSave(o, {
   ...t, sleep,
@@ -63,6 +63,22 @@ process.exitCode = await runSave(o, {
           if (i > 50) throw new Error('không thấy hộp hỏi trước khi đóng');
           await sleep(200);
         }
+      },
+      // Ứng dụng báo tệp đã bị nơi khác sửa rồi mở hộp Lưu: bấm OK, nhận tên nó đề nghị. Không có thông báo nào thì trả về null
+      async aside() {
+        const save = x => /^&?(Lưu|Save|Uložit)$/.test(x), ok = x => /^&?OK$/.test(x);
+        const wait = async (test, turns) => { for (let i = 0; i < turns; i++) { const d = (await t.desk().ask({ do: 'dialogs' })).dialogs.find(test); if (d) return d; await sleep(200); } };
+        const box = await wait(d => d.texts.some(ok) && !d.texts.some(save), 40);
+        if (!box) return null;
+        await t.desk().ask({ do: 'shot', handle: box.handle, file: `${o.out}/dung-chung-bao.png` }).catch(() => {});
+        await t.desk().ask({ do: 'answer', text: box.texts.find(ok).replace('&', '') });
+        const dialog = await wait(d => d.texts.some(save), 40);
+        if (!dialog) return { offered: '' };
+        await t.desk().ask({ do: 'shot', handle: dialog.handle, file: `${o.out}/dung-chung-luu.png` }).catch(() => {});
+        const offered = dialog.texts.find(x => /\.docx$/i.test(x)) || '';
+        await t.desk().ask({ do: 'answer', text: dialog.texts.find(save).replace('&', '') });
+        await sleep(800);
+        return { offered };
       },
       shot: file => page.shot(file).catch(() => {}),
       async close() { try { await closeFile(page); } finally { page.close(); } },

@@ -1,0 +1,39 @@
+diff --git a/win-linux/langs/en.ts b/win-linux/langs/en.ts
+index 120b143..006b5dc 100644
+--- a/win-linux/langs/en.ts
++++ b/win-linux/langs/en.ts
+@@ -196,6 +196,11 @@
+         <source>Some data will lost.&lt;br&gt;Continue?</source>
+         <translation>If you continue saving in this format all features except the text will be lost.&lt;br&gt;Are you sure you want to continue?</translation>
+     </message>
++    <message>
++        <location filename="../src/ceditortools.cpp" line="544"/>
++        <source>This file was changed by someone else or by another program after you opened it.&lt;br&gt;Save your version under another name to keep both.</source>
++        <translation>This file was changed by someone else or by another program after you opened it.&lt;br&gt;Save your version under another name to keep both.</translation>
++    </message>
+ </context>
+ <context>
+     <name>CFileDialogWrapper</name>
+diff --git a/win-linux/src/ceditortools.cpp b/win-linux/src/ceditortools.cpp
+index a14a434..2e2186a 100644
+--- a/win-linux/src/ceditortools.cpp
++++ b/win-linux/src/ceditortools.cpp
+@@ -538,6 +538,18 @@ namespace CEditorTools
+                     _keep_path = true;
+ 
+             ParentHandle _parent = AscAppManager::windowHandleFromId(event->m_nSenderId);
++            if ( pData->get_ChangedElsewhere() ) {
++                CMessage::showMessage(_parent,
++                                QCoreApplication::translate("CEditorWindow", "This file was changed by someone else or by another program after you opened it.<br>Save your version under another name to keep both."),
++                                MsgType::MSG_WARN, MsgBtns::mbOk);
++
++                // Offer a free name. Taking the old one again is still possible, Windows asks before replacing it
++                const QString _base = info.absolutePath() + "/" + info.completeBaseName(),
++                        _ext = info.suffix().isEmpty() ? QString() : "." + info.suffix();
++                for ( int i = 2; QFileInfo::exists(_full_path); i++ )
++                    _full_path = QString("%1 (%2)%3").arg(_base, QString::number(i), _ext);
++            }
++
+             CFileDialogWrapper dlg(_parent);
+             dlg.setFormats(pData->get_SupportFormats());
+ 

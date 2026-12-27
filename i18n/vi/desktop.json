@@ -69,5 +69,6 @@
  "Do not show this message again": "Không hiện lại thông báo này",
  "Do you want to make %1 your default application for extension: %2?": "Bạn có muốn mặc định mở tệp %2 bằng %1 không?",
  "Do you want to make %1 your default application for all supported extensions?": "Bạn có muốn mặc định mở mọi loại tệp được hỗ trợ bằng %1 không?",
- "Unable to open print dialog:<br>%1": "Không mở được hộp thoại in:<br>%1"
+ "Unable to open print dialog:<br>%1": "Không mở được hộp thoại in:<br>%1",
+ "This file was changed by someone else or by another program after you opened it.<br>Save your version under another name to keep both.": "Tệp này đã bị người khác hoặc chương trình khác sửa sau khi bạn mở nó.<br>Hãy lưu bản của bạn bằng tên khác để giữ cả hai."
 }

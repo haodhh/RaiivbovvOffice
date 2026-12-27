@@ -1,0 +1,53 @@
+diff --git a/cell/model/Serialize.js b/cell/model/Serialize.js
+index 33ae872..0642bf1 100644
+--- a/cell/model/Serialize.js
++++ b/cell/model/Serialize.js
+@@ -6077,7 +6077,8 @@
+                 {
+                     this.memory.WriteByte(c_oSerSheetFormatPrTypes.DefaultRowHeight);
+                     this.memory.WriteByte(c_oSerPropLenType.Double);
+-                    this.memory.WriteDouble2(oAllRow.h);
++                    // oAllRow.h is what this program measured, often a little less than Excel. Empty rows would become lower in Excel
++                    this.memory.WriteDouble2((!oAllRow.getCustomHeight() && ws.oSheetFormatPr.dFileRowHeight) || oAllRow.h);
+                 }
+                 if(oAllRow.getCustomHeight())
+                 {
+@@ -6869,6 +6870,10 @@
+ 					var formulaToWrite;
+ 					if (cell.isFormula() && !(oThis.isCopyPaste && cell.ws && cell.ws.bIgnoreWriteFormulas)) {
+ 						formulaToWrite = oThis.InitSaveManager.PrepareFormulaToWrite(cell);
++						// The other cells of an array hold only their value, as in a file from Excel. They used to get an empty formula
++						if (!oThis.isCopyPaste && undefined === formulaToWrite.formula && undefined === formulaToWrite.si) {
++							formulaToWrite = null;
++						}
+                     }
+                     if (ws.workbook.checkProtectedValue && ws.isUserProtectedRangesIntersectionCell(cell, null, null, Asc.c_oSerUserProtectedRangeType.View)) {
+                         cell.cleanText();
+@@ -12094,6 +12099,7 @@
+             {
+                 var oAllRow = oWorksheet.getAllRow();
+                 oAllRow.setHeight(this.stream.GetDoubleLE());
++                oWorksheet.oSheetFormatPr.dFileRowHeight = oAllRow.h;
+             }
+             else if ( c_oSerSheetFormatPrTypes.CustomHeight == type )
+             {
+diff --git a/cell/model/WorkbookElems.js b/cell/model/WorkbookElems.js
+index eb95728..c29a2e9 100644
+--- a/cell/model/WorkbookElems.js
++++ b/cell/model/WorkbookElems.js
+@@ -6336,6 +6336,7 @@ StyleManager.prototype =
+ 	function SheetFormatPr() {
+ 		this.nBaseColWidth = null;
+ 		this.dDefaultColWidth = null;
++		this.dFileRowHeight = null;
+ 		this.nOutlineLevelCol = 0;
+ 		this.nOutlineLevelRow = 0;
+ 		this.oAllRow = null;
+@@ -6344,6 +6345,7 @@ StyleManager.prototype =
+ 		var oRes = new SheetFormatPr();
+ 		oRes.nBaseColWidth = this.nBaseColWidth;
+ 		oRes.dDefaultColWidth = this.dDefaultColWidth;
++		oRes.dFileRowHeight = this.dFileRowHeight;
+ 		oRes.nOutlineLevelCol = this.nOutlineLevelCol;
+ 		oRes.nOutlineLevelRow = this.nOutlineLevelRow;
+ 		if (null != this.oAllRow) {

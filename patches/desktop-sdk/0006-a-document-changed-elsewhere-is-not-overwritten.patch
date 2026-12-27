@@ -1,0 +1,171 @@
+diff --git a/ChromiumBasedEditors/lib/include/applicationmanager_events.h b/ChromiumBasedEditors/lib/include/applicationmanager_events.h
+index 0c78de1..7a31e8b 100644
+--- a/ChromiumBasedEditors/lib/include/applicationmanager_events.h
++++ b/ChromiumBasedEditors/lib/include/applicationmanager_events.h
+@@ -1026,6 +1026,7 @@ namespace NSEditorApi
+ 	private:
+ 		int m_nId;
+ 		int m_nFileType;
++		bool m_bChangedElsewhere;
+ 		std::wstring m_sPath;
+ 		std::vector<int> m_arSupportFormats;
+ 
+@@ -1034,6 +1035,7 @@ namespace NSEditorApi
+ 		{
+ 			m_nId  = -1;
+ 			m_nFileType = 0;
++			m_bChangedElsewhere = false;
+ 		}
+ 		virtual ~CAscLocalSaveFileDialog()
+ 		{
+@@ -1042,6 +1044,8 @@ namespace NSEditorApi
+ 		LINK_PROPERTY_INT(Id)
+ 		LINK_PROPERTY_INT(FileType)
+ 		LINK_PROPERTY_STRING(Path)
++		// The file on disk is not the one that was opened here: tell the user before asking for a place
++		LINK_PROPERTY_BOOL(ChangedElsewhere)
+ 
+ 		std::vector<int>& get_SupportFormats()
+ 		{
+diff --git a/ChromiumBasedEditors/lib/src/cefview.cpp b/ChromiumBasedEditors/lib/src/cefview.cpp
+index e5d684b..31faba8 100644
+--- a/ChromiumBasedEditors/lib/src/cefview.cpp
++++ b/ChromiumBasedEditors/lib/src/cefview.cpp
+@@ -1085,6 +1085,12 @@ public:
+ 	bool m_bIsLocalFileLocked; // залочен ли файл?
+ 	NSSystem::CLocalFileLocker* m_pLocalFileLocker; // класс для лока открытых файлов
+ 
++#ifdef _WIN32
++	// The document as it was opened or saved last. While it is open nobody else can write to it, but that ends without a
++	// word when a memory stick is pulled out or the connection to a network folder breaks
++	NSSafeSave::Look m_oOnDisk;
++#endif
++
+ 	NSSystem::CLocalFileLocker* m_pLockRecover; // для корректнрой работы рековеров в не singleapplication mode
+ 
+ 	std::string m_sVersionForReporter;
+@@ -3521,6 +3527,13 @@ public:
+ 			// 3) текущий формат не поддерживает сохранение
+ 			bool bIsNeedSaveDialog = bIsNeedSave || bIsSaveAs || (!m_pParent->m_pInternal->LocalFile_IsSupportSaveCurrentFormat());
+ 
++			bool bIsChangedElsewhere = false;
++#ifdef _WIN32
++			// 4) somebody else wrote to the file meanwhile. Saving here would wipe out their version
++			if (!bIsNeedSaveDialog && NSSafeSave::IsChanged(m_pParent->m_pInternal->m_oOnDisk, m_pParent->m_pInternal->m_oLocalInfo.m_oInfo.m_sFileSrc))
++				bIsNeedSaveDialog = bIsChangedElsewhere = true;
++#endif
++
+ 			CApplicationManagerAdditionalBase* pAdditional = pManager->m_pInternal->m_pAdditional;
+ 			if (pAdditional)
+ 			{
+@@ -3545,6 +3558,7 @@ public:
+ 				else
+ 					pData->put_Path(NSFile::GetFileName(m_pParent->m_pInternal->m_oLocalInfo.m_oInfo.m_sFileSrc));
+ 
++				pData->put_ChangedElsewhere(bIsChangedElsewhere);
+ 				pData->put_FileType(m_pParent->m_pInternal->m_oLocalInfo.m_oInfo.m_nCurrentFileFormat);
+ 				if (nSaveFileType == 0)
+ 					m_pParent->m_pInternal->LocalFile_GetSupportSaveFormats(pData->get_SupportFormats());
+@@ -3710,6 +3724,9 @@ public:
+ 				SEND_MESSAGE_TO_RENDERER_PROCESS(browser, messageOut);
+ 			}
+ 
++#ifdef _WIN32
++			m_pParent->m_pInternal->m_oOnDisk = NSSafeSave::LookAt(sFile); // signing wrote to it
++#endif
+ 			m_pParent->m_pInternal->CheckLockLocalFile();
+ 			return true;
+ 		}
+@@ -3755,6 +3772,9 @@ public:
+ 				SEND_MESSAGE_TO_RENDERER_PROCESS(browser, messageOut);
+ 			}
+ 
++#ifdef _WIN32
++			m_pParent->m_pInternal->m_oOnDisk = NSSafeSave::LookAt(sFile);
++#endif
+ 			m_pParent->m_pInternal->CheckLockLocalFile();
+ 			return true;
+ 		}
+@@ -6325,6 +6345,9 @@ void CCefView_Private::LocalFile_End()
+ 	message->GetArgumentList()->SetBool(2, m_oLocalInfo.m_oInfo.m_bIsSaved);
+ 	message->GetArgumentList()->SetString(3, m_oConverterToEditor.GetSignaturesJSON());
+ 	
++#ifdef _WIN32
++	m_oOnDisk = m_oConverterToEditor.m_oOnDisk;
++#endif
+ 	NSSystem::LockType isLocked = NSSystem::LockType::ltNone;
+ 	if (m_oLocalInfo.m_oInfo.m_bIsSaved)
+ 		isLocked = NSSystem::CLocalFileLocker::IsLocked(m_oLocalInfo.m_oInfo.m_sFileSrc);
+@@ -6470,6 +6493,9 @@ void CCefView_Private::LocalFile_SaveEnd(int nError, const std::wstring& sPass)
+ 			// обновим информацию о файле
+ 			m_oLocalInfo.m_oInfo.m_sFileSrc = m_oConverterFromEditor.m_oInfo.m_sFileSrc;
+ 			m_oLocalInfo.m_oInfo.m_nCurrentFileFormat = m_oConverterFromEditor.m_oInfo.m_nCurrentFileFormat;
++#ifdef _WIN32
++			m_oOnDisk = m_oConverterFromEditor.m_oOnDisk;
++#endif
+ 
+ 			CheckLockLocalFile();
+ 
+diff --git a/ChromiumBasedEditors/lib/src/fileconverter.h b/ChromiumBasedEditors/lib/src/fileconverter.h
+index 40f2a21..9b79290 100644
+--- a/ChromiumBasedEditors/lib/src/fileconverter.h
++++ b/ChromiumBasedEditors/lib/src/fileconverter.h
+@@ -380,6 +380,11 @@ public:
+ 	// конвертер запустился для сравнения
+ 	std::wstring m_sComparingFile;
+ 
++#ifdef _WIN32
++	// The document as it was when it was opened
++	NSSafeSave::Look m_oOnDisk;
++#endif
++
+ public:
+ 	CASCFileConverterToEditor() : NSThreads::CBaseThread()
+ 	{
+@@ -617,8 +622,15 @@ public:
+ 		bool bIsCopied = false;
+ 		if (sLocalFilePath != sDestinationPath)
+ 		{
++#ifdef _WIN32
++			// Looked at before it is read, so a change made in between is noticed too
++			m_oOnDisk = NSSafeSave::LookAt(sLocalFilePath);
++#endif
+ 			NSFile::CFileBinary::Copy(sLocalFilePath, sDestinationPath);
+ 			bIsCopied = true;
++#ifdef _WIN32
++			m_oOnDisk.summed = m_oOnDisk.known && NSSafeSave::Sum(sDestinationPath, m_oOnDisk.size, m_oOnDisk.sum);
++#endif
+ 		}
+ 
+ 		bool bIsTestFile = true;
+@@ -954,6 +966,11 @@ public:
+ 	// Where the old version of the document is when saving failed and it could not be put back in its place
+ 	std::wstring m_sKept;
+ 
++#ifdef _WIN32
++	// The document as it was saved last
++	NSSafeSave::Look m_oOnDisk;
++#endif
++
+ public:
+ 	CASCFileConverterFromEditor() : NSThreads::CBaseThread()
+ 	{
+@@ -1031,6 +1048,7 @@ public:
+ 		std::wstring sLockerSavedPath;
+ 		m_sKept.clear();
+ #ifdef _WIN32
++		m_oOnDisk = NSSafeSave::Look();
+ 		// Save As goes through a temporary file too, so a failed conversion leaves the file that has this name alone
+ 		const bool bIsReadyFirst = m_pLocker || IsOneFile(m_oInfo.m_nCurrentFileFormat);
+ #else
+@@ -1245,6 +1263,10 @@ public:
+ #endif
+ 				if (!bIsSaved)
+ 					nReturnCode = 80; // AVS_FILEUTILS_ERROR_CONVERT
++#ifdef _WIN32
++				else
++					m_oOnDisk = NSSafeSave::LookAt(sLocalFilePath, sLockerSavedPath);
++#endif
+ 			}
+ 			m_pLocker = NULL;
+ 

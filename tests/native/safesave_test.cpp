@@ -2,6 +2,7 @@
 // Gọi safesave.h từ dòng lệnh, để tests/test_safesave.py thử nó với ổ đầy, tệp bị giữ, thư mục cấm tạo tệp...
 //   safesave_test put <bản mới> <tài liệu> [khóa]    khóa: giữ tài liệu như ứng dụng đang giữ trong lúc soạn
 //   safesave_test complete <tệp>
+//   safesave_test watch <tài liệu> [bản chép]        nhớ tài liệu, rồi mỗi dòng nhận vào thì trả lời 1 nếu nó đã bị nơi khác sửa
 #include "../../brand/files/desktop-sdk/ChromiumBasedEditors/lib/src/safesave.h"
 
 #include <cstdio>
@@ -25,6 +26,20 @@ int wmain(int argc, wchar_t** argv)
 	if (L"complete" == what && 3 == argc)
 	{
 		printf("%d\n", NSSafeSave::IsComplete(argv[2]) ? 1 : 0);
+		return 0;
+	}
+	if (L"watch" == what && argc >= 3)
+	{
+		const NSSafeSave::Look look = NSSafeSave::LookAt(argv[2], argc > 3 ? argv[3] : L"");
+		printf("%s\n", !look.known ? "unknown" : look.summed ? "summed" : "known");
+		fflush(stdout);
+		for (int c = getchar(); EOF != c; c = getchar())
+		{
+			if ('\n' != c)
+				continue;
+			printf("%d\n", NSSafeSave::IsChanged(look, argv[2]) ? 1 : 0);
+			fflush(stdout);
+		}
 		return 0;
 	}
 	if (L"put" != what || argc < 4)

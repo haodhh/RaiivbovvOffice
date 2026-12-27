@@ -397,6 +397,74 @@ namespace NSSafeSave
 		return result;
 	}
 
+	// What a document looked like when it was last read or written here
+	struct Look
+	{
+		bool known = false;
+		LONGLONG size = 0;
+		FILETIME time = {};
+		bool summed = false;
+		unsigned long long sum = 0;
+	};
+
+	// Only has to notice that somebody wrote something else, so a fast sum is enough
+	inline bool Sum(const std::wstring& path, LONGLONG size, unsigned long long& sum)
+	{
+		CHandle file(OpenToRead(path));
+		LARGE_INTEGER now;
+		if (!file.IsOpen() || !GetFileSizeEx(file, &now) || now.QuadPart != size)
+			return false;
+		sum = 14695981039346656037ull;
+		std::vector<char> part(1 << 20);
+		for (LONGLONG left = size; left > 0;)
+		{
+			const DWORD count = left < (LONGLONG)part.size() ? (DWORD)left : (DWORD)part.size();
+			if (ReadPart(file, part, count))
+				return false;
+			DWORD i = 0;
+			for (; i + 8 <= count; i += 8)
+			{
+				unsigned long long word = 0;
+				memcpy(&word, part.data() + i, 8);
+				sum = (sum ^ word) * 1099511628211ull;
+				sum ^= sum >> 32;
+			}
+			for (; i < count; i++)
+				sum = (sum ^ (unsigned char)part[i]) * 1099511628211ull;
+			left -= count;
+		}
+		return true;
+	}
+
+	// sCopy holds the same bytes on a local drive. Without it only the size and the time are remembered.
+	inline Look LookAt(const std::wstring& path, const std::wstring& sCopy = L"")
+	{
+		Look look;
+		CHandle file(CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr));
+		LARGE_INTEGER size;
+		if (!file.IsOpen() || !GetFileSizeEx(file, &size) || !GetFileTime(file, nullptr, nullptr, &look.time))
+			return look;
+		look.known = true;
+		look.size = size.QuadPart;
+		look.summed = !sCopy.empty() && Sum(sCopy, look.size, look.sum);
+		return look;
+	}
+
+	// Somebody else wrote to the document since then: on a memory stick that was away, or in a network folder after the
+	// connection broke. A new time alone is no proof, because memory sticks round it and file servers set it again.
+	inline bool IsChanged(const Look& look, const std::wstring& path)
+	{
+		const Look now = LookAt(path);
+		if (!look.known || !now.known)
+			return false;
+		if (now.size != look.size)
+			return true;
+		if (0 == CompareFileTime(&now.time, &look.time))
+			return false;
+		unsigned long long sum = 0;
+		return !look.summed || !Sum(path, now.size, sum) || sum != look.sum;
+	}
+
 	// A converter that ran out of room may still report success. Looks at both ends of the file, not at its content.
 	inline bool IsComplete(const std::wstring& path)
 	{

@@ -261,6 +261,54 @@ class SafeSave(unittest.TestCase):
         self.assertEqual(self.put(big_old, new=big_new)["state"], "Saved")
         self.clean(names=sorted([self.doc.name, big_old.name]))
 
+    def watch(self, *files):
+        """Trả về (ứng dụng nhớ được gì, hàm hỏi xem tài liệu đã bị sửa chưa)."""
+        p = subprocess.Popen([self.exe, "watch", *map(str, files)], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.addCleanup(p.wait, 10)
+        self.addCleanup(p.stdin.close)
+
+        def changed():
+            p.stdin.write(b"\n")
+            p.stdin.flush()
+            return p.stdout.readline().strip() == b"1"
+        return p.stdout.readline().strip().decode(), changed
+
+    def test_change_made_elsewhere(self):
+        copy = self.temp / "ban chep"
+        shutil.copy(self.doc, copy)
+        state, changed = self.watch(self.doc, copy)
+        self.assertEqual(state, "summed")
+        self.assertFalse(changed())
+        os.utime(self.doc, (time.time() + 7, time.time() + 7))            # máy chủ tệp đặt lại giờ, nội dung vẫn vậy
+        self.assertFalse(changed())
+        data = bytearray(self.doc.read_bytes())
+        data[len(data) // 2 + 3] ^= 1                                     # cùng cỡ, khác một bit
+        self.doc.write_bytes(data)
+        os.utime(self.doc, (time.time() + 9, time.time() + 9))
+        self.assertTrue(changed())
+        data[len(data) // 2 + 3] ^= 1
+        self.doc.write_bytes(data)
+        self.assertFalse(changed(), "đã trở lại như cũ")
+        with open(self.doc, "ab") as f:
+            f.write(b"x")
+        self.assertTrue(changed())
+        self.doc.unlink()
+        self.assertFalse(changed(), "tệp mất hẳn thì ứng dụng hỏi chỗ lưu khác, không phải chuyện này")
+
+    def test_change_without_a_copy_to_compare(self):
+        state, changed = self.watch(self.doc)
+        self.assertEqual(state, "known")
+        self.assertFalse(changed())
+        os.utime(self.doc, (time.time() + 7, time.time() + 7))
+        self.assertTrue(changed())
+        self.assertEqual(self.watch(self.docs / "không có.docx")[0], "unknown")
+
+    def test_own_save_is_not_a_change(self):
+        self.assertEqual(self.put()["state"], "Saved")
+        state, changed = self.watch(self.doc, self.new)
+        self.assertEqual(state, "summed")
+        self.assertFalse(changed())
+
     def test_incomplete_output_is_recognised(self):
         def complete(data, name="x"):
             (self.temp / name).write_bytes(data)

@@ -21,7 +21,8 @@ test('chỉ hai cặp được coi là đúng', () => {
 });
 
 // save(tệp, nội dung mới, sự cố đang có) là cách ứng dụng giả ghi tệp, trả về [đã lưu chưa, thông báo]
-async function go({ save, disk = true, profile = 'qualification' }) {
+// watch: ứng dụng có để ý tệp bị nơi khác sửa không
+async function go({ save, disk = true, profile = 'qualification', watch = true, offer = 'dùng chung (2).docx' }) {
   const dir = path.join(root, String(++turn)), samples = path.join(dir, 'mau'), out = path.join(dir, 'ra');
   fs.mkdirSync(samples, { recursive: true });
   for (const f of Object.values(catalog.samples)) fs.writeFileSync(path.join(samples, f), 'mẫu\n');
@@ -40,9 +41,15 @@ async function go({ save, disk = true, profile = 'qualification' }) {
       return {};
     },
     async edit(file) {
-      let text = fs.readFileSync(file, 'utf8'), state = { said: 'saved', alert: '', open: true };
-      const put = async () => { const [ok, alert] = await save(file, text, fs.existsSync(path.join(path.dirname(file), 'day.bin')) ? 'full' : fault); state = { said: ok ? 'saved' : 'unsaved', alert, open: true }; };
-      return { type: async x => { text += x + '\n'; state = { ...state, said: 'unsaved' }; }, save: put, closeAndSave: put, settled: async () => state, dismiss: async () => {}, shot: async () => {}, close: async () => {} };
+      let text = fs.readFileSync(file, 'utf8'), seen = text, elsewhere = false, state = { said: 'saved', alert: '', open: true };
+      const put = async () => {
+        elsewhere = watch && fs.existsSync(file) && fs.readFileSync(file, 'utf8') !== seen;
+        if (elsewhere) return;
+        const [ok, alert] = await save(file, text, fs.existsSync(path.join(path.dirname(file), 'day.bin')) ? 'full' : fault); state = { said: ok ? 'saved' : 'unsaved', alert, open: true };
+        if (ok) seen = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+      };
+      const aside = async () => { if (!elsewhere) return null; const to = path.join(path.dirname(file), offer); fs.writeFileSync(to, text); state = { said: 'saved', alert: '', open: true }; return { offered: offer }; };
+      return { type: async x => { text += x + '\n'; state = { ...state, said: 'unsaved' }; }, save: put, closeAndSave: put, aside, settled: async () => state, dismiss: async () => {}, shot: async () => {}, close: async () => {} };
     },
   };
   // Ổ giả không đầy thật, nên coi một lần ghi vào day.bin là đủ
@@ -60,6 +67,13 @@ test('ứng dụng lưu an toàn và nói thật: đạt đủ mọi mục', asy
   assert.equal(r.code, 0, r.said);
   assert.equal(r.of('write.docx').actual, catalog.save_rounds);
   assert.ok(r.of('closing').status === 'PASS' && r.calls.includes('detach'));
+});
+
+test('tệp bị nơi khác sửa: ghi đè lặng lẽ hay đề nghị đúng tên cũ đều là sai', async () => {
+  assert.equal((await go({ save: honest })).of('changed').status, 'PASS');
+  assert.match((await go({ save: honest, watch: false })).of('changed').reason, /ghi đè lên bản của người khác mà không báo/);
+  assert.match((await go({ save: honest, offer: 'dùng chung.docx' })).of('changed').reason, /vẫn ghi đè/);
+  assert.equal((await go({ save: honest, disk: false })).of('changed').status, 'BLOCKED');
 });
 
 test('ghi hỏng mà báo đã lưu: sai', async () => {

@@ -114,13 +114,38 @@ export async function runSave(o, t) {
     const refused = await t.fault({ do: 'disk', image, mount: volume, mb: 24 }).then(() => '', e => e.message);
     const fill = () => { for (const size of [1 << 20, 1 << 16, 4096]) try { for (;;) fs.appendFileSync(filler, Buffer.alloc(size)); } catch (e) { if (e.code !== 'ENOSPC') throw e; } };
     const empty = () => fs.rmSync(filler, { force: true });
+    const back = async file => { for (let i = 0; !fs.existsSync(path.dirname(file)) || !fs.readdirSync(volume).length; i++) { if (i > 50) throw new Error('ổ không trở lại'); await t.sleep(200); } };
     for (const kind of KINDS) {
       if (refused) { for (const f of ['full', 'gone']) { const id = `save.${f}.${kind}`; book.add(id, plan[id].need === 'must' ? 'BLOCKED' : 'SKIP', { reason: `không tạo được ổ đĩa thử: ${refused}` }); } continue; }
       await rounds('full', kind, { folder: volume, must: 'old', big: true, arm: async () => fill(), calm: async () => { empty(); return 1; } });
       // Lượt lẻ rút trước khi lưu, lượt chẵn rút trong lúc đang lưu
       let pulled;
-      await rounds('gone', kind, { folder: volume, arm: async (f, n) => { pulled = t.fault({ do: 'detach', image }); if (n % 2) await pulled; }, calm: async f => { await pulled; await t.fault({ do: 'attach', image }); for (let i = 0; !fs.existsSync(path.dirname(f)) || !fs.readdirSync(volume).length; i++) { if (i > 50) throw new Error('ổ không trở lại'); await t.sleep(200); } } });
+      await rounds('gone', kind, { folder: volume, arm: async (f, n) => { pulled = t.fault({ do: 'detach', image }); if (n % 2) await pulled; }, calm: async f => { await pulled; await t.fault({ do: 'attach', image }); await back(f); } });
     }
+
+    // Rút USB, sửa ở máy khác, cắm lại rồi bấm lưu: bản của người kia không được mất, và người dùng phải biết
+    if (refused) book.add('save.changed', plan['save.changed'].need === 'must' ? 'BLOCKED' : 'SKIP', { reason: `không tạo được ổ đĩa thử: ${refused}` });
+    else try {
+      const source = path.join(o.samples, t.catalog.samples.docx), file = path.join(volume, 'dùng chung.docx');
+      fs.copyFileSync(source, file);
+      const doc = await t.edit(file, 'docx'), mine = [mark(), mark()];
+      await doc.type(mine[0]);
+      await doc.save();
+      const first = await doc.settled(), saved = look(file, '', [mine[0]]);
+      await t.fault({ do: 'detach', image });
+      await t.fault({ do: 'attach', image });
+      await back(file);
+      fs.copyFileSync(source, file);
+      const theirs = hash(file);
+      await doc.type(mine[1]);
+      await doc.save();
+      const aside = await doc.aside(), s = await doc.settled(), kept = hash(file) === theirs, name = aside?.offered || '';
+      await doc.shot(path.join(o.out, 'dung-chung.png'));
+      const why = first.said !== 'saved' || saved !== 'new' ? 'lần lưu đầu đã hỏng' : !aside ? kept ? 'không báo gì, cũng không lưu' : 'ghi đè lên bản của người khác mà không báo' : !kept ? 'có báo nhưng vẫn ghi đè'
+        : !name || name === path.basename(file) ? `không đề nghị tên khác: "${name}"` : look(path.join(volume, name), '', mine) !== 'new' ? 'bản lưu riêng thiếu chữ đã gõ' : s.said !== 'saved' ? 'đã lưu bản riêng mà còn báo chưa lưu' : '';
+      book.add('save.changed', why ? 'FAIL' : 'PASS', { reason: why || undefined, actual: name || undefined });
+      await doc.close();
+    } catch (e) { if (!book.has('save.changed')) book.add('save.changed', 'FAIL', { reason: e.message }); }
     await close();
     if (!refused) await t.fault({ do: 'detach', image }).catch(() => {});
 
