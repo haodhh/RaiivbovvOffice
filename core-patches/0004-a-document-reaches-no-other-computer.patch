@@ -1,0 +1,137 @@
+diff --git a/DesktopEditor/common/OtherComputer.h b/DesktopEditor/common/OtherComputer.h
+new file mode 100644
+index 0000000..8fca96e
+--- /dev/null
++++ b/DesktopEditor/common/OtherComputer.h
+@@ -0,0 +1,53 @@
++/*
++ * SPDX-FileCopyrightText: 2026 RaiivbovvOffice contributors
++ * SPDX-License-Identifier: AGPL-3.0-only
++ */
++#ifndef _BUILD_OTHER_COMPUTER_H_
++#define _BUILD_OTHER_COMPUTER_H_
++
++#include "Path.h"
++
++#include <cwctype>
++
++namespace NSSystemPath
++{
++	// The first name in \\computer\share\file in small letters, empty for a path without a computer
++	inline std::wstring GetComputer(const std::wstring& wsPath)
++	{
++		const wchar_t* const pSlashes = L"/\\";
++
++		if (0 != wsPath.find_first_of(pSlashes) || 1 != wsPath.find_first_of(pSlashes, 1))
++			return std::wstring();
++
++		const size_t nBegin = wsPath.find_first_not_of(pSlashes);
++
++		if (std::wstring::npos == nBegin)
++			return std::wstring();
++
++		std::wstring wsComputer = wsPath.substr(nBegin, wsPath.find_first_of(pSlashes, nBegin) - nBegin);
++
++		for (wchar_t& wChar : wsComputer)
++			wChar = static_cast<wchar_t>(towlower(wChar));
++
++		return wsComputer;
++	}
++
++	// Whether opening wsPath makes this computer talk to another one than wsOwnDirectory is on. Windows sends the user's name and a
++	// hash of the password to every computer it opens a file on, so a document must not be able to name one.
++	inline bool IsOnAnotherComputer(const std::wstring& wsPath, const std::wstring& wsOwnDirectory)
++	{
++#if defined(_WIN32) || defined(_WIN64)
++		const std::wstring wsComputer = GetComputer(wsPath);
++
++		// These forms can lead anywhere
++		if (L"?" == wsComputer || L"." == wsComputer || 0 == wsPath.compare(0, 4, L"\\?" L"?\\"))
++			return !IsPathInDirectory(wsOwnDirectory, wsPath);
++
++		return !wsComputer.empty() && wsComputer != GetComputer(wsOwnDirectory);
++#else
++		return false;
++#endif
++	}
++}
++
++#endif // _BUILD_OTHER_COMPUTER_H_
+diff --git a/DesktopEditor/raster/Metafile/svg/SvgObjects/CImage.cpp b/DesktopEditor/raster/Metafile/svg/SvgObjects/CImage.cpp
+index db94b67..083bc8f 100644
+--- a/DesktopEditor/raster/Metafile/svg/SvgObjects/CImage.cpp
++++ b/DesktopEditor/raster/Metafile/svg/SvgObjects/CImage.cpp
+@@ -44,6 +44,7 @@
+ #include "../../graphics/Image.h"
+ #include "../../../BgraFrame.h"
+ #include "../../../../common/Path.h"
++#include "../../../../common/OtherComputer.h"
+ #include "../../../../common/ProcessEnv.h"
+ #include "../../../../common/Base64.h"
+ #include "../../../../common/File.h"
+@@ -126,7 +127,7 @@ namespace SVG
+ 			const std::wstring wsFilePath = bIsAllowExternalLocalFiles ? NSSystemPath::ShortenPath(NSSystemPath::Combine(wsWorkingDirectory, m_wsHref))
+ 				                                                       : NSSystemPath::ResolveInDirectory(wsWorkingDirectory, wsWorkingDirectory, m_wsHref);
+ 
+-			if (wsFilePath.empty())
++			if (wsFilePath.empty() || NSSystemPath::IsOnAnotherComputer(wsFilePath, wsWorkingDirectory))
+ 				return false;
+ 	
+ 			if (!NSFile::CFileBinary::Exists(wsFilePath) || !NSFile::CFileBinary::ReadAllBytes(wsFilePath, &pBuffer, ulSize))
+diff --git a/HtmlFile2/htmlfile2.cpp b/HtmlFile2/htmlfile2.cpp
+index 733c9dd..6f48815 100644
+--- a/HtmlFile2/htmlfile2.cpp
++++ b/HtmlFile2/htmlfile2.cpp
+@@ -60,6 +60,7 @@
+ #include "../DesktopEditor/common/File.h"
+ #include "../DesktopEditor/common/Directory.h"
+ #include "../DesktopEditor/common/Path.h"
++#include "../DesktopEditor/common/OtherComputer.h"
+ #include "../DesktopEditor/common/ProcessEnv.h"
+ #include "../DesktopEditor/xml/include/xmlutils.h"
+ #include "../DesktopEditor/raster/BgraFrame.h"
+@@ -2155,7 +2156,8 @@ public:
+ 						else
+ 						{
+ 							m_oStylesCalculator.AddStylesFromFile(m_sSrc + L'/' + sFName);
+-							m_oStylesCalculator.AddStylesFromFile(m_sSrc + L'/' + sRef);
++							if (!NSSystemPath::IsOnAnotherComputer(m_sSrc + L'/' + sRef, m_sSrc))
++								m_oStylesCalculator.AddStylesFromFile(m_sSrc + L'/' + sRef);
+ 						}
+ 					}
+ 					m_oLightReader.MoveToElement();
+@@ -2198,7 +2200,8 @@ public:
+ 				else
+ 				{
+ 					m_oStylesCalculator.AddStylesFromFile(m_sSrc + L'/' + sFName);
+-					m_oStylesCalculator.AddStylesFromFile(m_sSrc + L'/' + sRef);
++					if (!NSSystemPath::IsOnAnotherComputer(m_sSrc + L'/' + sRef, m_sSrc))
++						m_oStylesCalculator.AddStylesFromFile(m_sSrc + L'/' + sRef);
+ 				}
+ 			}
+ 			m_oLightReader.MoveToElement();
+@@ -4446,7 +4449,7 @@ private:
+ 	bool CopyImage  (const std::wstring& wscSrc, const std::wstring& wsDst, bool bIsAllowExternalLocalFiles)
+ 	{
+ 		bool bRes = false;
+-		bool bAllow = true;
++		bool bAllow = !NSSystemPath::IsOnAnotherComputer(wscSrc, m_sSrc);
+ 
+ 		if (!bIsAllowExternalLocalFiles)
+ 			bAllow = NSSystemPath::IsPathInDirectory(m_sSrc, wscSrc);
+diff --git a/X2tConverter/src/ASCConverters.cpp b/X2tConverter/src/ASCConverters.cpp
+index 4e30654..fb4b956 100644
+--- a/X2tConverter/src/ASCConverters.cpp
++++ b/X2tConverter/src/ASCConverters.cpp
+@@ -1683,6 +1683,11 @@ namespace NExtractTools
+ 
+ 	_UINT32 fromInputParams(InputParams& oInputParams)
+ 	{
++		// Pictures and styles on the web are fetched only when the settings of this conversion say so: a document that is opened
++		// must not tell anybody about it
++		if (!NSProcessEnv::IsPresent(NSProcessEnv::Converter::gc_allowNetworkRequest))
++			NSProcessEnv::SetBoolValue(NSProcessEnv::Converter::gc_allowNetworkRequest, false);
++
+ 		_CP_LOG << L"start/detect conversion" << std::endl;
+ 		TConversionDirection conversion = oInputParams.getConversionDirection();
+ 		

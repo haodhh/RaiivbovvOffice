@@ -1,0 +1,46 @@
+diff --git a/OOXML/Binary/Presentation/Converter.cpp b/OOXML/Binary/Presentation/Converter.cpp
+index 10a4af1..7047b48 100644
+--- a/OOXML/Binary/Presentation/Converter.cpp
++++ b/OOXML/Binary/Presentation/Converter.cpp
+@@ -212,6 +212,7 @@ namespace PPTX2EditorAdvanced
+ 		}
+ 
+ 		// write all slides
++		std::map<std::wstring, size_t> mapSlideIds;
+ 		for (size_t i = 0; i < presentation->sldIdLst.size(); ++i)
+ 		{
+ 			std::wstring rId = presentation->sldIdLst[i].rid.get();
+@@ -245,6 +246,8 @@ namespace PPTX2EditorAdvanced
+ 			LONG lCountS = (LONG)_slides.size();
+ 			pCommon->slides [pPointerS] = lCountS;
+ 			_slides.push_back(slide);
++			if (presentation->sldIdLst[i].id.IsInit())
++				mapSlideIds[*presentation->sldIdLst[i].id] = _slides.size() - 1;
+ 
+ 			// check note
+ 			size_t pPointerN = (size_t)(slide->Note.operator ->());
+@@ -263,6 +266,24 @@ namespace PPTX2EditorAdvanced
+ 			oBinaryWriter.m_pCommon->m_oSlide_Notes_Rels.push_back(nNoteIndex);
+ 		}
+ 
++		// Sections name their slides by numbers that are not written. Give them those that CPPTXWriter gives to the slides
++		if (presentation->sectionLst.IsInit())
++		{
++			for (PPTX::nsPresentation::Section& section : presentation->sectionLst->arSectionLst)
++			{
++				std::vector<PPTX::Logic::XmlId> arIds;
++				for (const PPTX::Logic::XmlId& sldId : section.arSldIdLst)
++				{
++					const auto found = sldId.id.IsInit() ? mapSlideIds.find(*sldId.id) : mapSlideIds.end();
++					if (found == mapSlideIds.end())
++						continue;
++					arIds.push_back(sldId);
++					arIds.back().id = std::to_wstring(256 + found->second);
++				}
++				section.arSldIdLst = arIds;
++			}
++		}
++
+ 		for (size_t i = 0; i < _notes.size(); ++i)
+ 		{
+ 			smart_ptr<PPTX::NotesSlide> note = _notes[i];

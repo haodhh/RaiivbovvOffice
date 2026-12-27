@@ -1,6 +1,6 @@
 {
   "core_commit": "75391c1a78c9b79852710c44f6fbbd6d69fd816f",
-  "tree": "00920a0bc17a16f52852c3fb9e9a2faf9e50b3ac",
+  "tree": "fdbcca859c0376cc8ce9f200d66bd729313fb2fc",
   "patches": [
     {
       "file": "0001-text-from-pdf-keeps-columns-and-spaces.patch",
@@ -32,6 +32,39 @@
       ],
       "wasm": true,
       "why": "Sửa rồi lưu một PDF có bảng tra hỏng, như tệp tải dở, thì bảng tra mới chỉ liệt kê phần vừa sửa. Mở lại bằng trình khác chỉ còn chữ vừa gõ, nội dung cũ mất hết. Mã ghi PDF nằm trong core, không có đường nào bên ngoài sửa được.",
+      "test": "tests/compat/roundtrip.mjs"
+    },
+    {
+      "file": "0004-a-document-reaches-no-other-computer.patch",
+      "sha256": "c94a564ca3a3ccf158d146f033c3700b657a036941ea9d5f1f65302b55c64420",
+      "paths": [
+        "DesktopEditor/common/OtherComputer.h",
+        "DesktopEditor/raster/Metafile/svg/SvgObjects/CImage.cpp",
+        "HtmlFile2/htmlfile2.cpp",
+        "X2tConverter/src/ASCConverters.cpp"
+      ],
+      "wasm": true,
+      "why": "Mở tệp HTML hoặc Markdown thì bộ chuyển tự tải ảnh và kiểu chữ trên mạng, nên người gửi biết tệp đã được mở. Ảnh dạng \\\\máy\\thư-mục còn làm Windows gửi tên đăng nhập và mã băm mật khẩu cho máy đó. Mã này nằm trong phần đọc HTML và SVG của bộ chuyển.",
+      "test": "tests/m0/untrusted.mjs"
+    },
+    {
+      "file": "0005-converted-files-name-this-program.patch",
+      "sha256": "03fb833f764f9b55c7cc1a0ff2818f6ff1bed38d5e7c67d5479c98d93675fbae",
+      "paths": [
+        "DesktopEditor/common/SystemUtils.h"
+      ],
+      "wasm": true,
+      "why": "Tệp do bộ chuyển ghi trực tiếp mang tên chương trình là Euro Office, còn tệp lưu từ giao diện mang tên RaiivbovvOffice. Tên mặc định nằm trong tệp tiêu đề của lõi.",
+      "test": "tests/m0/convert_smoke.py"
+    },
+    {
+      "file": "0006-sections-of-a-presentation-find-their-slides.patch",
+      "sha256": "ee9b2249464722164656d2361cc4a929b1c516b87cd935ab19373879261463a5",
+      "paths": [
+        "OOXML/Binary/Presentation/Converter.cpp"
+      ],
+      "wasm": false,
+      "why": "Các phần (section) của bài trình chiếu ghi trang bằng số mà trình soạn thảo không nhận được, nên lưu xong là mất hết phần. Chỉ nơi đọc tệp mới biết số nào là trang nào.",
       "test": "tests/compat/roundtrip.mjs"
     }
   ]

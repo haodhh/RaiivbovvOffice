@@ -1,0 +1,13 @@
+diff --git a/DesktopEditor/common/SystemUtils.h b/DesktopEditor/common/SystemUtils.h
+index 54bdbcc..e5b0206 100644
+--- a/DesktopEditor/common/SystemUtils.h
++++ b/DesktopEditor/common/SystemUtils.h
+@@ -50,7 +50,7 @@ namespace NSSystemUtils
+ {
+ 	static const wchar_t* gc_EnvApplicationName = L"APPLICATION_NAME";
+ #ifndef APPLICATION_NAME_DEFAULT
+-	static const wchar_t* gc_EnvApplicationNameDefault = L"Euro Office";
++	static const wchar_t* gc_EnvApplicationNameDefault = L"RaiivbovvOffice";
+ #else
+ 	static const wchar_t* gc_EnvApplicationNameDefault = VALUE_TO_STR(APPLICATION_NAME_DEFAULT);
+ #endif
