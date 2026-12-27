@@ -72,7 +72,7 @@ $start = Get-Owners (Get-Types '0-truoc.json')
 # 1. Chọn đúng một loại
 $code = Invoke-Clicker 'mot-loai' @('-Pick', 'DOCX')
 Start-Sleep 8; Close-App
-$one = Get-Owners (Get-Types '1-mot-loai.json'); $diff = Get-Changes $start $one
+$one = Get-Owners (Get-Types '1-mot-loai.json'); $diff = @(Get-Changes $start $one)
 Test-Item ($code -eq 0 -and $diff.Count -eq 1 -and $diff[0] -match "^\.docx .*thành $name\.") "chọn riêng DOCX: chỉ .docx đổi chương trình mở ($($diff -join '; '))"
 $forced = @($types | Where-Object { (Get-Value "HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.$_\UserChoice" 'ProgId') -like "$name*" })
 Test-Item ($forced.Count -eq 0) "không tự ghi lựa chọn mặc định thay người dùng$(if ($forced) { ': ' + ($forced -join ', ') })"
@@ -82,14 +82,14 @@ $draft = "$env:LOCALAPPDATA\$name\DesktopEditors\data\recover\DE_THU\changes"
 New-Item -ItemType Directory -Force $draft | Out-Null; Set-Content "$draft\changes0.json" '"giữ lại",' -Encoding utf8
 [Microsoft.Win32.Registry]::SetValue("HKEY_CURRENT_USER\SOFTWARE\$name\DesktopEditors", 'thu', 'giữ')
 $code = Invoke-Setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
-$two = Get-Owners (Get-Types '2-cai-de.json'); $diff = Get-Changes $one $two
+$two = Get-Owners (Get-Types '2-cai-de.json'); $diff = @(Get-Changes $one $two)
 Test-Item ($code -eq 0 -and $diff.Count -eq 0) "cài đè im lặng: không loại tệp nào đổi$(if ($diff) { ': ' + ($diff -join '; ') })"
 Test-Item ((Test-Path "$draft\changes0.json") -and (Get-Value "HKEY_CURRENT_USER\SOFTWARE\$name\DesktopEditors" 'thu') -eq 'giữ') 'cài đè giữ bản nháp và thiết lập của người dùng'
 
 # 3. Người dùng đổi .xlsx sang chương trình thứ ba, rồi gỡ RaiivbovvOffice
 [Microsoft.Win32.Registry]::SetValue("$classes\.xlsx", '', 'ThirdOffice.xlsx')
 $dir = Uninstall-App
-$three = Get-Owners (Get-Types '3-sau-go.json'); $diff = Get-Changes $start $three
+$three = Get-Owners (Get-Types '3-sau-go.json'); $diff = @(Get-Changes $start $three)
 Test-Item ($diff.Count -eq 1 -and $diff[0] -match '^\.xlsx .*ThirdOffice') "gỡ xong: .docx trở lại chương trình cũ, .xlsx theo lựa chọn mới của người dùng ($($diff -join '; '))"
 $dead = @($types | Where-Object { $c = (Get-Types '3-sau-go.json').$_.opens; $c -and -not (Test-Path -LiteralPath $c) })
 Test-Item ($dead.Count -eq 0) "không loại tệp nào trỏ tới chương trình đã xóa$(if ($dead) { ': ' + ($dead -join ', ') })"
@@ -107,12 +107,12 @@ $code = Invoke-Setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/FULLA
 $four = Get-Owners (Get-Types '4-moi-loai.json')
 Write-Line "      /FULLASSOCIATION: $(@($types | Where-Object { $four[$_] -like "$name*" }).Count)/$($types.Count) loại tệp đổi ngay, các loại khác chờ người dùng xác nhận trong Windows"
 [void](Uninstall-App)
-$five = Get-Owners (Get-Types '5-sau-go.json'); $diff = Get-Changes $start $five
+$five = Get-Owners (Get-Types '5-sau-go.json'); $diff = @(Get-Changes $start $five)
 Test-Item ($diff.Count -eq 0) "chọn mọi loại rồi gỡ: $($types.Count - $diff.Count)/$($types.Count) loại tệp trở lại như cũ$(if ($diff) { ': ' + (($diff | Select-Object -First 5) -join '; ') })"
 
 # 5. Bấm Hủy ở trang thứ ba
 $code = Invoke-Clicker 'huy' @('-StopAt', '3')
-$six = Get-Owners (Get-Types '6-huy.json'); $diff = Get-Changes $five $six
+$six = Get-Owners (Get-Types '6-huy.json'); $diff = @(Get-Changes $five $six)
 Test-Item ($code -ne 0 -and $diff.Count -eq 0 -and -not (Get-Item -LiteralPath "Registry::$un" -ErrorAction SilentlyContinue) -and -not (Test-Path -LiteralPath (Join-Path $dir 'editors.exe'))) "bấm Hủy: không cài gì, không loại tệp nào đổi (mã $code)"
 
 } catch { $script:failed++; Write-Line "SAI  bài thử dừng ở dòng $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)" }

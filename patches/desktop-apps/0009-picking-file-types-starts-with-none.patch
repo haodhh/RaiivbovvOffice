@@ -1,0 +1,14 @@
+diff --git a/package/inno/_code.iss b/package/inno/_code.iss
+index 9deae63..2d588cd 100644
+--- a/package/inno/_code.iss
++++ b/package/inno/_code.iss
+@@ -411,7 +411,8 @@ begin
+       for  i := 0 to GetArrayLength(AudioExts) - 1 do
+       begin
+         ChlbAudio.AddCheckBox(AudioExts[i], '', 1, False, True, False, False, nil);
+-        AudioExtEnabled[i] := True;
++        // "Open only the types I pick" begins with nothing picked. All 35 were ticked, and who wanted one had to untick 34
++        AudioExtEnabled[i] := False;
+       end;
+ 
+       OnAudioClick := False;
