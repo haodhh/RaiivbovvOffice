@@ -73,7 +73,7 @@ function play(spec, start, turns) {
     if (what < 45) {
       const list = [...model['Một']].filter(([, e]) => !e.f);
       if (!list.length) break;
-      const [k] = list[dice(list.length)], [r, c] = k.split(',').map(Number), v = dice(199) - 99;
+      const [k, was] = list[dice(list.length)], [r, c] = k.split(',').map(Number), some = dice(199) - 99, v = some === was.v ? some + 1 : some;    // gõ lại đúng số cũ thì không có gì để hoàn tác
       past.push(copy()); future.length = 0;
       model['Một'].set(k, { v });
       Asc.editor.asc_showWorksheet(ws['Một'].getIndex());

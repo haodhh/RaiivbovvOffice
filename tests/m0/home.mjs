@@ -116,9 +116,13 @@ try {
     if (page) { await sleep(3500); await shut(page.id); }
     return !all ? 'danh sách không hiện sau 15 giây' : !page ? 'bấm tệp trên máy mà 8 giây không mở' : opened > 14 ? `${opened.toFixed(0)} giây mới mở được tệp trên máy` : (console.log(`      danh sách hiện sau ${shown.toFixed(1)} giây, tệp trên máy mở sau ${opened.toFixed(1)} giây kể từ lúc chạy ứng dụng`), '');
   });
-  await step('kéo một tệp thả vào trang chủ thì tệp mở ra', async () => {
-    const f = file('Kéo thả.docx', 'docx'), before = new Set((await targets()).map(x => x.id)), [x, y] = [700, 420], data = { items: [], files: [f], dragOperationsMask: 1 };
-    for (const type of ['dragEnter', 'dragOver', 'drop']) await home.send('Input.dispatchDragEvent', { type, x, y, data });
+  if (hidden) console.log('BỎ    kéo một tệp thả vào trang chủ: cần chuột và màn hình đang hiện');
+  else await step('kéo một tệp thả vào trang chủ thì tệp mở ra', async () => {
+    // Ứng dụng lấy tên tệp từ phép kéo thả của Windows, nên phải kéo bằng chuột thật
+    const f = file('Kéo thả.docx', 'docx'), before = new Set((await targets()).map(x => x.id)), w = (await t.desk().ask({ do: 'windows' })).windows.find(w => !w.owned && w.w > 600);
+    if (!w) return 'không thấy cửa sổ chính';
+    const r = powershell('drag_file.ps1', ['-File', f, '-X', String(w.x + Math.round(w.w * 0.6)), '-Y', String(w.y + Math.round(w.h * 0.55))], 60000), said = (r.out || r.err).trim();
+    if (said !== 'Copy') return `nơi nhận trả lời ${said}`;
     const page = await until(async () => (await targets()).find(q => !before.has(q.id) && q.type === 'page'), 10000);
     if (!page) return 'thả vào mà không mở';
     await sleep(3500);

@@ -236,6 +236,7 @@ jobs:
               'Các phần của bài trình chiếu' = { node tests/compat/sections.mjs $env:APP out/bo-mau out/phan }
               'Tệp CSV và TSV'       = { node tests/compat/csv.mjs $env:APP out/csv }
               'Tính lại khi sửa dữ liệu' = { node tests/compat/recalc.mjs $env:APP out/tinh-lai }
+              'Sắp xếp, lọc, nhóm, kéo điền' = { node tests/compat/table_ops.mjs $env:APP out/bang }
               'Tính lại trong sổ ngẫu nhiên' = { node tests/compat/recalc_random.mjs $env:APP out/ngau-nhien --books 25 --turns 60 }
               # Bảng tính do LibreOffice vẽ ở việc sau: nó tính lại mọi công thức, còn bộ chuyển của ứng dụng in số lưu sẵn
               'So hình từng trang'    = { python tests/compat/render.py out/bo-mau out/hai-vong out/hinh --with "app=$env:APP" --only DOCX,PPTX,PDF,PHU }

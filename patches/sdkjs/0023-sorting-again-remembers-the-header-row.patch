@@ -1,0 +1,18 @@
+diff --git a/cell/view/WorksheetView.js b/cell/view/WorksheetView.js
+index 75eed58..2f6d7aa 100644
+--- a/cell/view/WorksheetView.js
++++ b/cell/view/WorksheetView.js
+@@ -26036,8 +26036,12 @@ function isAllowPasteLink(pastedWb) {
+ 			}
+ 
+ 			if(columnSort) {
+-				if(modelSort) {
++				if(modelSort && null != modelSort._hasHeaders) {
+ 					dataHasHeaders = /*!modelSort.Ref.isEqual(selection) ?*/ modelSort._hasHeaders /*: false*/;
++				} else if (modelSort && modelSort.Ref && modelSort.Ref.r1 === selection.r1 + 1) {
++					//after redo, and in a file that was sorted before, only the sorted area is known. Without this the dialog took the header row
++					//for data and sorted it in
++					dataHasHeaders = true;
+ 				} else {
+ 					dataHasHeaders = window['AscCommonExcel'].ignoreFirstRowSort(t.model, selection);
+ 				}

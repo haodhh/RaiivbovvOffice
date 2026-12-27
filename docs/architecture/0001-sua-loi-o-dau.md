@@ -32,6 +32,9 @@ Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một
 | **Cột lũy kế `SUM($G$2:G9)` giữ số cũ sau khi sửa một dòng, nếu nơi khác cũng cộng vùng đó; `SUM(G9:G$2)` kéo qua dòng cố định thì cả cột sai ngay khi mở** | `patches/sdkjs`: bộ máy báo thay đổi giữa các ô |
 | Kết quả tự tràn (`FILTER`, `UNIQUE`…) đổi số dòng thì công thức biến thành chữ khi máy để vùng Việt Nam hoặc Séc | `patches/sdkjs` |
 | Sắp xếp lẫn D với Đ, và thứ tự trong tệp khác trên màn hình | `patches/sdkjs` |
+| Đang lọc mà gõ rồi Ctrl+Enter thì ghi đè cả dòng ẩn; hộp Sắp xếp quên dòng tiêu đề sau khi hoàn tác hoặc khi mở tệp đã từng sắp xếp | `patches/sdkjs` |
+| Định dạng theo điều kiện chỉ ghi ở phần mở rộng của Excel 2010 nên trình khác không thấy | `patches/sdkjs`: màu đưa vào danh sách chung của `styles.xml` |
+| Danh sách chọn, giới hạn nhập cũng vậy | **Chỉ có thể ở `core`** (`OOXML/XlsxFormat/Worksheets/DataValidation.cpp`) |
 | CEILING, FLOOR số âm, MROUND trên 2 tỷ, VLOOKUP có dấu `*`, hàm thống kê lấy dữ liệu ở trang khác tính sai | `patches/sdkjs` |
 | Mở rồi lưu CSV làm hỏng mã hàng, ngày, dấu ngăn cột, bảng mã, và chạy công thức lạ trong tệp | `brand/files/sdkjs/cell/model/TextFile.js` quyết định từng ô, `textfile.h` giữ dạng của tệp |
 | Từ điển gạch đỏ "hóa, xóa, khóa, hủy, tùy" | `tools/brand/words.py`, bổ sung từ điển khi dựng |

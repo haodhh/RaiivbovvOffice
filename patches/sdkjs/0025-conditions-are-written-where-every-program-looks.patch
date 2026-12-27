@@ -1,0 +1,23 @@
+diff --git a/cell/model/Serialize.js b/cell/model/Serialize.js
+index d5073a2..a7109b1 100644
+--- a/cell/model/Serialize.js
++++ b/cell/model/Serialize.js
+@@ -7167,7 +7167,17 @@
+ 				this.bs.WriteItem(c_oSer_ConditionalFormattingRule.Bottom, function() {oThis.memory.WriteBool(rule.bottom);});
+ 			}
+ 			if (null != rule.dxf) {
+-				this.bs.WriteItem(c_oSer_ConditionalFormattingRule.Dxf, function(){oThis.bsw.WriteDxf(rule.dxf);});
++				//The format goes to the common list in styles.xml, as Excel writes it. With the format inside, the converter wrote every rule as an
++				//extension of Excel 2010, and programs that don't know it showed no colours. Only a rule that looks at another sheet needs that form
++				const isOtherSheet = rule.aRuleElements.some(function(elem) {
++					return elem instanceof AscCommonExcel.CFormulaCF && -1 !== (elem.Text || "").replace(/"[^"]*"/g, "").indexOf("!");
++				});
++				if (isOtherSheet) {
++					this.bs.WriteItem(c_oSer_ConditionalFormattingRule.Dxf, function(){oThis.bsw.WriteDxf(rule.dxf);});
++				} else {
++					this.bs.WriteItem(c_oSer_ConditionalFormattingRule.DxfId, function(){oThis.memory.WriteLong(oThis.InitSaveManager.aDxfs.length);});
++					this.InitSaveManager.aDxfs.push(rule.dxf);
++				}
+ 			}
+ 			if (null != rule.equalAverage) {
+ 				this.bs.WriteItem(c_oSer_ConditionalFormattingRule.EqualAverage, function() {oThis.memory.WriteBool(rule.equalAverage);});

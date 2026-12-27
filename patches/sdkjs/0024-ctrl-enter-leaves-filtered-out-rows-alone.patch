@@ -1,0 +1,47 @@
+diff --git a/cell/view/WorksheetView.js b/cell/view/WorksheetView.js
+index 2f6d7aa..23e44f8 100644
+--- a/cell/view/WorksheetView.js
++++ b/cell/view/WorksheetView.js
+@@ -19484,6 +19484,8 @@ function isAllowPasteLink(pastedWb) {
+ 		const userShiftKey = shiftKey;
+ 		let applyByArray = ctrlKey && shiftKey;
+ 		//t.model.workbook.dependencyFormulas.lockRecal();
++		//in a filtered list Ctrl+Enter writes to the rows that are shown, as the Delete key does
++		const onlyShownRows = userCtrlKey && !userShiftKey && ws.autoFilters.bIsExcludeHiddenRows(ws.selectionRange.getLast(), ws.selectionRange.activeCell);
+ 
+ 		let arrayCannotExpand; 	// flag, needed to avoid selecting the entire expected dynamic range in situations where the array cannot open
+ 		let beforeSpillRange;
+@@ -19738,6 +19740,9 @@ function isAllowPasteLink(pastedWb) {
+ 				this.workbook.MacrosAddData(AscDFH.historydescription_Spreadsheet_SetCellValue, AscCommonExcel.getFragmentsText(val));
+ 			
+ 			// set the value to the selected range
++			if (onlyShownRows) {
++				ws.excludeHiddenRows(true);
++			}
+ 			if (ctrlEnterWithDynamicArray) {
+ 				var _formula = new AscCommonExcel.parserFormula(AscCommonExcel.getFragmentsText(val).substr(1), null, t.model);
+ 				if (_formula.parse(true)) {
+@@ -19799,6 +19804,9 @@ function isAllowPasteLink(pastedWb) {
+ 				}, null, applyByArray ? bbox : ((!applyByArray && ctrlKey) ? null : undefined), null, AscCommonExcel.bIsSupportDynamicArrays && (dynamicSelectionRange || beforeSpillRange) ? {range: dynamicSelectionRange, beforeSpillRange: beforeSpillRange} : null);
+ 			}
+ 
++			if (onlyShownRows) {
++				ws.excludeHiddenRows(false);
++			}
+ 			this.workbook.FinalizeAction();
+ 			// recalc all volatile arrays on page
+ 			//t.model.dynamicArrayManager.recalculateVolatileArrays();
+@@ -19830,7 +19838,13 @@ function isAllowPasteLink(pastedWb) {
+ 			if (pivotTable) {
+ 				pivotTable.editCell(c.bbox, AscCommonExcel.getFragmentsText(val));
+ 			} else {
++				if (onlyShownRows) {
++					ws.excludeHiddenRows(true);
++				}
+ 				c.setValue2(val, true);
++				if (onlyShownRows) {
++					ws.excludeHiddenRows(false);
++				}
+ 			}
+ 			// recalculate all volatile arrays on page
+ 			//t.model.dynamicArrayManager.recalculateVolatileArrays();
