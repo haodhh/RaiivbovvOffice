@@ -1,0 +1,1785 @@
+{
+ "version": 1,
+ "files": [
+  {
+   "id": "DOCX-01",
+   "file": "docx-01-cong-van.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "thể thức công văn: hai cột đầu trang, nơi nhận, chữ ký",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "3f400bc3ec74d4e1e36b17f280941656f14abf76b3725b64af461e6c309080b6",
+   "answer_sha256": "31651bd739c51da31c48e80621525881334713078b72102165c77aa88204d398"
+  },
+  {
+   "id": "DOCX-02",
+   "file": "docx-02-to-trinh.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "đánh số bốn cấp",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "ec92f0630c08cda55e66c0a7d6cc7a1ade60f199d78995bf177d3432915190aa",
+   "answer_sha256": "fdc75ad84f81344d74b59d399ef3ceacfb1233751fae5d5363e5bf6201f5a5cf"
+  },
+  {
+   "id": "DOCX-03",
+   "file": "docx-03-hop-dong.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "mục lục, số trang, 10 điều",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "6d9780ae46a33b11f10ef385f25145cb0007b70b658a09e62c95007d698b23e9",
+   "answer_sha256": "3a75d8a5e3dc9f7bd49bfaae1cc917fe6c7af6e85da724526d5f4403fd2f8371"
+  },
+  {
+   "id": "DOCX-04",
+   "file": "docx-04-bien-ban-ban-giao.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "bảng dài gộp ô, lặp hàng đầu, bảng lồng",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "5c2e56d6f4dce0f4aebb31c9d81eed9d72d6a1004ea3806a8d489767bd678002",
+   "answer_sha256": "1407586385a8b80b06eb78c1213fcc1adcc3ce641180c3098c05ff52864cea41"
+  },
+  {
+   "id": "DOCX-05",
+   "file": "docx-05-bao-gia.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "bảng tiền, dòng tổng",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "21beb8d7e6494de7495ac456b9c64f1370e02d3b1aab110817b5d8cadd0147d3",
+   "answer_sha256": "4c8b0448256b726ebea9cac069523b887255d7aa4eadc0bba20a719e612645e3"
+  },
+  {
+   "id": "DOCX-06",
+   "file": "docx-06-phieu-thu.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "khổ A5 ngang, điểm dừng tab",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "feaabec94976e9ef63d80aeefb198605b30929b50292ad5cc6e270cd408ac1cd",
+   "answer_sha256": "3a69ce0178b6c41f2d0ab822af56e526366cbf9582629ab79ede83dfb1f927c1"
+  },
+  {
+   "id": "DOCX-07",
+   "file": "docx-07-ly-lich.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "ảnh thẻ neo bên phải",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "79327f3a0ba8f765639b485fd4aca9fd6d61f5c00c673b8c93b0c941241f760c",
+   "answer_sha256": "b35afa8289fe0e18b9bc21126453ae395c9e5a5390ec5220c95ebb47faf76b74"
+  },
+  {
+   "id": "DOCX-08",
+   "file": "docx-08-thu-moi-tron-thu.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "trường trộn thư",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "ba20b2a000ae5de7cd7bd5246b5705389214869be9454273e2f91e449bba62d9",
+   "answer_sha256": "21a5e3ce993941ca5d91b2552b6b652a9fe940a7ea52ff73f75df9a0f470fd97"
+  },
+  {
+   "id": "DOCX-09",
+   "file": "docx-09-du-thao-theo-doi-sua.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "sửa đổi của hai người",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "97294cd5f9e64978c6e8e42e037d2aaae4ab0d7919bd7e766666c0840be754ae",
+   "answer_sha256": "4c472014c53cadf73ac0528426c9fedae4d7946000a462b46c6a2f113945da79"
+  },
+  {
+   "id": "DOCX-10",
+   "file": "docx-10-bao-cao-co-nhan-xet.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "nhận xét và trả lời",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "e7b554fdc060d4c48d340a4d72bef6d3ad31a797ef8fee0216028d984df8e143",
+   "answer_sha256": "36cd3792c6facaadd87a71a8eb0259f317d698ecefc806d95600bd2ca750068c"
+  },
+  {
+   "id": "DOCX-11",
+   "file": "docx-11-bai-viet-cuoc-chu.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "cước chú, chú thích cuối",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "f4cc2c88a3e9157847bac089d657c673c5fddc2b2dea6ef40465e666d48fe171",
+   "answer_sha256": "b5a07e85c208f2a860bcf9264534daf230d72f425f4f46a1ec196eef1f2134d3"
+  },
+  {
+   "id": "DOCX-12",
+   "file": "docx-12-bao-cao-phu-luc-ngang.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "bốn phần dọc, ngang, A3; đầu trang chẵn lẻ",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "6acf5416e931415983cc940e9c97f8cb0ced393e5d99765b088bc6ebb7e90b88",
+   "answer_sha256": "e5c401f6b56059e357e594eebf477457a3a8b3f0b963e82b9d0c5f4e9b1eff86"
+  },
+  {
+   "id": "DOCX-13",
+   "file": "docx-13-ban-tin-hai-cot.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "phần hai cột",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "e4b951c3c2e18e361720757c7cdb284200c1da37b7c618e59a6bcd313c3b81af",
+   "answer_sha256": "ef9a203e9885b6cb7ffe75f94253b3b32d5c5d5f8dc65bd4d62bcdf68b713798"
+  },
+  {
+   "id": "DOCX-14",
+   "file": "docx-14-thong-bao-hop-chu.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "hộp chữ, hình mờ",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "9e3f580ba47e568d7e8a7f17687e94dc42a02e477a1d303e076d46e8d33b23a5",
+   "answer_sha256": "1106ddbbe37250ebe792fd4e76d5d3dc607f3b63395deda0a08be426a2b3fbf5"
+  },
+  {
+   "id": "DOCX-15",
+   "file": "docx-15-huong-dan-anh.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "ảnh bao quanh, cắt, nằm sau chữ",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "597c88f9202b13bc8d84059fe820fdb875ca94e970148c5f49a9bfa5c01d8a99",
+   "answer_sha256": "b6a3d6e9f012acf6efce6f802a6e8545eb6259fc84d837b7b7d4072996331fab"
+  },
+  {
+   "id": "DOCX-16",
+   "file": "docx-16-de-toan.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "công thức toán",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "ae52d823d51682ccff4373727e69f222ddd77334325a5101c2752ec79e683ee2",
+   "answer_sha256": "ec7a3c04b21ff67524f0e18cba14c33bfc91b6b8dc132dc05c9c2416befe9883"
+  },
+  {
+   "id": "DOCX-17",
+   "file": "docx-17-so-tay-lien-ket.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "liên kết, dấu trang, tham chiếu",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "5eef583756ae27a221cdbe51dbbdf84abf68514dd866dd16e5f65fc038a48dea",
+   "answer_sha256": "67a46aaedf4b77df062fa4c2c39774232c6790b10e10baba628ba6d98b84def6"
+  },
+  {
+   "id": "DOCX-18",
+   "file": "docx-18-don-dang-ky.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "ô điền, hộp chọn, ngày",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "78ae83a6d96bba4de69587667a739eaee96b077eb8f19aca4326d34110c70376",
+   "answer_sha256": "58d4ad54124f2a889d096561c05ade6b5da151313a4d181a4f6e12c68f0549d0"
+  },
+  {
+   "id": "DOCX-19",
+   "file": "docx-19-noi-quy-khoa.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "chỉ đọc",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "ddf4b061912d5ce9b885685566ed65b24fe14bbbaf1ed222630f7ef887eb0f35",
+   "answer_sha256": "f7d3e37c5036a5a144ed9677d7b8805c838ad99a05fc8130a9b09dc84324be52"
+  },
+  {
+   "id": "DOCX-20",
+   "file": "docx-20-dopis-cz.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "thư tiếng Séc, Calibri",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "cs-CZ",
+   "fonts": [
+    "Calibri"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "2bf3a4853f1fe0498c7116477bcb0eaee07d96f81f382fab6c1e28d693adbe81",
+   "answer_sha256": "fb9beb787e56224c2c1314ab68878d145b2f5e322644bd011385bc886ed0fa88"
+  },
+  {
+   "id": "DOCX-21",
+   "file": "docx-21-smlouva-cz.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "kiểu kế thừa, phông theo chủ đề, đánh số §",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "cs-CZ",
+   "fonts": [
+    "Calibri"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "0c4fa8d104a555199e1f78692ade23186f767eacf2ef37a560525e9338a215d1",
+   "answer_sha256": "b758c48988b12e45b2c48bfbf0a94901b8810ef414a2fe8270dbb1102322123c"
+  },
+  {
+   "id": "DOCX-22",
+   "file": "docx-22-letter-en.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "khổ Letter, tiếng Anh",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "en-US",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "12d8cdd5e20d933d503ffeed1ac36bfaf2c7208919ecd58efceb117b1d272cf2",
+   "answer_sha256": "61c3de0eb1cd7d240c8e1647ecac447b147fae8b9491d1bd99cffa3e1e6284a8"
+  },
+  {
+   "id": "DOCX-23",
+   "file": "docx-23-thuat-ngu-ba-tieng.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "ba ngôn ngữ trong một tệp",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "99c90e5c0ca2e00147537621220b4881c581740789b43f743c597a9af5c41158",
+   "answer_sha256": "5737313a8a12e633b864ebbbf62accdd871baec130b4227ea8188657fae7e518"
+  },
+  {
+   "id": "DOCX-24",
+   "file": "docx-24-bao-cao-bieu-do.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "biểu đồ cột kèm số liệu",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "1c6aeeed8b43bec743ffd3d0b86f603b401fe3e05f5ed93cf55eebfb77d13a75",
+   "answer_sha256": "9cb596214d572ebe77f1057bef42753bd296d4b3ce96fb83db588ea991105d5f"
+  },
+  {
+   "id": "DOCX-25",
+   "file": "docx-25-nhung-bang-tinh.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "bảng tính nhúng",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "c7e0fced5f9901cf1a0864dce13f2f302adab00a132efbd303edc64fd3bd00c3",
+   "answer_sha256": "1a8b47becf4c3e32156b7effdc47eef6550b8402d45d16a455b9e6220adfdae6"
+  },
+  {
+   "id": "DOCX-26",
+   "file": "docx-26-phong-tcvn3.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "chữ mã TCVN3",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    ".VnTime"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "4a28ee4b30952fd99d6b87228f9c699af8e66f4a37999833646b333f770b8dc7",
+   "answer_sha256": "185fcbfe141844e44078c33efc13d5442d01018cf5daa4764932ddf27af895bf"
+  },
+  {
+   "id": "DOCX-27",
+   "file": "docx-27-phong-vni.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "chữ mã VNI",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "VNI-Times"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "681fdf096e29b9ac6f7749e9601dab6484de55cc17f529df53f7cf32a5588485",
+   "answer_sha256": "29acafb8d710654d6494518de9e0599fbb01c01f9710e4236ee59a77d7714586"
+  },
+  {
+   "id": "DOCX-28",
+   "file": "docx-28-giay-khen.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "khung trang, chữ lớn đầu đoạn, chữ dọc",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "ed20ec43d9c794ed1e5b9121d95f93514b950dc9c7c3ee73b19a27703b238b83",
+   "answer_sha256": "bcaf37e16af38faecb951e767427e548b137608f25a736a393066d0ca334105d"
+  },
+  {
+   "id": "DOCX-29",
+   "file": "docx-29-bao-cao-thuong-nien.docx",
+   "kind": "docx",
+   "critical": true,
+   "about": "dài hơn 50 trang, hai mục lục, 16 bảng",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "bafdcc05d0c08d7ebfa6729a6df22879fd6823939949ec39f3339d2eec3da04c",
+   "answer_sha256": "14941d5e1ab62c7e00879ceeb5a31b0542c61268b69501197d1efc8237511a5a"
+  },
+  {
+   "id": "DOCX-30",
+   "kind": "docx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "DOCX-31",
+   "kind": "docx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "DOCX-32",
+   "kind": "docx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "DOCX-33",
+   "kind": "docx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "DOCX-34",
+   "kind": "docx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "DOCX-35",
+   "kind": "docx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "XLSX-01",
+   "file": "xlsx-01-bang-ke-ban-hang.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "tiền hàng, tổng, biểu đồ",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "62bd82dddf503023d140237b54f5100f9153f4f5b81bb6ca41774c30239952a1",
+   "answer_sha256": "045979920ae02d1e28a94019455e320882ec94499d10de8613b916ef11298eec"
+  },
+  {
+   "id": "XLSX-02",
+   "file": "xlsx-02-danh-muc-hang.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "mã có số 0 đứng đầu, mã vạch, 500 dòng",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "983d9702de434f6d10003ec35b752c3a3ff19ba79e7354d1e160db59ec1a9e11",
+   "answer_sha256": "7ec97efcc716a63e572b5266e33ac7268d479b07ed85647ab7f91d8c0f055ddd"
+  },
+  {
+   "id": "XLSX-03",
+   "file": "xlsx-03-bang-luong.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "thuế thu nhập nhiều bậc",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "8050709c4a0d853d6bc44361800fb04a10ccf289047e3bf43af1bb01eb3a2954",
+   "answer_sha256": "31408876eb16d7387710adff75f20b2f95248da2112798cdecc98e6953e0fd1a"
+  },
+  {
+   "id": "XLSX-04",
+   "file": "xlsx-04-so-quy.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "tồn quỹ cộng dồn",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "4253cd3cd38a7a876d72e363480839a33623ea6012856e4d118932163cb2be87",
+   "answer_sha256": "d25d2cb7032e0b8c0a90661a09b08b12bad07e16ffd702ebcca2f371240156ab"
+  },
+  {
+   "id": "XLSX-05",
+   "file": "xlsx-05-cong-no.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "SUMIFS, COUNTIFS giữa hai trang",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "08058ef56edbe3ce8ef618aa3da0b03db0b6df690340f75aacb710348c346ac5",
+   "answer_sha256": "be56a23acc20bee7f6b9b0a9032f66a4a4c35dadbffd72574ab7b586f50acb36"
+  },
+  {
+   "id": "XLSX-06",
+   "file": "xlsx-06-nhap-xuat-ton.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "bốn trang, tra cứu và cộng theo mã",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "08161f0070d6b9831ce242e284b7f52d7d2a730b8d9d72e89a5c6980c781646c",
+   "answer_sha256": "8ba021cf5e752949516778fb4059281bbe000c0a89fde8236a2fd12f517dd6f8"
+  },
+  {
+   "id": "XLSX-07",
+   "file": "xlsx-07-hoa-don.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "hóa đơn in khổ A5",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "41a8f97313a56781646929fedb606fa99ae78ca53629b8184c96835e01cd7c15",
+   "answer_sha256": "216691af8d351d6930c6ebc2b90982375c1e7d1e52182fcb5ffc20f1b390417e"
+  },
+  {
+   "id": "XLSX-08",
+   "file": "xlsx-08-tra-cuu-va-loi.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "VLOOKUP, INDEX, các lỗi",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "2e62aec818df33bf3f610e88fa0dec7708cc33a774848c53cdf21210af8d1e9f",
+   "answer_sha256": "03ef945edfe4f38335fdaa1b3df29088b651dfdc625ee81f9f8e04ce9f4138f9"
+  },
+  {
+   "id": "XLSX-09",
+   "file": "xlsx-09-ham-mang-dong.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "UNIQUE, FILTER, XLOOKUP",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "9882faa6d4ae38035b25417ef44853fb07afb147a9f2095ddc25e339d3d9e181",
+   "answer_sha256": "f50920b153172c68e303a9704016cd278e8c4f7b55348f517f20075b49701439"
+  },
+  {
+   "id": "XLSX-10",
+   "file": "xlsx-10-pivot.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "bảng Pivot kèm bộ nhớ đệm",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "c77da4ef0bbb85c082c2e813222dc9d099ce12e89fa10de868d61ee22b8e8c3e",
+   "answer_sha256": "61ba865c2d96f129149dbebe77a2e73e7d821926eabe18d0bd5c0541b04eae9b"
+  },
+  {
+   "id": "XLSX-11",
+   "file": "xlsx-11-dinh-dang-dieu-kien.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "bảy loại quy tắc",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "b92c76ae98cacc35ef02536442c2a1e2e8a79d5f8b8cd55722cb6db3b5e1e428",
+   "answer_sha256": "2d504792429bf8da7d8e4c8ebcebc4ce0e5e154562a95429d698af9d009959ba"
+  },
+  {
+   "id": "XLSX-12",
+   "file": "xlsx-12-rang-buoc-nhap.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "bảy loại ràng buộc",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "739d59a382d0e2507edb89b59ef93f0ce7549da5a6162b0c25e905197e15e446",
+   "answer_sha256": "e33b86add75783ce5f60b698b962a6a8a1e063940014d6da74a1760b9112cb2a"
+  },
+  {
+   "id": "XLSX-13",
+   "file": "xlsx-13-bieu-do-ket-hop.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "cột và đường hai trục, tròn, đường",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "3abbb7a2e583351519f72ee37548a661cd4f140774de499518eecc4b41f99829",
+   "answer_sha256": "95f52de0e3786a11944b5e8c6a7a2b14d7909c51cafd99004c70ad28cc658d35"
+  },
+  {
+   "id": "XLSX-14",
+   "file": "xlsx-14-khoa-trang.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "ô mở, công thức giấu, khóa cấu trúc",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "9208b24aa6dc69ca47769356b6fab7e34a6af58f05fe335b8da28b35f8a2f94b",
+   "answer_sha256": "6bccd31f4b5cda0dac3a73c9dac35cb18e01ad6a5cdb436d062c81f931001f00"
+  },
+  {
+   "id": "XLSX-15",
+   "file": "xlsx-15-an-hien.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "hàng, cột, trang ẩn và ẩn sâu",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "6914432d4318a0afbd66375789dc20c90706bb23604be4a2e61cfac77a6cc638",
+   "answer_sha256": "f402ea5d3f270c8052bdb12508cde2f749e713ce4cf77d8bbb1a3da0bbf73043"
+  },
+  {
+   "id": "XLSX-16",
+   "file": "xlsx-16-in-nhieu-trang.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "vùng in, hàng lặp, ngắt trang, đầu chân trang",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "beb3f2ab99bff8d0f2979b818d3e6810e70445c90fc4bb2c30dd37f2ced06b5c",
+   "answer_sha256": "b4880366a0e6c70733e4d8a584288f5c41ad76406a1bd3540454069805c8f6b1"
+  },
+  {
+   "id": "XLSX-17",
+   "file": "xlsx-17-ngay-gio.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "ngày dài tiếng Việt, tổng giờ quá 24",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "3d13c6eb8f93e9ea8884463f81463090f8fa0fc00a92d9fdcda9297c80de4c62",
+   "answer_sha256": "160fb34d2e4f746c84da9cbce3027776234cbebe63748b87672bb64225bb5e97"
+  },
+  {
+   "id": "XLSX-18",
+   "file": "xlsx-18-faktura-cz.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "hóa đơn tiếng Séc, Kč",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "cs-CZ",
+   "fonts": [
+    "Calibri"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "606c88668f4e830174e003603a79248852df6c3ffed3ba4985661364405940f0",
+   "answer_sha256": "f4452a2378465693bc133b28834df59da2dbce12b8db155824ac687028571d60"
+  },
+  {
+   "id": "XLSX-19",
+   "file": "xlsx-19-cong-thuc-mang.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "công thức mảng kiểu cũ",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "f04425c1796d1ba9568980dd1ae6816dade8dfe4958990c16a67d030d2222faf",
+   "answer_sha256": "9ccc899c4f242e4baa2f703e45aab73b95eacebdcd09fc15326f7c2525731777"
+  },
+  {
+   "id": "XLSX-20",
+   "file": "xlsx-20-vung-co-ten.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "tên vùng, tên hằng, tên công thức",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "6db0512b1088150d8938104660b2bbf233d0533979c0973dfdc308d48daf1821",
+   "answer_sha256": "862e7f3e89ebd328394ec7e278d4f311d428998b38b3ad76400cf5766faaf3d9"
+  },
+  {
+   "id": "XLSX-21",
+   "file": "xlsx-21-bang-cau-truc.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "bảng có cấu trúc, dòng tổng",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "be7f2baf6e2e05b2326ed57fe568ae61ef3cf9bf28eb72354664ffa043fbe773",
+   "answer_sha256": "7f6fc2756fa1e20255ceefee295ea11de4267f93e1907d3be83b2c6533f3aa8e"
+  },
+  {
+   "id": "XLSX-22",
+   "file": "xlsx-22-loc-va-nhom.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "bộ lọc đang bật, nhóm hàng, SUBTOTAL",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "78f74f7eaf36160606999f773991c7ef7847b49fa9243945ddc4a1c201570a41",
+   "answer_sha256": "52bb84beb3772bdda016824fe44852d37734ce9b2b4c24dfa41c249b2bd89549"
+  },
+  {
+   "id": "XLSX-23",
+   "file": "xlsx-23-ghi-chu-lien-ket.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "ghi chú, trao đổi, liên kết",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "9eca412758fb6f8bc89362049ab45fd7917e58741ad08aaaf8558ec98852a65f",
+   "answer_sha256": "b780cb5f07573c1af6e070c243ad8e5e07514e6f42b32dad8396fef40d7878c7"
+  },
+  {
+   "id": "XLSX-24",
+   "file": "xlsx-24-danh-sach-co-anh.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "bốn ảnh trong trang tính",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "cdbd68b89ff6ed5998c54bcb29d5fe3aae34ad0bbdd4f10f3297b7745b37de6d",
+   "answer_sha256": "490d1038fbdce63e96a636da39e881d3d51d3e17e4c4376f5c61ce656ca5a261"
+  },
+  {
+   "id": "XLSX-25",
+   "file": "xlsx-25-so-lon-ma-so.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "căn cước, tài khoản, 15 chữ số",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "c336a36e192335acfacf631bd90d226fda6069c7b811a6034b20a9e50db802d4",
+   "answer_sha256": "89e3ba6d8982d9a3ecc9910320d8242cc79ac6c67a1304b4bb473585f3068fdc"
+  },
+  {
+   "id": "XLSX-26",
+   "file": "xlsx-26-so-ca-nam.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "13 trang, tham chiếu xuyên trang",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "9d89756ba3a9e3a426a0a44c177a4d23e40bc3f9377a3582636899f445526cc6",
+   "answer_sha256": "22a66560d97e77f4345e45b5ed2dbeba4cfc702b89f6349802f000f67961d575"
+  },
+  {
+   "id": "XLSX-27",
+   "file": "xlsx-27-lien-ket-ngoai.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "lấy giá từ tệp khác",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "f955bcb924043773c6397666bffb75b5bca689ef51c43e4c459ac55321fc6612",
+   "answer_sha256": "fd1fef5804bdb1e8a5bbe419cc4830e944d994f01b139e34df9363c8dbeabb65"
+  },
+  {
+   "id": "XLSX-28",
+   "file": "xlsx-28-do-thi-trong-o.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "Sparkline",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "1317c8b4db3738b0e5b3a10d7beefd544017052571745faeb5086c31af91ab99",
+   "answer_sha256": "dd070f2e38248a55396fe0d5f700aba14b81dbaa1cd9b06b8af6837f8293b252"
+  },
+  {
+   "id": "XLSX-29",
+   "file": "xlsx-29-ngay-1904.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "hệ ngày 1904",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "a65d93bda0a2937d9e655d518a02f7101f80e45da5ac4bf4bc3e430ab7d13cc5",
+   "answer_sha256": "405b92a560546839814b1d5932e879ea2ec91b8820496111dd18b099a2f2dc85"
+  },
+  {
+   "id": "XLSX-30",
+   "file": "xlsx-30-chu-nhieu-kieu.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "chữ nhiều kiểu trong một ô",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "b327d669fbe7f06a4c922826e828ecd45200717157b2ce415b0f5ded70acc080",
+   "answer_sha256": "9294dba0da2ae44f634ffb9c87505e858a3dc071eee3e679cbc95a823643ed72"
+  },
+  {
+   "id": "XLSX-31",
+   "file": "xlsx-31-ham-chu.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "hàm chữ với tiếng Việt",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "11adcd7938775d5ba6b1a5ebefde2d58d2abb926bdfcd9d6c9a39268bf095da5",
+   "answer_sha256": "8a3b362c1354b835fbc3dc11ed00a7b90e5b7a1f408fa0a7abf8d33d124b041f"
+  },
+  {
+   "id": "XLSX-32",
+   "file": "xlsx-32-ham-ngay.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "hàm ngày, năm nhuận",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "a454520ef4c0c5e6f3a688263ecd1a10afaa3239a0cd9fb0f7e7e7f6a86f8b08",
+   "answer_sha256": "06b809f91744f4f7346009612fe7364fb7621b2b09020ea3ec1c72f8221051d1"
+  },
+  {
+   "id": "XLSX-33",
+   "file": "xlsx-33-loan-en.xlsx",
+   "kind": "xlsx",
+   "critical": false,
+   "about": "tài chính, tiếng Anh",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "en-US",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "e18197c1b47a1086c6c677ee4181e6a58a4b4ac9514f6829ff1566ddd7b31499",
+   "answer_sha256": "efed9e9298a1a0f7f39bf744c1c5fe1a7735453a2a033730161734363c091ff6"
+  },
+  {
+   "id": "XLSX-34",
+   "file": "xlsx-34-du-lieu-lon.xlsx",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "20.000 dòng có công thức",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
+   "sha256": "dae16e93107fe1d0f8b0218ddffec15dc28f6b96a57f453c591528f7a4a2e3f4",
+   "answer_sha256": "fa03d1d84804300546fe29495b7abacfcd48729530e795b2bfc484e9297751cb"
+  },
+  {
+   "id": "XLSX-35",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "XLSX-36",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "XLSX-37",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "XLSX-38",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "XLSX-39",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "XLSX-40",
+   "kind": "xlsx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "PPTX-01",
+   "file": "pptx-01-bao-cao-quy.pptx",
+   "kind": "pptx",
+   "critical": true,
+   "about": "ô giữ chỗ, danh sách ba cấp, đánh số",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "99754117a7d5dfe218cfc2d8068944a712cb80314f21e09518b73f8bbaa045c8",
+   "answer_sha256": "2da96578f6d3f1965e157d3a37aee7c5ad81aaa3c1170faae162eaca86e6430c"
+  },
+  {
+   "id": "PPTX-02",
+   "file": "pptx-02-bang-gia.pptx",
+   "kind": "pptx",
+   "critical": true,
+   "about": "bảng gộp ô",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "1be3eeedbf7c3d88f57056c35898f4c21594de95796c677c390f63753ff7ea3e",
+   "answer_sha256": "62606f4c5bf2b794fdcbe6cf6b3fa9fcee748cb319aa255e2dd69365536ffd8a"
+  },
+  {
+   "id": "PPTX-03",
+   "file": "pptx-03-bieu-do-doanh-thu.pptx",
+   "kind": "pptx",
+   "critical": true,
+   "about": "ba biểu đồ kèm số liệu",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "2cf92aa68a7e296a7b69f0ba3994e0018e575440a2d775d9c0e108d720d210c0",
+   "answer_sha256": "fd8814440776dd16875602203d093d2610ad72a90ca0d8cc4ea4814cf93d9cff"
+  },
+  {
+   "id": "PPTX-04",
+   "file": "pptx-04-quy-trinh-smartart.pptx",
+   "kind": "pptx",
+   "critical": false,
+   "about": "SmartArt",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "33660f68a85257729084abadfa134db44bf65a5aaba626cfc667ea04c97db4a3",
+   "answer_sha256": "01b92a6dcadff644b5574303c9c464571edc886b907acddbebcfa80b812b18fc"
+  },
+  {
+   "id": "PPTX-05",
+   "file": "pptx-05-am-thanh-video.pptx",
+   "kind": "pptx",
+   "critical": false,
+   "about": "WAV và AVI nhúng",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "6778c4da361b853dfb959ab9a2de15a7629072348d53ed2ccd0b8603b09fbc6e",
+   "answer_sha256": "c2ad759266d4bdd28c94ba63989067075219e4eeb2dad08d1dbe642d9dbb0dde"
+  },
+  {
+   "id": "PPTX-06",
+   "file": "pptx-06-chuyen-trang.pptx",
+   "kind": "pptx",
+   "critical": false,
+   "about": "sáu kiểu chuyển trang, có Morph",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "add06674bd8018d79fea1fc03a38f79a9ed26808b6ec1280827fcaa437c5be11",
+   "answer_sha256": "6b8611349defa309a3314d55368a62cb9f4ed06d4397319863c241b3ce6ba751"
+  },
+  {
+   "id": "PPTX-07",
+   "file": "pptx-07-hoat-hinh.pptx",
+   "kind": "pptx",
+   "critical": false,
+   "about": "ba hiệu ứng theo thứ tự",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "d864edd4cd2ed3b0d90c33bc873417e02c15605e64b4e0e27851606bab9af745",
+   "answer_sha256": "bd513501d2d264a8d4479b083a34865399457eb29d477dbffac36d3f7a33b301"
+  },
+  {
+   "id": "PPTX-08",
+   "file": "pptx-08-ghi-chu-nguoi-noi.pptx",
+   "kind": "pptx",
+   "critical": true,
+   "about": "ghi chú của người nói",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "834787997b0d54bfb3da63e174d2d1d7d27a20ccb85bf61bf41ecbe32e721b8f",
+   "answer_sha256": "34fe4c6ad5e40905d95701ba497af0c38c94448c1bc92ec02c547d62621835a2"
+  },
+  {
+   "id": "PPTX-09",
+   "file": "pptx-09-trang-an-va-phan.pptx",
+   "kind": "pptx",
+   "critical": false,
+   "about": "trang ẩn, ba phần",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "c7804fa7da71b57c84da3165e9c4bae8c0699778a6916a4a80cfcaf8f26faa4b",
+   "answer_sha256": "05e76183de0eb34dbc1763b4070039a1540ce2e201147660afe143c3bd98ec38"
+  },
+  {
+   "id": "PPTX-10",
+   "file": "pptx-10-lien-ket.pptx",
+   "kind": "pptx",
+   "critical": false,
+   "about": "liên kết trong và ngoài",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "7c20da53b2ec5cb9542a4f8352d1b6232ee91b6a5e74ecd151b4d4c88121d477",
+   "answer_sha256": "9f287abbda690b753edbc99eea8585b3c644ccc6f57cecac3e75a7e5962a7833"
+  },
+  {
+   "id": "PPTX-11",
+   "file": "pptx-11-review-en.pptx",
+   "kind": "pptx",
+   "critical": false,
+   "about": "tiếng Anh, khổ 4:3",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "en-US",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "b598f72b4990aa811380d4d4d199326a0070442958396bdd3b3de7771db8e77b",
+   "answer_sha256": "a59884025cd91db01e35100b88911a6afafe7592d735f6ac4cd75b7e3d92716f"
+  },
+  {
+   "id": "PPTX-12",
+   "file": "pptx-12-so-do-to-chuc.pptx",
+   "kind": "pptx",
+   "critical": false,
+   "about": "nhóm hình, đường nối, ảnh cắt",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "f4a64cb20527dbf95b2d0b59415199002a311deee4048686cca0a71f4a3a0585",
+   "answer_sha256": "755727eb90738d506cfbf5cb9916b3728045a25c1b8fe32e5bdbf4d25fc964b7"
+  },
+  {
+   "id": "PPTX-13",
+   "file": "pptx-13-ban-nhap-nhan-xet.pptx",
+   "kind": "pptx",
+   "critical": false,
+   "about": "nhận xét của hai người",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "08553347733dce2f879f6e97b4650c5210fdbf2814b4f1338e7e4e3b083f24d5",
+   "answer_sha256": "613102e0b5bfc9de6b7a912d922d82d94f9002c090db05877eb9b4211bf6a78d"
+  },
+  {
+   "id": "PPTX-14",
+   "file": "pptx-14-vyrocni-zprava-cz.pptx",
+   "kind": "pptx",
+   "critical": false,
+   "about": "tiếng Séc",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "cs-CZ",
+   "fonts": [
+    "Calibri"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "0940a39137693b440e7c248ec343a3cff619655e144f5d796f099a03d3826dea",
+   "answer_sha256": "95ac2ab0b25ad8d5f989889b1670c81e44b852d4d3f70aa5c88dc40c7dc7dae3"
+  },
+  {
+   "id": "PPTX-15",
+   "file": "pptx-15-mau-cong-ty.pptx",
+   "kind": "pptx",
+   "critical": true,
+   "about": "chủ đề riêng, năm bố cục, chân trang",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "c4934f84095c3dee308e0c3486ab9364d3307faca86f173e511f0728b0a123b8",
+   "answer_sha256": "d67b2008d4e08ffe308b541b37f6c1c9a7f01e7e4ed4a7261b5521f59ef02db8"
+  },
+  {
+   "id": "PPTX-16",
+   "file": "pptx-16-giao-trinh-60-trang.pptx",
+   "kind": "pptx",
+   "critical": true,
+   "about": "60 trang",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Arial"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office PowerPoint",
+   "sha256": "27290c2aaf968559745415755c373763bc9dc106311027ce75b9887a0545c7b6",
+   "answer_sha256": "ff2b05ddb78c85b196f7b1860b165b168791a242cd1c6558d2391429d60f60f6"
+  },
+  {
+   "id": "PPTX-17",
+   "kind": "pptx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "PPTX-18",
+   "kind": "pptx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "PPTX-19",
+   "kind": "pptx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "PPTX-20",
+   "kind": "pptx",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "PDF-01",
+   "file": "pdf-01-phieu-thu.pdf",
+   "kind": "pdf",
+   "critical": true,
+   "about": "chữ và bảng, hai trang",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "4fa0ef59cd568322ed7ab1d361ed089fcd36c0c26d2a4afb8e7405256b7d6958",
+   "answer_sha256": "17a204442a217d2143167445606b9f759464c14ba7282742ff15cd4456277acf"
+  },
+  {
+   "id": "PDF-02",
+   "file": "pdf-02-hop-dong.pdf",
+   "kind": "pdf",
+   "critical": true,
+   "about": "15 điều, tự ngắt trang",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "932ac2e9f4f3cd9fa2a53643c642f902a9d0e3279c9fa885df45cff5227801fe",
+   "answer_sha256": "ba9f41d80809c8cf46bc97e0df6c4e62a32d77a76e3d32fa6aad3bab053c4808"
+  },
+  {
+   "id": "PDF-03",
+   "file": "pdf-03-smlouva-cz.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "tiếng Séc",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "cs-CZ",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "480d7dde088f76db61dbcc49e13b404e72d80e33a07d72d1268d5061252caa17",
+   "answer_sha256": "0f82ecbf82cdfa7fefc3596df21cf5b635c79147a13d3a875f832bfef6603b42"
+  },
+  {
+   "id": "PDF-04",
+   "file": "pdf-04-trang-xoay-nhieu-kho.pdf",
+   "kind": "pdf",
+   "critical": true,
+   "about": "sáu trang xoay và khác khổ",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "1e5aebff57ba481c1dca6e4373d9c11ee6495bba8e66b4bc263057fb2737d8bd",
+   "answer_sha256": "ea2fac297ae2e7017818b43204094e3d7ae0236fec232fd327fdc4a6aaeccdc1"
+  },
+  {
+   "id": "PDF-05",
+   "file": "pdf-05-giay-quet.pdf",
+   "kind": "pdf",
+   "critical": true,
+   "about": "ảnh quét, cần nhận dạng chữ",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "3467c491deb58b26305a5a0686f34f149f3a676a9b0c332956e2401a1674a53e",
+   "answer_sha256": "8e0579095d6e85a8cdce4c10c8f04230723eb94ffdafc773900596e4a5e5f010"
+  },
+  {
+   "id": "PDF-06",
+   "file": "pdf-06-giay-quet-co-chu.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "ảnh quét kèm lớp chữ ẩn",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "c94ecde012c9c8fefc18bbb3b82520482ef7c358e4b6054ae092bba9c5dea496",
+   "answer_sha256": "33c10477b5013e0c3abd54585e46416cbe3a0aa360a1cd795de2f7b4c6f5a167"
+  },
+  {
+   "id": "PDF-07",
+   "file": "pdf-07-don-dang-ky.pdf",
+   "kind": "pdf",
+   "critical": true,
+   "about": "biểu mẫu: chữ, danh sách, hộp chọn, nút tròn",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "ded30d2e9490ea90d58320fecfbd7a96b1c7bf8edb0dfb15e6dd51d9c7f95630",
+   "answer_sha256": "cef8d35f2664e3a94c1e7f9eb4b655a3e960e10a0805c69bf4bc9bce14c70d5a"
+  },
+  {
+   "id": "PDF-08",
+   "file": "pdf-08-ban-nhap-chu-thich.pdf",
+   "kind": "pdf",
+   "critical": true,
+   "about": "tám loại chú thích",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "549a73e39560964301951630349b5b86ba399864e034eaef5348a145c0f3ce82",
+   "answer_sha256": "dd8c091ed7b93817b4c463609fd06658708d788f140578c3f2a839c8b440053c"
+  },
+  {
+   "id": "PDF-09",
+   "file": "pdf-09-sach-dau-trang.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "dấu trang hai cấp",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "96f6a6b68f85a62f1bc01de68bfab968711ccac88d4a1d6748565456bf86aee7",
+   "answer_sha256": "b983bcb3e5e889a9b1fc448dcd8ce9b6641b93716ee0976985d1293942dada0d"
+  },
+  {
+   "id": "PDF-10",
+   "file": "pdf-10-ho-so-dinh-kem.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "tệp đính kèm",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "0212dff362c46415939a6071bfcbd5afa26b00a2f16b31103a71fcc4407e8513",
+   "answer_sha256": "05ddff59a51cd2cbfd05400d86b9330d4d9571534b4850abb9a9362cce220044"
+  },
+  {
+   "id": "PDF-11",
+   "file": "pdf-11-guide-links-en.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "liên kết trong và ngoài, khổ Letter",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "en-US",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "313e319e29ed3afc4b651bc7636d9b6fc1ddeb4ec76c829e6f68c338354f98a8",
+   "answer_sha256": "0e63cd7cf8bd41814fe1fd420f59ae9c1a39d3e0e64e2cfbd550f09c486091ed"
+  },
+  {
+   "id": "PDF-12",
+   "file": "pdf-12-bang-luong-mat-khau.pdf",
+   "kind": "pdf",
+   "critical": true,
+   "about": "mật khẩu mở, AES-256",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "5a23f56d93efc11a41cf9fff32cdf0d3f76a7a92a8078e37d005fd2da5fb783d",
+   "answer_sha256": "8a6a3c983873bf420fdc2e5a8d22a47f3d4bef2863b40e2004beaa9890a89941"
+  },
+  {
+   "id": "PDF-13",
+   "file": "pdf-13-chi-doc.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "hạn chế in và sửa, RC4",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "1b111838dab666210d1d09be8f0e6a4399ce0f01d9a296b7d50d9239e19a4c3a",
+   "answer_sha256": "acd4aea698555e214bbe9a81e54cee92b9ec7bca5f414b9547f380477f20833a"
+  },
+  {
+   "id": "PDF-14",
+   "file": "pdf-14-bien-ban-da-ky.pdf",
+   "kind": "pdf",
+   "critical": true,
+   "about": "chữ ký số",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "d1acfdc0ea8d605646047e30d9489421697089f02cc9b3af97d866ce872b8121",
+   "answer_sha256": "043867bc1ffaabc4946e0de7240ce13c29a1af719348eb4b208af360bf962771"
+  },
+  {
+   "id": "PDF-15",
+   "file": "pdf-15-luu-tru-pdfa.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "PDF/A-2a, gắn thẻ",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "ed3e33adda31bee5d3facd03e78759929485c1375825f3ccd98810ff32e86ebc",
+   "answer_sha256": "4c965f6989c8f0b8244c1622174ffb83c134b6599f3eb99db5156a5d7bb82253"
+  },
+  {
+   "id": "PDF-16",
+   "file": "pdf-16-ban-ve-co-lop.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "hai lớp, một lớp tắt",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "8a54c49014b491656ab39b928152df8f97fe60052967a9db17996dd1baa465a4",
+   "answer_sha256": "7c57fa7a8971b55a858ff89a3f4c75cde775c0a23a0cb7f866db5b198111d69d"
+  },
+  {
+   "id": "PDF-17",
+   "file": "pdf-17-bang-tra-dang-luong.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "đối tượng nén theo luồng",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "3bf03212169ee54fa373d15ff66691ffb7f6d67d4dcaf3192e8792975fa8337b",
+   "answer_sha256": "d176d0a772faccf65e357a3bacc3c38c7e42d9ed81a9c6465d4025507d6dfa6d"
+  },
+  {
+   "id": "PDF-18",
+   "file": "pdf-18-hong-bang-tra.pdf",
+   "kind": "pdf",
+   "critical": true,
+   "about": "bảng tra sai, phải tự dò",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "f5758a8db0aebc8f7d18ae61cb769ba3691be4a02fac0297cdac8a2384e3ca31",
+   "answer_sha256": "1a6d7e69255d4b6c4c373e9f1c91374c10af858ab2ccb528f8a1584c1694ff39"
+  },
+  {
+   "id": "PDF-19",
+   "file": "pdf-19-phong-tcvn3.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "chữ sao chép ra mã TCVN3",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "1a9911e577b79498e8b331b8a64d8e30793c974f69dccac0e6bcf6d89dd6b94d",
+   "answer_sha256": "f791b47c4d9a331497269b1c4662dffe2b072cd2e3b761e31c0c251043b54876"
+  },
+  {
+   "id": "PDF-20",
+   "file": "pdf-20-danh-muc-150-trang.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "150 trang, dấu trang",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "168328b112cceb476219991a8573c8adfe9e4150b7105df1290ae4c4af2759de",
+   "answer_sha256": "237b95f6f37db3031857b34ed7ddedba11dca819da674446a6f3db44d942c681"
+  },
+  {
+   "id": "PDF-21",
+   "file": "pdf-21-ban-ve-a1.pdf",
+   "kind": "pdf",
+   "critical": false,
+   "about": "khổ A1, chuyển màu, trong suốt",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Open Sans (nhúng)"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
+   "sha256": "7cdf9aeeaa7e2b04df90ec9551b8b76e50b4dbc901172d5dfaeb040fa8d509c7",
+   "answer_sha256": "c537f159d1570b33eb44a4096db7a2ee7de2d1dc63cd8d902dc758f39b275eef"
+  },
+  {
+   "id": "PDF-22",
+   "kind": "pdf",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "PDF-23",
+   "kind": "pdf",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "PDF-24",
+   "kind": "pdf",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  },
+  {
+   "id": "PDF-25",
+   "kind": "pdf",
+   "critical": true,
+   "about": "chỗ dành cho tệp thật",
+   "origin": "real",
+   "rights": "",
+   "sha256": null
+  }
+ ]
+}

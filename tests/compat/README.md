@@ -1,8 +1,9 @@
-# Danh sách việc cần làm được trước khi rời WPS
+# Đối chiếu với WPS và Microsoft Office
 
-`workflows.csv` ghi từng việc mà một người đang làm bằng WPS, mỗi dòng một việc. Bản 0.1 dự thảo, ngày 27/12/2026.
-Chuẩn đối chiếu: WPS Office quốc tế cho Windows, bản 12.1.0.29681, gói miễn phí. Danh sách này chỉ được coi là chốt
-khi người dùng đã xem và xác nhận từng dòng của mình.
+## `workflows.csv`: việc cần làm được trước khi rời WPS
+
+Mỗi dòng là một việc mà một người đang làm bằng WPS. Bản 0.1 dự thảo, ngày 27/12/2026. Chuẩn đối chiếu: WPS Office quốc tế cho Windows, bản
+12.1.0.29681, gói miễn phí. Danh sách này chỉ được coi là chốt khi người dùng đã xem và xác nhận từng dòng của mình.
 
 | Cột | Ý nghĩa |
 |---|---|
@@ -16,3 +17,19 @@ khi người dùng đã xem và xác nhận từng dòng của mình.
 | `verified_by` | Người đã xác nhận, để trống khi chưa có ai |
 
 Dòng `unknown` không được xóa. Nó chỉ mất đi khi có người xác nhận là không cần, và lúc đó đổi thành `N/A` kèm lý do.
+
+## `manifest.json`: 120 tệp mẫu có đáp án
+
+35 DOCX, 40 XLSX, 20 PPTX, 25 PDF. Trong đó 100 tệp do `corpus/` dựng, giống nhau từng byte trên mọi máy, nên kho chỉ giữ mã dựng và mã băm. 20 chỗ còn
+lại dành cho tệp thật đã xóa thông tin riêng. Tệp thật nằm ngoài kho công khai; manifest chỉ ghi SHA-256, và thiếu chúng thì không được coi là đủ bộ.
+
+    python tests/compat/make.py <thư mục> [--real <thư mục tệp thật>]     tạo bộ mẫu, đối chiếu mã băm; mã 3 khi thiếu tệp thật
+    python tests/compat/make.py --write                                   ghi lại manifest sau khi chủ ý đổi bộ mẫu
+    python tests/compat/features.py <tệp>                                 in mọi đối tượng đọc được
+    python tests/compat/features.py <tệp> --answer <mã>.json              so tệp với đáp án
+
+Cạnh mỗi tệp có `<mã>.json`: `keep` là những gì phải còn sau khi lưu, `edit` là thao tác sửa kèm kết quả phải ra, và chỗ sửa của vòng thứ hai. Đáp án do trình
+dựng ghi khi đưa từng thứ vào tệp; giá trị công thức do Python tính riêng. `features.py` đọc lại bằng mã khác, nên hai bên kiểm được lẫn nhau.
+`tests/test_compat.py` còn cố ý làm hỏng tệp để chắc bộ đọc nhận ra.
+
+PDF-14 có chữ ký số tạo bằng chứng thư thử, khóa bí mật đã bỏ. Đổi nội dung tệp này thì phải ký lại `corpus/chu-ky.txt`.
