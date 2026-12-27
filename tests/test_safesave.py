@@ -89,6 +89,17 @@ class SafeSave(unittest.TestCase):
         left = sorted(p.name for p in (folder or self.docs).iterdir() if p.name not in ("System Volume Information", "$RECYCLE.BIN"))
         self.assertEqual(left, names or [self.doc.name])
 
+    def forbid_writing(self, target):
+        """Một chương trình khác khóa 64 byte giữa tệp theo kiểu vẫn cho đọc nhưng không cho ghi. Trả về hàm nhả ra."""
+        code = ("import ctypes, msvcrt, os, sys\nfrom ctypes import wintypes\nclass O(ctypes.Structure): _fields_ = [('a', ctypes.c_void_p), ('b', ctypes.c_void_p), ('low', wintypes.DWORD), ('high', wintypes.DWORD), ('e', wintypes.HANDLE)]\n"
+                "k = ctypes.WinDLL('kernel32', use_last_error=True); k.CreateFileW.restype = wintypes.HANDLE; k.LockFileEx.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(O)]\n"
+                "h = k.CreateFileW(sys.argv[1], 0x80000000, 3, None, 3, 0, None)\no = O(None, None, os.path.getsize(sys.argv[1]) // 2, 0, None)\n"
+                "print('x' if k.LockFileEx(h, 1, 0, 64, 0, ctypes.byref(o)) else ctypes.get_last_error(), flush=True); sys.stdin.readline()")
+        p = subprocess.Popen([sys.executable, "-c", code, str(target)], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.addCleanup(p.kill)
+        self.assertEqual(p.stdout.readline().strip(), b"x")
+        return lambda: p.communicate(b"\n", timeout=30)
+
     def hold(self, how, target=None):
         """Một chương trình khác giữ tài liệu. how là phần chia sẻ của .NET: Read, ReadWrite... Trả về hàm nhả ra."""
         name = str(target or self.doc).replace("'", "''")
@@ -165,21 +176,31 @@ class SafeSave(unittest.TestCase):
         self.clean()
         self.assertEqual([p.name for p in self.temp.iterdir()], ["OL1.tmp"])
 
-    def test_writing_fails_halfway(self):
-        """Đây là ca đã làm mất hẳn tệp ở bản 0.0.1.5: một đoạn giữa tệp không ghi được."""
+    def test_a_part_that_nobody_can_reach(self):
+        """Đây là ca đã làm mất hẳn tệp ở bản 0.0.1.5. Không giữ lại được bản cũ thì không được đụng vào tệp."""
         old = digest(self.doc)
         free = self.hold("lock")
-        with open(self.temp / "giu-ten", "w"):
-            pass
         name = self.hold("ReadWrite")                                     # để không tráo tên được, buộc phải ghi tại chỗ
         r = self.put()
-        self.assertIn(r["state"], ("Restored", "Kept"))
+        self.assertEqual(r["state"], "Untouched")
         self.assertNotEqual(r["error"], 0)
-        if r["state"] == "Kept":
-            self.assertEqual(digest(r["kept"]), old)
         free()
         name()
         self.assertEqual(digest(self.doc), old)
+        self.clean()
+
+    def test_writing_fails_halfway(self):
+        """Đã ghi một phần bản mới rồi mới gặp chỗ không ghi được: bản cũ phải trở lại nguyên vẹn."""
+        old = digest(self.doc)
+        free = self.forbid_writing(self.doc)
+        r = self.put()
+        self.assertEqual(r["state"], "Restored")
+        self.assertNotEqual(r["error"], 0)
+        self.assertEqual(digest(self.doc), old)
+        free()
+        self.clean()
+        self.assertEqual([p.name for p in self.temp.iterdir()], ["OL1.tmp"])
+        self.assertEqual((self.put()["state"], digest(self.doc)), ("Saved", digest(self.new)))
 
     def test_folder_that_refuses_new_files(self):
         user = subprocess.run(["whoami"], capture_output=True, text=True).stdout.strip()

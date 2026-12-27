@@ -83,6 +83,14 @@ export async function addPdfText(page) {
   return where;
 }
 
+// Đưa con trỏ về cuối khung chữ vừa chèn, vì sau khi lưu ứng dụng thôi chọn khung
+export async function backToPdfText(page) {
+  const [x, y] = await page.eval(`(() => { const r = document.querySelector('#id_viewer').getBoundingClientRect(), c = Asc.editor.getDocumentRenderer().ConvertCoordsToCursor(${BOX.x + 6}, ${BOX.y + 4}, 0); return [r.x + c.x, r.y + c.y]; })()`, 'main/index');
+  await page.click(x, y);
+  await sleep(250);
+  await page.key('End', 'End', 35, 2);
+}
+
 // Đặt con trỏ vào chỗ còn trống của tệp mẫu
 export const positions = {
   docx: async page => { await page.eval('Asc.editor.WordControl.m_oLogicDocument.MoveCursorToEndPos(); 1', 'main/index'); return { enter: true }; },

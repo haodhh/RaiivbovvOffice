@@ -82,6 +82,7 @@ jobs:
           - { key: installer, form: installer, name: Bản cài, app: 'C:\Program Files\RaiivbovvOffice\DesktopEditors' }
           - { key: zip, form: zip, name: Bản ZIP, app: 'C:\Bộ văn phòng 2026\RaiivbovvOffice' }
           - { key: network, form: installer, name: Mạng và mất mạng, app: 'C:\Program Files\RaiivbovvOffice\DesktopEditors' }
+          - { key: save, form: installer, name: Lưu khi có sự cố, app: 'C:\Program Files\RaiivbovvOffice\DesktopEditors' }
     runs-on: windows-2022
     timeout-minutes: 50
     defaults:
@@ -166,7 +167,7 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/installer_check.ps1 -CheckOnly -Out out/lien-ket
           if ($LASTEXITCODE -ne 0) { throw 'liên kết tệp đổi sau khi mở ứng dụng' }
       - name: Cài lặng lẽ, chuẩn bị máy in PDF
-        if: matrix.key == 'network'
+        if: matrix.key == 'network' || matrix.key == 'save'
         run: |
           $p = Start-Process $env:PACKAGE -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
           if ($p.ExitCode) { throw "bộ cài: $($p.ExitCode)" }
@@ -198,7 +199,8 @@ jobs:
             'Chèn chữ vào PDF'                = { node tests/m0/pdf_matrix.mjs $env:APP out/mau out/pdf --package $env:PACKAGE }
           }
           if ('${{ matrix.key }}' -eq 'zip') { $suites.Remove('Chèn chữ vào PDF') }
-          # Đo cả phần đi vòng qua Chromium nên cần quyền quản trị; có 15 phút để yên nên chạy trên máy riêng
+          # Hai bộ này cần quyền quản trị (ghi sự kiện mạng, tạo ổ đĩa thử) và chạy lâu, nên mỗi bộ một máy
+          if ('${{ matrix.key }}' -eq 'save') { $suites = [ordered]@{ 'Lưu khi có sự cố' = { node tests/m0/save_faults.mjs $env:APP out/mau out/luu --package $env:PACKAGE --profile qualification } } }
           if ('${{ matrix.key }}' -eq 'network') { $suites = [ordered]@{ 'Mạng và mất mạng' = { node tests/m0/network.mjs $env:APP out/mau out/mang --package $env:PACKAGE --profile qualification } } }
           $bad = @()
           foreach ($name in $suites.Keys) {
@@ -222,6 +224,7 @@ jobs:
             out
             !out/**/netlog*.json
             !out/**/*.etl
+            !out/**/*.vhd
           retention-days: 14
 
   readers:

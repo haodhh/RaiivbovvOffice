@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Lưu khi có sự cố, trên ứng dụng thật: lệnh ghi thất bại giữa chừng, bộ chuyển bị tắt, thư mục không cho tạo tệp, ổ đầy, ổ bị
+// rút, tắt ngang. Phần ổ đĩa cần quyền quản trị. Chỉ đụng tới bản sao trong thư mục kết quả.
+//   node tests/m0/save_faults.mjs <thư mục cài> <thư mục tệp mẫu> <thư mục kết quả> [--profile smoke|qualification] [--package <zip|exe>] [--hidden]
+import { backToPdfText, closeFile, positions, realTools, run } from './app_tools.mjs';
+import { Page, targets } from './cdp.mjs';
+import { Desk } from './desk.mjs';
+import { options } from './run_app.mjs';
+import { runSave } from './save_suite.mjs';
+
+let o;
+try { o = options(process.argv.slice(2)); o.command[0] = 'save_faults.mjs'; if (!['smoke', 'qualification'].includes(o.profile)) throw new Error('bộ thử này luôn chạy đủ, không nhận --only hay --unikey'); }
+catch (e) { console.log(e.message); process.exit(2); }
+
+const t = realTools(o), sleep = ms => new Promise(r => setTimeout(r, ms)), user = run('whoami', [], { ms: 30000 }).out.trim();
+const STATE = `(() => { const shown = [...document.querySelectorAll('.asc-window')].filter(e => e.getClientRects().length && e.querySelector('.dlg-btn, button[result]')), a = Asc.editor;
+  return { modified: !!(a.isDocumentModified ? a.isDocumentModified() : a.asc_isDocumentModified()), busy: a.canSave === false, alert: shown.map(e => e.innerText.replace(/\\s+/g, ' ').trim().slice(0, 200)).join(' | ') }; })()`;
+let faults;
+process.exitCode = await runSave(o, {
+  ...t, sleep,
+  faults: async () => { faults = await Desk.script('faults.ps1', ['-Folder', o.app]); },
+  fault: command => faults.ask(command, 60000),
+  endFaults: () => faults?.end(),
+  deny: (folder, on) => run('icacls', on ? [folder, '/deny', `${user}:(WD,AD)`] : [folder, '/remove:d', user], { ms: 30000 }),
+  gone: async () => { for (let i = 0; await targets().then(() => true, () => false); i++) { if (i > 50) throw new Error('ứng dụng còn chạy sau khi tắt ngang'); await sleep(100); } await sleep(300); t.leave(); },
+  async edit(file, kind) {
+    const { id, state } = await t.open(file);
+    if (!state?.loaded) throw new Error('không mở được tài liệu');
+    const page = await Page.open(id, true);
+    await page.focus();
+    await sleep(500);
+    await positions[kind](page, { sentences: 'A40' });
+    let typed = 0;
+    const enter = () => page.key('Enter', 'Enter', 13), open = async () => (await targets().catch(() => [])).some(x => x.id === id);
+    return {
+      type: async text => { if (kind === 'pdf' && typed++) await backToPdfText(page); await enter(); await page.send('Input.insertText', { text }); if (kind === 'xlsx') await enter(); await sleep(250); },
+      save: () => page.key('s', 'KeyS', 83, 2),
+      // Xong khi ứng dụng rảnh lại: hoặc hết dấu chưa lưu, hoặc có thông báo
+      async settled() {
+        await sleep(400);
+        for (const start = Date.now(); ; await sleep(150)) {
+          if (!await open()) return { said: 'saved', alert: '', open: false };
+          const s = await page.eval(STATE, 'main/index').catch(() => ({ busy: true }));
+          if (!s.busy && (!s.modified || s.alert)) { await sleep(250); const n = await page.eval(STATE, 'main/index'); return { said: n.modified ? 'unsaved' : 'saved', alert: n.alert, open: true }; }
+          if (Date.now() - start > 20000) return { said: s.modified ? 'unsaved' : 'saved', alert: s.alert || '', open: true };
+        }
+      },
+      async dismiss() {
+        for (let i = 0; i < 5; i++) {
+          const at = await page.eval(`(() => { const b = [...document.querySelectorAll('.asc-window')].filter(e => e.getClientRects().length).flatMap(e => [...e.querySelectorAll('.dlg-btn.primary, .dlg-btn')])[0]; if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`, 'main/index');
+          if (!at) return;
+          await page.click(...at);
+          await sleep(300);
+        }
+      },
+      // Đóng thẻ rồi chọn Lưu ở hộp hỏi của Windows
+      async closeAndSave() {
+        await page.click(...await page.center('.toolbar .tabs li a[data-tab="file"]'));
+        await page.click(...await page.center('#fm-btn-exit'));
+        for (let i = 0; ; i++) {
+          const { dialogs } = await t.desk().ask({ do: 'dialogs' }), yes = dialogs.flatMap(d => d.texts).find(x => /^&?(Có|Yes|Ano|Lưu|Save)$/.test(x));
+          if (yes) { await t.desk().ask({ do: 'answer', text: yes.replace('&', '') }); return; }
+          if (i > 50) throw new Error('không thấy hộp hỏi trước khi đóng');
+          await sleep(200);
+        }
+      },
+      shot: file => page.shot(file).catch(() => {}),
+      async close() { try { await closeFile(page); } finally { page.close(); } },
+    };
+  },
+});

@@ -177,7 +177,8 @@ namespace NSSafeSave
 			if (ERROR_INVALID_FUNCTION != now && ERROR_NOT_SUPPORTED != now && ERROR_CALL_NOT_IMPLEMENTED != now)
 				error = now;
 		}
-		if (!error)
+		// Putting back the old version is judged by what is in the file now, not by the steps that failed on the way
+		if (!error || bToTheEnd)
 			error = Compare(from, to);
 		return { error, true };
 	}
