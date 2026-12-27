@@ -1,0 +1,64 @@
+diff --git a/ChromiumBasedEditors/lib/src/cefview.cpp b/ChromiumBasedEditors/lib/src/cefview.cpp
+index 8f7ea11..de881b7 100644
+--- a/ChromiumBasedEditors/lib/src/cefview.cpp
++++ b/ChromiumBasedEditors/lib/src/cefview.cpp
+@@ -1827,6 +1827,9 @@ public:
+ 	bool LocalFile_IsSupportSaveCurrentFormat()
+ 	{
+ 		// открыли файл. А можно ли его сохранить? (без изменения формата)
++		// A TSV file is saved in its own place like a CSV file. It asked for another name every time
++		if (AVS_OFFICESTUDIO_FILE_SPREADSHEET_TSV == m_oLocalInfo.m_oInfo.m_nCurrentFileFormat || AVS_OFFICESTUDIO_FILE_SPREADSHEET_SCSV == m_oLocalInfo.m_oInfo.m_nCurrentFileFormat)
++			return true;
+ 		std::vector<int> arFormats;
+ 		LocalFile_GetSupportSaveFormats(arFormats);
+ 
+diff --git a/ChromiumBasedEditors/lib/src/fileconverter.h b/ChromiumBasedEditors/lib/src/fileconverter.h
+index bd4cfa1..af73134 100644
+--- a/ChromiumBasedEditors/lib/src/fileconverter.h
++++ b/ChromiumBasedEditors/lib/src/fileconverter.h
+@@ -47,6 +47,7 @@
+ #include "../../../../core/Common/OfficeFileErrorDescription.h"
+ 
+ #include "./x2t.h"
++#include "./textfile.h"
+ 
+ std::wstring GetPresentationThemes(CAscApplicationManager* pManager)
+ {
+@@ -1158,15 +1159,25 @@ public:
+ 		oBuilder.WriteString(L"<m_bDontSaveAdditional>true</m_bDontSaveAdditional><m_sAllFontsPath>");
+ 
+ 		oBuilder.WriteEncodeXmlString(m_pManager->m_oSettings.fonts_cache_info_path);
+-		oBuilder.WriteString(L"/AllFonts.js</m_sAllFontsPath><m_nCsvTxtEncoding>46</m_nCsvTxtEncoding>");
++		oBuilder.WriteString(L"/AllFonts.js</m_sAllFontsPath>");
+ 		oBuilder.WriteString(sParams);
+ 
++#ifdef _WIN32
++		const bool bIsTab = m_oInfo.m_nCurrentFileFormat == AVS_OFFICESTUDIO_FILE_SPREADSHEET_TSV;
++		const bool bIsSemicolon = m_oInfo.m_nCurrentFileFormat == AVS_OFFICESTUDIO_FILE_SPREADSHEET_SCSV;
++		const bool bIsText = bIsTab || bIsSemicolon || m_oInfo.m_nCurrentFileFormat == AVS_OFFICESTUDIO_FILE_SPREADSHEET_CSV;
++		oBuilder.WriteString(NSTextFile::GetOptions(m_oInfo.m_sSaveJsonParams, bIsTab, bIsSemicolon));
++		if (bIsText)
++			m_oInfo.m_sSaveJsonParams = NSTextFile::SetTextFile(m_oInfo.m_sSaveJsonParams);
++#else
++		oBuilder.WriteString(L"<m_nCsvTxtEncoding>46</m_nCsvTxtEncoding>");
+ 		if (m_oInfo.m_nCurrentFileFormat == AVS_OFFICESTUDIO_FILE_SPREADSHEET_TSV)
+ 			oBuilder.WriteString(L"<m_nCsvDelimiter>1</m_nCsvDelimiter>");
+ 		else if (m_oInfo.m_nCurrentFileFormat == AVS_OFFICESTUDIO_FILE_SPREADSHEET_SCSV)
+ 			oBuilder.WriteString(L"<m_nCsvDelimiter>2</m_nCsvDelimiter>");
+ 		else
+ 			oBuilder.WriteString(L"<m_nCsvDelimiter>4</m_nCsvDelimiter>");
++#endif
+ 
+ 		if (!m_oInfo.m_sOldPassword.empty() &&
+ 			((m_oInfo.m_nCurrentFileFormat & AVS_OFFICESTUDIO_FILE_CROSSPLATFORM) || !m_sOriginalFileNameCrossPlatform.empty()))
+@@ -1281,6 +1292,10 @@ public:
+ 			// The result of writing used to be ignored: the editor said "saved" after a failure
+ 			if (0 == nReturnCode)
+ 			{
++#ifdef _WIN32
++				if (bIsText)
++					NSTextFile::KeepForm(sLockerSavedPath, sLocalFilePath);
++#endif
+ 				bool bIsSaved = false;
+ 				if (m_pLocker)
+ 				{

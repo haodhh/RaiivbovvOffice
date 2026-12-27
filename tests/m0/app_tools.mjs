@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Page, targets } from './cdp.mjs';
@@ -220,6 +221,7 @@ export function realTools(o) {
     // Điền đường dẫn vào hộp Mở hoặc Lưu đang chờ, rồi chờ tệp được ghi xong
     async pickFile(file, what) {
       let picked = 0;
+      const begun = Date.now();
       for (const start = Date.now(); !picked; await sleep(200)) {
         if (Date.now() - start > 20000) throw new Error(`không thấy ${what}`);
         picked = (await desk.ask({ do: 'file', file })).picked;
@@ -230,7 +232,9 @@ export function realTools(o) {
         last = size;
         if (Date.now() - start > 40000) {
           const { dialogs = [] } = await desk.ask({ do: 'dialogs' }).catch(() => ({}));
-          throw new Error(`${what}: tệp không được ghi${dialogs.length ? `, đang hiện ${dialogs.map(d => `"${[d.title, ...d.texts].join(' | ').replace(/\s+/g, ' ').slice(0, 300)}"`).join(' và ')}` : ''}`);
+          // Có khi hộp nhận một tên khác và tệp nằm ở chỗ khác
+          const near = [...new Set([...['Documents', 'Desktop', 'Downloads'].map(d => path.join(os.homedir(), d)), home, o.out, path.dirname(file)])].flatMap(d => { try { return fs.readdirSync(d).map(f => path.join(d, f)).filter(f => fs.statSync(f).isFile() && fs.statSync(f).mtimeMs > begun - 2000); } catch { return []; } });
+          throw new Error(`${what}: tệp không được ghi${near.length ? `, mới có: ${near.join(', ').slice(0, 300)}` : ''}${dialogs.length ? `, đang hiện ${dialogs.map(d => `"${[d.title, ...d.texts].join(' | ').replace(/\s+/g, ' ').slice(0, 300)}"`).join(' và ')}` : ''}`);
         }
       }
     },

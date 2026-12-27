@@ -215,6 +215,7 @@ jobs:
             'Mở từ nhiều nơi'                 = { node tests/m0/start_places.mjs $env:APP out/mau out/mo --package $env:PACKAGE }
             'Gõ, lưu, đo mạng'                = { node tests/m0/run_app.mjs $env:APP out/mau out/ung-dung --package $env:PACKAGE }
             'Tìm lệnh'                        = { node tests/m0/commands.mjs $env:APP out/mau out/lenh }
+            'Trang chủ và thẻ'                = { node tests/m0/home.mjs $env:APP out/mau out/trang-chu }
             'Chèn chữ vào PDF'                = { node tests/m0/pdf_matrix.mjs $env:APP out/mau out/pdf --package $env:PACKAGE }
           }
           if ('${{ matrix.key }}' -eq 'zip') { $suites.Remove('Chèn chữ vào PDF') }
@@ -230,6 +231,7 @@ jobs:
                 if ($LASTEXITCODE -in 0, 3) { node tests/compat/roundtrip.mjs $env:APP out/bo-mau out/hai-vong --rounds 2 }
               }
               'Các phần của bài trình chiếu' = { node tests/compat/sections.mjs $env:APP out/bo-mau out/phan }
+              'Tệp CSV và TSV'       = { node tests/compat/csv.mjs $env:APP out/csv }
               # Bảng tính do LibreOffice vẽ ở việc sau: nó tính lại mọi công thức, còn bộ chuyển của ứng dụng in số lưu sẵn
               'So hình từng trang'    = { python tests/compat/render.py out/bo-mau out/hai-vong out/hinh --with "app=$env:APP" --only DOCX,PPTX,PDF,PHU }
             }

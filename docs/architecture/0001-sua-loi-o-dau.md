@@ -31,6 +31,7 @@ Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một
 | Tệp yêu cầu tính lại khi mở (`fullCalcOnLoad`) vẫn hiện số cũ | `patches/sdkjs` |
 | Sắp xếp lẫn D với Đ, và thứ tự trong tệp khác trên màn hình | `patches/sdkjs` |
 | CEILING, FLOOR số âm, MROUND trên 2 tỷ, VLOOKUP có dấu `*`, hàm thống kê lấy dữ liệu ở trang khác tính sai | `patches/sdkjs` |
+| Mở rồi lưu CSV làm hỏng mã hàng, ngày, dấu ngăn cột, bảng mã, và chạy công thức lạ trong tệp | `brand/files/sdkjs/cell/model/TextFile.js` quyết định từng ô, `textfile.h` giữ dạng của tệp |
 | Từ điển gạch đỏ "hóa, xóa, khóa, hủy, tùy" | `tools/brand/words.py`, bổ sung từ điển khi dựng |
 | Lưu bài trình chiếu làm mất hết các phần (section) | `patches/sdkjs`; số trang của từng phần chỉ `core` biết (`OOXML/Binary/Presentation/Converter.cpp`) |
 | **Xuất PDF sang TXT mất cột của bảng và mất dấu cách** | **Chỉ có thể ở `core`** (`TxtFile/Source/TxtRenderer.cpp`) |

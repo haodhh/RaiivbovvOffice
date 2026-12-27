@@ -1,0 +1,166 @@
+diff --git a/cell/Local/api.js b/cell/Local/api.js
+index 0eb36f7..4852f90 100644
+--- a/cell/Local/api.js
++++ b/cell/Local/api.js
+@@ -91,6 +91,12 @@ var c_oAscError = Asc.c_oAscError;
+ 		if (asc.c_oAscAdvancedOptionsID.CSV === idOption) {
+ 			var delimiter = option.asc_getDelimiter();
+ 			var delimiterChar = option.asc_getDelimiterChar();
++			// Saving uses them again, so that a file with ; in Windows-1250 is still one
++			this.textFileOptions = {
++				"encoding" : option.asc_getCodePage(),
++				"delimiter" : Number(Array.isArray(delimiter) ? delimiter[0] : delimiter) || 0,
++				"delimiterCode" : delimiterChar ? delimiterChar.charCodeAt(0) : 0
++			};
+ 			var _param = "";
+ 			_param += ("<m_nCsvTxtEncoding>" + option.asc_getCodePage() + "</m_nCsvTxtEncoding>");
+ 			if (null != delimiter) {
+@@ -188,6 +194,8 @@ var c_oAscError = Asc.c_oAscError;
+ 		options["decimalSeparator"] = culture.NumberDecimalSeparator;
+ 		options["groupSeparator"] = culture.NumberGroupSeparator;
+ 		options["translate"] = AscCommon.translateManager.mapTranslate;
++		if (asc["editor"].textFileOptions)
++			options["textFile"] = asc["editor"].textFileOptions;
+ 		return options;
+ 	}
+ 
+diff --git a/cell/api.js b/cell/api.js
+index f44d068..f532ab5 100644
+--- a/cell/api.js
++++ b/cell/api.js
+@@ -7189,6 +7189,9 @@ var editor;
+ 			  oDrawing.recalculateReferences();
+ 		  }
+ 	  });
++	  if (this["isTextFile"]) {
++		  AscCommonExcel.CTextFile.write(this.wbModel);
++	  }
+ 	  if (this.isOpenOOXInBrowser && this["asc_isSupportFeature"]("ooxml")) {
+ 		  let res;
+ 		  this.saveLogicDocumentToZip(undefined, undefined, function(data) {
+diff --git a/cell/model/Serialize.js b/cell/model/Serialize.js
+index 04840e4..905ff4e 100644
+--- a/cell/model/Serialize.js
++++ b/cell/model/Serialize.js
+@@ -11079,13 +11079,19 @@
+ 					pos: null, len: null, bNoBuildDep: bNoBuildDep, ws: ws, row: new AscCommonExcel.Row(ws),
+ 					cell: new AscCommonExcel.Cell(ws), formula: new OpenFormula(), sharedFormulas: {},
+ 					prevFormulas: {}, siFormulas: {}, prevRow: -1, prevCol: -1, formulaArray: [],
+-					sharedStringIndexMap: sharedStringIndexMap
++					sharedStringIndexMap: sharedStringIndexMap, textFile: this.getTextFile(sheetDataElem.len), text: null
+ 				};
+-
++				if (tmp.textFile) {
++					this.wb.textFile = tmp.textFile;
++				}
++				this.stream.Seek2(sheetDataElem.pos);
+ 
+                 res = this.bcr.Read1(sheetDataElem.len, function(t, l) {
+                     return oThis.ReadSheetData(t, l, tmp);
+                 });
++				if (tmp.textFile) {
++					tmp.textFile.setWidths(ws);
++				}
+ 
+ 				if (!bNoBuildDep) {
+ 					this.InitOpenManager.setArrayFormulasOpen(tmp);
+@@ -12268,6 +12274,43 @@
+                 res = c_oSerConstants.ReadUnknown;
+             return res;
+         };
++		// The rows of a CSV or TSV file come with the text of every cell. The first look at it, before any cell is read
++		this.getTextFile = function(length)
++		{
++			if (!AscCommonExcel.CTextFile || length < 5 || c_oSerWorksheetsTypes.Row !== this.stream.GetUChar()) {
++				return null;
++			}
++			this.stream.Seek2(this.stream.GetCurPos() - 1);
++			var oThis = this, column = -1, isFound = false, textFile = new AscCommonExcel.CTextFile(AscCommonExcel.CTextFile.getRegion());
++			var readCell = function(t, l) {
++				if (c_oSerCellTypes.RefRowCol === t) {
++					oThis.stream.GetULongLE();
++					column = oThis.stream.GetULongLE();
++				} else if (c_oSerCellTypes.ValueCache === t) {
++					isFound = true;
++					textFile.look(column, oThis.stream.GetString2LE(l));
++				} else {
++					return c_oSerConstants.ReadUnknown;
++				}
++				return c_oSerConstants.ReadOk;
++			};
++			var readCells = function(t, l) {
++				++column;
++				return c_oSerRowTypes.Cell === t ? oThis.bcr.Read1(l, readCell) : c_oSerConstants.ReadUnknown;
++			};
++			var readRow = function(t, l) {
++				column = -1;
++				return c_oSerRowTypes.Cells === t ? oThis.bcr.Read1(l, readCells) : c_oSerConstants.ReadUnknown;
++			};
++			this.bcr.Read1(length, function(t, l) {
++				return c_oSerWorksheetsTypes.Row === t ? oThis.bcr.Read2Spreadsheet(l, readRow) : c_oSerConstants.ReadUnknown;
++			});
++			if (!isFound) {
++				return null;
++			}
++			textFile.settle();
++			return textFile;
++		};
+         this.ReadSheetData = function(type, length, tmp)
+         {
+             var res = c_oSerConstants.ReadOk;
+@@ -12378,6 +12421,7 @@
+ 			{
+ 				tmp.cell.clear();
+ 				tmp.formula.clean();
++				tmp.text = null;
+ 				res = this.bcr.Read1(length, function(t,l){
+ 					return oThis.ReadCell(t,l, tmp, tmp.cell, tmp.prevRow);
+ 				});
+@@ -12391,6 +12435,10 @@
+ 					tmp.prevCol++;
+ 					tmp.cell.setRowCol(tmp.prevRow, tmp.prevCol);
+ 				}
++				if (null !== tmp.text) {
++					tmp.formula.clean();
++					tmp.formula.v = tmp.textFile.fill(tmp.cell, tmp.text) || "";
++				}
+ 				this.InitOpenManager.initCellAfterRead(tmp);
+ 			}
+ 			else
+@@ -12435,6 +12483,9 @@
+ 					return oThis.ReadFormula(t,l, tmp.formula);
+ 				});
+ 			}
++			else if (tmp.textFile && c_oSerCellTypes.ValueCache === type) {
++				tmp.text = this.stream.GetString2LE(length);
++			}
+ 			else if (c_oSerCellTypes.Value === type) {
+ 				var val = this.stream.GetDoubleLE();
+ 				if (CellValueType.String === oCell.getType() || CellValueType.Error === oCell.getType()) {
+diff --git a/common/Native/native.js b/common/Native/native.js
+index 8612940..7f17dfa 100644
+--- a/common/Native/native.js
++++ b/common/Native/native.js
+@@ -309,6 +309,10 @@ function NativeCreateApi(options)
+ 			break;
+ 	}
+ 
++	// The file to write is a CSV or TSV file: it gets the text of each cell
++	if (options && options["isTextFile"])
++		Api["isTextFile"] = true;
++
+ 	if (options && undefined !== options["locale"])
+ 		Api.asc_setLocale(options["locale"], options["decimalSeparator"], options["groupSeparator"]);
+ }
+diff --git a/configs/cell.json b/configs/cell.json
+index d966303..29ff69f 100644
+--- a/configs/cell.json
++++ b/configs/cell.json
+@@ -177,6 +177,7 @@
+ 			"cell/model/SheetMemory.js",
+ 			"cell/model/WorkbookElems.js",
+ 			"cell/model/Workbook.js",
++			"cell/model/TextFile.js",
+ 			"cell/model/Serialize.js",
+ 			"cell/model/ConditionalFormatting.js",
+ 			"cell/model/DataValidation.js",

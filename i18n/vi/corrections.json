@@ -607,5 +607,6 @@
 "{0}/{1} items replaced. Remaining {2} items are locked by other users.": "Đã thay thế {0}/{1} mục. {2} mục còn lại đang bị người dùng khác khóa.",
 "{Blanks}": "{Ô trống}",
 "£ Pound": "£ Bảng Anh",
-"¥ Yen": "¥ Yên Nhật"
+"¥ Yen": "¥ Yên Nhật",
+"Choose %1 options": "Cách đọc tệp %1"
 }
