@@ -148,6 +148,7 @@ def html(url, folder=""):
 
 
 def rtf(url):
+    url = url.replace("\\", "\\\\")                                   # trong RTF dấu gạch chéo ngược phải viết đôi
     return (r"{\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}}\f0 Anh o noi khac {\field{\*\fldinst INCLUDEPICTURE " + f'"{url}/rtf-anh.png"' + r" \\d}{\fldrslt anh}}\par{\*\template " + f"{url}/rtf-mau.dot" + "}}").encode("ascii")
 
 
@@ -214,7 +215,9 @@ def main(argv):
     share, pipes = {}, set()
     if len(argv) == 3:
         at, folder = f"file://127.0.0.1/pipe/{argv[2]}", f"\\\\127.0.0.1\\pipe\\{argv[2]}"
-        share = {"mang.docx": docx(at), "mang.xlsx": xlsx(at), "mang.pptx": pptx(at), "mang.pdf": pdf(at, "goto"), "mang.odt": odt(at), "mang.html": html(at, folder), "mang.rtf": rtf(at), "mang.md": markdown(at, folder)}
+        share = {"mang.docx": docx(at), "mang.xlsx": xlsx(at), "mang.pptx": pptx(at), "mang.pdf": pdf(at, "goto"), "mang.odt": odt(at), "mang.html": html(at, folder), "mang.rtf": rtf(at), "mang.md": markdown(at, folder),
+                 # Cách viết của Windows: phần đọc tệp mở thẳng được, không cần đổi từ địa chỉ web
+                 "mang-2.docx": docx(folder), "mang-2.xlsx": xlsx(folder), "mang-2.pptx": pptx(folder), "mang-2.odt": odt(folder), "mang-2.rtf": rtf(folder)}
         for data in share.values():
             parts = [data]
             if data[:2] == b"PK":
