@@ -466,7 +466,7 @@ class Sheets:
 
     def read(self):
         z, out = self.z, {k: {} for k in ("cells", "formulas", "formats", "merged", "freeze", "hidden_rows", "hidden_cols", "outline", "filters", "rules", "limits", "links", "comments", "images", "charts", "tables", "sparklines", "pivots", "print", "breaks", "rich", "looks", "arrays", "size")}
-        out.update(sheets=[], protected=[], names={}, external=[], sums={})
+        out.update(sheets=[], protected=[], names={}, external=[], sums={}, base_row={}, hollow=0)
         wb = self.root
         out["date1904"] = (wb.find(S + "workbookPr") is not None and wb.find(S + "workbookPr").get("date1904") in ("1", "true"))
         out["locked_book"] = wb.find(S + "workbookProtection") is not None and wb.find(S + "workbookProtection").get("lockStructure") in ("1", "true")
@@ -508,6 +508,9 @@ class Sheets:
                 if c.get("t") == "s" and len(self.strings[int(c.findtext(S + "v"))]) > 1:
                     rich[ref] = self.strings[int(c.findtext(S + "v"))]
                 if f is not None:
+                    if not f.text and f.get("t") != "shared":
+                        out["hollow"] += 1                            # thẻ công thức rỗng: Excel không bao giờ ghi như vậy
+                        continue
                     if f.get("t") == "array":
                         arrays.append(f.get("ref"))
                     if f.get("t") == "shared" and f.text:
@@ -519,6 +522,8 @@ class Sheets:
         out["looks"].update(looks)
         put("hidden_cols", [letters(i) for c in root.iter(S + "col") if c.get("hidden") in ("1", "true") for i in range(int(c.get("min")), min(int(c.get("max")), 200) + 1)])
         put("merged", sorted(m.get("ref") for m in root.iter(S + "mergeCell")))
+        base = root.find(S + "sheetFormatPr")
+        put("base_row", float(base.get("defaultRowHeight", 0)) if base is not None else 0)
         pane = root.find(f"{S}sheetViews/{S}sheetView/{S}pane")
         put("freeze", pane.get("topLeftCell") if pane is not None and pane.get("state") in ("frozen", "frozenSplit") else "")
         lock = root.find(S + "sheetProtection")

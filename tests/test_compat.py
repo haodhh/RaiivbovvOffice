@@ -13,8 +13,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE / "compat"), str(HERE / "m0")]
 import content  # noqa: E402
+import edit  # noqa: E402
 import features as F  # noqa: E402
 import make  # noqa: E402
+import render  # noqa: E402
 from corpus import docs, pdfs  # noqa: E402
 from corpus.crypt import aes_cbc, rc4  # noqa: E402
 from corpus.legacy import tcvn3, vni  # noqa: E402
@@ -56,6 +58,19 @@ class Corpus(unittest.TestCase):
             with self.subTest(key):
                 self.assertEqual(F.compare(answer["keep"], self.read(key)), [], key)
 
+    def test_edits_made_in_the_xml_reach_the_answer(self):
+        """edit.py và đáp án do hai phần mã khác nhau tính ra. Tệp sửa bằng edit.py làm chuẩn khi so hình trang."""
+        for key, (info, answer) in self.made.items():
+            step = answer["edit"]
+            if info["kind"] == "pdf" or not step:
+                continue
+            for times in range(1, 3 if step.get("then") else 2):
+                with self.subTest(key, times=times):
+                    path = self.dir / f"sua.{info['kind']}"
+                    path.write_bytes(edit.apply((self.dir / info["file"]).read_bytes(), answer, times))
+                    want, _ = F.after(answer["keep"], step, info["kind"], times)
+                    self.assertEqual(F.compare(want, F.read(path)), [], key)
+
     def test_packages_are_sound(self):
         for key, (info, _) in self.made.items():
             if info["kind"] != "pdf":
@@ -93,7 +108,7 @@ class Corpus(unittest.TestCase):
                 ("XLSX-01", swap(sheet, "<v>453600</v>", "<v>453601</v>"), "cells"), ("XLSX-02", swap("xl/sharedStrings.xml", ">000001<", ">1<"), "cells"), ("XLSX-05", swap("xl/worksheets/sheet2.xml", r"\$D\$61", "$D$60"), "formulas"), ("XLSX-07", swap(sheet, "<mergeCell ref=\"A1:F1\"/>", ""), "merged"),
                 ("XLSX-10", swap("xl/pivotTables/pivotTable1.xml", "Tổng Doanh thu", "Doanh thu"), "pivots"), ("XLSX-11", swap(sheet, r"<conditionalFormatting sqref=\"C2.*?</conditionalFormatting>", ""), "rules"), ("XLSX-12", swap(sheet, "Nam,Nữ", "Nam"), "limits"), ("XLSX-14", swap(sheet, r"<sheetProtection.*?/>", ""), "protected"),
                 ("XLSX-15", swap("xl/workbook.xml", 'state="veryHidden"', 'state="hidden"'), "sheets"), ("XLSX-15", swap(sheet, '<row r="6" hidden="1">', '<row r="6">'), "hidden_rows"), ("XLSX-16", swap("xl/workbook.xml", r"\$1:\$3", "$1:$2"), "print"), ("XLSX-17", swap("xl/styles.xml", r"\[h\]:mm", "h:mm"), "formats"),
-                ("XLSX-19", swap(sheet, 't="array" ref="B8"', ""), "arrays"), ("XLSX-20", swap("xl/workbook.xml", "150000", "160000"), "names"), ("XLSX-21", swap("xl/tables/table1.xml", 'totalsRowCount="1"', ""), "tables"), ("XLSX-22", swap(sheet, r"<autoFilter.*?</autoFilter>", ""), "filters"), ("XLSX-23", swap("xl/comments1.xml", "17 giờ", "18 giờ"), "comments"),
+                ("XLSX-19", swap(sheet, 't="array" ref="B8"', ""), "arrays"), ("XLSX-20", swap("xl/workbook.xml", "150000", "160000"), "names"), ("XLSX-09", swap(sheet, '(<c r="D3"[^>]*>)<v>', r"\1<f/><v>"), "hollow"), ("XLSX-02", swap(sheet, 'defaultRowHeight="15.75"', 'defaultRowHeight="15"'), "base_row"), ("XLSX-21", swap("xl/tables/table1.xml", 'totalsRowCount="1"', ""), "tables"), ("XLSX-22", swap(sheet, r"<autoFilter.*?</autoFilter>", ""), "filters"), ("XLSX-23", swap("xl/comments1.xml", "17 giờ", "18 giờ"), "comments"),
                 ("XLSX-24", lambda n, t: b"" if n.endswith(".jpeg") else t, "images"), ("XLSX-27", swap("xl/externalLinks/_rels/externalLink1.xml.rels", "bang-gia", "bang-khac"), "external"), ("XLSX-28", swap(sheet, "<x14:sparkline>.*?</x14:sparkline>", ""), "sparklines"), ("XLSX-29", swap("xl/workbook.xml", 'date1904="1"', ""), "date1904"), ("XLSX-30", swap("xl/styles.xml", 'textRotation="45"', ""), "looks"),
                 ("PPTX-01", swap("ppt/slides/slide2.xml", "Bán lẻ", "Bán le"), "slides"), ("PPTX-02", swap("ppt/slides/slide1.xml", "1.500 đồng", "1.600 đồng"), "tables"), ("PPTX-04", swap("ppt/diagrams/data1.xml", "Báo giá", "Báo gía"), "diagrams"), ("PPTX-05", lambda n, t: b"" if n.endswith(".avi") else t, "media"), ("PPTX-06", swap("ppt/slides/slide2.xml", "<p:push/>", "<p:fade/>"), "transitions"),
                 ("PPTX-07", swap("ppt/slides/slide1.xml", 'presetClass="entr"', 'presetClass="exit"'), "animations"), ("PPTX-08", swap("ppt/notesSlides/notesSlide1.xml", "Chào khách", "Chào"), "notes"), ("PPTX-09", swap("ppt/slides/slide3.xml", ' show="0"', ""), "hidden"), ("PPTX-10", swap("ppt/slides/_rels/slide1.xml.rels", "mau=2", "mau=3"), "links"), ("PPTX-12", swap("ppt/slides/slide1.xml", '<a:srcRect l="5000"', '<a:srcRect l="9000"'), "images"),
@@ -120,6 +135,61 @@ class Corpus(unittest.TestCase):
         import base64
         blob = base64.b64decode((HERE / "compat/corpus/chu-ky.txt").read_text(encoding="ascii"))
         self.assertIn(hashlib.sha256(d.to_sign).digest(), blob, "nội dung đã đổi, phải ký lại chu-ky.txt")
+
+
+class Pages(unittest.TestCase):
+    """So hình trang: hai bản như nhau thì không báo gì, còn lỗi mà người đọc thấy được thì phải báo."""
+    LINES = ["BÁO GIÁ IN ẤN", "Khách hàng: Trần Thị Bình", "Tổng cộng: 1.000.000 đồng", "Bằng chữ: Một triệu đồng chẵn", "Ngày 27 tháng 12 năm 2026"]
+
+    def make(self, name, lines=None, pages=("một", "hai", "ba"), size=pdfs.A4, moved=0, font="Regular"):
+        d = pdfs.Pdf("Báo giá")
+        for n in pages:
+            p = d.page(*size)
+            p.text(60, 60, f"Trang {n}")
+            for i, t in enumerate(lines or self.LINES):
+                p.text(60 + (moved if i == 3 else 0), 120 + 24 * i, t, font=font if i == 3 else "Regular")
+        path = Path(self.folder.name) / f"{name}.pdf"
+        path.write_bytes(d.bytes())
+        return path
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.good = self.make("goc")
+
+    def found(self, **how):
+        return render.compare(self.good, self.make("moi", **how))[0]
+
+    def test_same_pages_say_nothing(self):
+        self.assertEqual(self.found(), [])
+
+    def test_what_a_reader_would_see_is_reported(self):
+        wrong = {
+            "đổi 1 đồng": dict(lines=[t.replace("1.000.000", "1.000.001") for t in self.LINES]),
+            "mất một dấu": dict(lines=[t.replace("chẵn", "chăn") for t in self.LINES]),
+            "mất một dòng": dict(lines=self.LINES[:-1]),
+            "dòng bị ngắt": dict(lines=[*self.LINES[:3], "Bằng chữ: Một triệu", "đồng chẵn", self.LINES[-1]]),
+            "đổi phông": dict(font="Bold"),
+            "chữ lệch 3 điểm": dict(moved=3),
+            "mất trang cuối": dict(pages=("một", "hai")),
+            "thừa trang": dict(pages=("một", "hai", "ba", "bốn")),
+            "đảo hai trang": dict(pages=("một", "ba", "hai")),
+            "đổi khổ giấy": dict(size=(612, 792)),
+        }
+        for name, how in wrong.items():
+            with self.subTest(name):
+                self.assertNotEqual(self.found(**how), [], name)
+
+    def test_the_place_is_right(self):
+        page, _, boxes = self.found(lines=[t.replace("1.000.000", "1.000.001") for t in self.LINES])[0]
+        self.assertEqual((page, len(boxes)), (1, 1))
+        left, top, right, bottom = boxes[0]
+        self.assertTrue(60 < left < 260 and right < 280 and 150 < top < 175 and bottom < 185, boxes)
+
+    def test_typed_text_is_covered(self):
+        new = self.make("them", lines=[*self.LINES, "Đã thêm dòng này"])
+        self.assertNotEqual(render.compare(self.good, new)[0], [])
+        self.assertEqual(render.compare(self.good, new, hide={n: [(54, 225, 400, 260)] for n in (1, 2, 3)})[0], [])
 
 
 class Tools(unittest.TestCase):

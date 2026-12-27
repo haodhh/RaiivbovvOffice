@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Ứng dụng thật mở từng tệp mẫu, sửa đúng chỗ ghi trong đáp án, lưu, đóng, rồi features.py đọc lại và so. Vòng hai mở lại, sửa chỗ khác.
 //   node tests/compat/roundtrip.mjs <thư mục cài> <thư mục mẫu do make.py tạo> <thư mục kết quả> [--only DOCX-01,XLSX] [--rounds 1|2] [--hidden]
-// Kết quả: ket-qua.json, mỗi tệp gồm thời gian mở, thông báo ứng dụng hiện ra, và những chỗ khác đáp án. Mã 1 khi có tệp không trọn vẹn.
+// Kết quả: ket-qua.json, mỗi tệp gồm thời gian mở, thông báo ứng dụng hiện ra, và những chỗ khác đáp án. known.json liệt kê lỗi đã biết kèm mã việc sẽ sửa.
+// Mã 1 khi có tệp không trọn vẹn ngoài danh sách đó, hoặc khi một lỗi đã biết không còn nữa mà danh sách chưa bỏ nó đi.
 import fs from 'node:fs';
 import path from 'node:path';
 import { addPdfText, closeFile, goTo, python, realTools } from '../m0/app_tools.mjs';
@@ -12,6 +13,7 @@ if (!out) { console.log('cần thư mục cài, thư mục mẫu và thư mục 
 const only = take('--only', '').split(',').filter(Boolean), rounds = +take('--rounds', 1), hidden = rest.includes('--hidden');
 const HERE = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/i, '$1')), sleep = ms => new Promise(r => setTimeout(r, ms)), J = 'main/index';
 const list = JSON.parse(fs.readFileSync(path.join(decodeURI(HERE), 'manifest.json'), 'utf8')).files.filter(e => e.sha256 && (!only.length || only.some(k => e.id.startsWith(k))) && fs.existsSync(path.join(samples, e.file)));
+const known = JSON.parse(fs.readFileSync(path.join(decodeURI(HERE), 'known.json'), 'utf8'));
 fs.mkdirSync(path.join(out, 'tep'), { recursive: true });
 const t = realTools({ app: path.resolve(app), out: path.resolve(out), hidden, window: take('--window', '1366x768') });
 
@@ -132,11 +134,15 @@ for (const e of list) {
     step = step?.then;
   }
   r.whole = r.rounds.every(x => !x.error && !x.diffs?.length);
+  if (known[e.id]) r.known = known[e.id];
   results.push(r);
   const bad = r.rounds.flatMap(x => [...(x.error ? [x.error] : []), ...(x.diffs || []).map(([w, a, b]) => `${w}: cần ${JSON.stringify(a)?.slice(0, 90)}, thấy ${JSON.stringify(b)?.slice(0, 90)}`)]);
-  console.log(`${r.whole ? 'ĐẠT ' : 'KHÁC'}  ${e.id} ${e.file}  mở ${r.rounds[0].open ?? '?'} giây${r.rounds[0].said?.length ? `  [${r.rounds[0].said.join(' | ').slice(0, 160)}]` : ''}${bad.length ? `\n        ${bad.slice(0, 5).join('\n        ')}${bad.length > 5 ? `\n        … thêm ${bad.length - 5} chỗ` : ''}` : ''}`);
+  console.log(`${r.whole ? r.known ? 'HẾT LỖI' : 'ĐẠT ' : r.known ? 'BIẾT' : 'KHÁC'}  ${e.id} ${e.file}  mở ${r.rounds[0].open ?? '?'} giây${r.rounds[0].said?.length ? `  [${r.rounds[0].said.join(' | ').slice(0, 160)}]` : ''}${bad.length ? `\n        ${bad.slice(0, 5).join('\n        ')}${bad.length > 5 ? `\n        … thêm ${bad.length - 5} chỗ` : ''}` : ''}`);
   fs.writeFileSync(path.join(out, 'ket-qua.json'), JSON.stringify(results, null, 1) + '\n');
 }
 const closed = await t.close();
+const old = results.filter(r => r.known && !r.whole), done = results.filter(r => r.known && r.whole);
 console.log(`${results.filter(r => r.whole).length}/${results.length} tệp trọn vẹn; đóng ứng dụng: ${closed.closed ? 'sạch' : `còn ${closed.left} tiến trình`}`);
-process.exit(results.every(r => r.whole) && closed.closed ? 0 : 1);
+for (const r of old) console.log(`Lỗi đã biết, chưa sửa: ${r.id}, ${r.known}`);
+for (const r of done) console.log(`${r.id} đã trọn vẹn: bỏ nó khỏi known.json`);
+process.exit(results.every(r => r.whole || r.known) && !done.length && closed.closed ? 0 : 1);

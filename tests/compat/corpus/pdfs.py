@@ -384,7 +384,8 @@ def bieu_mau():
     items = ("Tin học văn phòng", "Kế toán thực hành", "Tiếng Anh giao tiếp")
     field("Ch", "KhoaHoc", (150, 235, 300, 22), items[0], f"/Ff 131072 /Opt [{' '.join(d.s(i) for i in items)}] /V {d.s(items[0])}", d.look(items[0], 12, 22))
     d.keep["options"] = {"KhoaHoc": list(items)}
-    tick, none = "q 0 0 0 RG 1.5 w 3 8 m 7 3 l 13 13 l S Q", " "
+    none = "q 0 0 0 RG 1 w 0.5 0.5 15 15 re S Q"
+    tick = none + " q 0 0 0 RG 1.5 w 3 8 m 7 3 l 13 13 l S Q"
 
     def button(name, box, state, on, more="", record=True):
         a, b = (d.stream(f"/Type /XObject /Subtype /Form /BBox [0 0 {box[2]} {box[3]}] /Resources << >>", x) for x in (tick, none))

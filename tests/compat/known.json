@@ -1,0 +1,5 @@
+{
+ "PPTX-09": "các phần (section) của bài trình chiếu mất khi lưu, vì bộ chuyển không đọc chúng; việc L01",
+ "PDF-18": "PDF có bảng tra hỏng mất nội dung cũ khi sửa rồi lưu; đã có bản vá lõi 0003, chờ lõi mới; việc B16",
+ "PHU-PDF-01": "như PDF-18, đối tượng nằm trong luồng; việc B16"
+}

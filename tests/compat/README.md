@@ -32,4 +32,13 @@ Cạnh mỗi tệp có `<mã>.json`: `keep` là những gì phải còn sau khi 
 dựng ghi khi đưa từng thứ vào tệp; giá trị công thức do Python tính riêng. `features.py` đọc lại bằng mã khác, nên hai bên kiểm được lẫn nhau.
 `tests/test_compat.py` còn cố ý làm hỏng tệp để chắc bộ đọc nhận ra.
 
+## Mở, sửa, lưu bằng ứng dụng thật
+
+    node tests/compat/roundtrip.mjs <thư mục cài> <bộ mẫu> <kết quả> --rounds 2      sửa hai vòng ở hai chỗ khác nhau, đọc lại từng tệp
+    python tests/compat/render.py <bộ mẫu> <kết quả> <hình> --with soffice           so hình từng trang do LibreOffice vẽ
+    python tests/compat/render.py <bộ mẫu> <kết quả> <hình> --with app=<thư mục cài>   như trên, do bộ chuyển của bản đang thử vẽ
+
+Khi so hình, chuẩn là tệp gốc được `edit.py` sửa thẳng trong XML đúng như thao tác đã làm trong ứng dụng. Nhờ vậy hai bản phải giống hệt nhau, và trang nào khác
+là do việc lưu. `known.json` liệt kê những lỗi đã biết kèm mã việc; lượt thử chỉ đạt khi không có lỗi nào ngoài danh sách, và khi lỗi đã sửa thì phải bỏ nó đi.
+
 PDF-14 có chữ ký số tạo bằng chứng thư thử, khóa bí mật đã bỏ. Đổi nội dung tệp này thì phải ký lại `corpus/chu-ky.txt`.

@@ -144,12 +144,13 @@ class Book:
         self.sheets, self.names, self.fonts, self.fills, self.borders, self.formats, self.xfs, self.dxfs, self.strings, self.priority = [], [], [], ["<fill><patternFill patternType=\"none\"/></fill>", "<fill><patternFill patternType=\"gray125\"/></fill>"], [], {}, [], [], {}, 0
         self.base = EPOCH_1904 if base1904 else EPOCH
         self.font, self.size, self.base1904, self.outside, self.lock, self.people = font, size, base1904, [], False, []
-        self.keep = {"sheets": [], "cells": {}, "formulas": {}, "formats": {}}
+        self.keep = {"sheets": [], "cells": {}, "formulas": {}, "formats": {}, "base_row": {}, "hollow": 0}
         self.xf({})
 
     def sheet(self, name, state="visible"):
         self.sheets.append(Sheet(self, name, state))
         self.keep["sheets"].append([name, state])
+        self.keep["base_row"][name] = 15.75                            # dòng trống cao như Excel tính cho Times New Roman 12
         return self.sheets[-1]
 
     def name(self, name, ref, only=None, hidden=False):

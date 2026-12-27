@@ -533,7 +533,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "62bd82dddf503023d140237b54f5100f9153f4f5b81bb6ca41774c30239952a1",
-   "answer_sha256": "86b890971dbd22e1391351ab0ab84b7f90cbef079fdc4678a4361fdd356f5fd2"
+   "answer_sha256": "7e7562cc4222bfef3df28e118543f186c706212208042b3c32db339aadb54421"
   },
   {
    "id": "XLSX-02",
@@ -549,7 +549,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "983d9702de434f6d10003ec35b752c3a3ff19ba79e7354d1e160db59ec1a9e11",
-   "answer_sha256": "7ec97efcc716a63e572b5266e33ac7268d479b07ed85647ab7f91d8c0f055ddd"
+   "answer_sha256": "3669c31345dbf19e651ba45f9f565dd23a4d49e2585f3d8c80e71eabe3d61dd9"
   },
   {
    "id": "XLSX-03",
@@ -565,7 +565,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "8050709c4a0d853d6bc44361800fb04a10ccf289047e3bf43af1bb01eb3a2954",
-   "answer_sha256": "31408876eb16d7387710adff75f20b2f95248da2112798cdecc98e6953e0fd1a"
+   "answer_sha256": "9744beafc923f06e176e375d155a6dfdc25cbc6153a8908b70655f6ac9532bbe"
   },
   {
    "id": "XLSX-04",
@@ -581,7 +581,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "4253cd3cd38a7a876d72e363480839a33623ea6012856e4d118932163cb2be87",
-   "answer_sha256": "d25d2cb7032e0b8c0a90661a09b08b12bad07e16ffd702ebcca2f371240156ab"
+   "answer_sha256": "3b5e93bbdeb80905b816e6af5426a6dfc43051a331c5f3a886ed5cafb3ee39e4"
   },
   {
    "id": "XLSX-05",
@@ -596,8 +596,8 @@
     "Times New Roman"
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
-   "sha256": "08058ef56edbe3ce8ef618aa3da0b03db0b6df690340f75aacb710348c346ac5",
-   "answer_sha256": "be56a23acc20bee7f6b9b0a9032f66a4a4c35dadbffd72574ab7b586f50acb36"
+   "sha256": "98e4cabe0f300daa5faf43144f8053d0b9545822d251fe7a108c90e6c5ed5638",
+   "answer_sha256": "7b66549d03374566b49693b0cb4f2a33ce92815812bc7321d7b0313a0218e0ab"
   },
   {
    "id": "XLSX-06",
@@ -612,8 +612,8 @@
     "Times New Roman"
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
-   "sha256": "08161f0070d6b9831ce242e284b7f52d7d2a730b8d9d72e89a5c6980c781646c",
-   "answer_sha256": "8ba021cf5e752949516778fb4059281bbe000c0a89fde8236a2fd12f517dd6f8"
+   "sha256": "200cd3929c8519be9307b233e973559ce762a9f23a3ff30c827d446c5c1a74e7",
+   "answer_sha256": "fb6429e4fbcf4dbafa1d95476751e4276ce418adce8e8ff3cfc86c5ea1c20015"
   },
   {
    "id": "XLSX-07",
@@ -629,7 +629,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "41a8f97313a56781646929fedb606fa99ae78ca53629b8184c96835e01cd7c15",
-   "answer_sha256": "216691af8d351d6930c6ebc2b90982375c1e7d1e52182fcb5ffc20f1b390417e"
+   "answer_sha256": "cba50c67021e2db5f2a4d6d5fc345e29bd32f395749c16845fb2f5c6e4e4955b"
   },
   {
    "id": "XLSX-08",
@@ -645,7 +645,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "2e62aec818df33bf3f610e88fa0dec7708cc33a774848c53cdf21210af8d1e9f",
-   "answer_sha256": "03ef945edfe4f38335fdaa1b3df29088b651dfdc625ee81f9f8e04ce9f4138f9"
+   "answer_sha256": "5e9db65484490f8890004e84096be298b70dbc383717b54ba85a93b543df28ab"
   },
   {
    "id": "XLSX-09",
@@ -661,7 +661,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "9882faa6d4ae38035b25417ef44853fb07afb147a9f2095ddc25e339d3d9e181",
-   "answer_sha256": "b207d91d0addf44ab7eef3df5063e10a668bfc12d84fc4e6cbd7f67f5869d457"
+   "answer_sha256": "524ef4a61641f43163e5c14033a8db1b4486cf464e34c8ddd1d36a161f88f75e"
   },
   {
    "id": "XLSX-10",
@@ -677,7 +677,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "c77da4ef0bbb85c082c2e813222dc9d099ce12e89fa10de868d61ee22b8e8c3e",
-   "answer_sha256": "61ba865c2d96f129149dbebe77a2e73e7d821926eabe18d0bd5c0541b04eae9b"
+   "answer_sha256": "c2dc862e0684c7d745d25e02ac7f9759782f51575e635fbaa7910aa454e0e61d"
   },
   {
    "id": "XLSX-11",
@@ -693,7 +693,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "b92c76ae98cacc35ef02536442c2a1e2e8a79d5f8b8cd55722cb6db3b5e1e428",
-   "answer_sha256": "2d504792429bf8da7d8e4c8ebcebc4ce0e5e154562a95429d698af9d009959ba"
+   "answer_sha256": "f835dbd44dac2f2a58533d0894d4b712765576e0a632b60abd3a41d79d395694"
   },
   {
    "id": "XLSX-12",
@@ -709,7 +709,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "739d59a382d0e2507edb89b59ef93f0ce7549da5a6162b0c25e905197e15e446",
-   "answer_sha256": "e33b86add75783ce5f60b698b962a6a8a1e063940014d6da74a1760b9112cb2a"
+   "answer_sha256": "4cedbfb7b6f75595f0b9a8452babf93cb924359e6969277e9258a409eebcb538"
   },
   {
    "id": "XLSX-13",
@@ -725,7 +725,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "be37768adf308a455295083c9a2a41763741b1c82946c7823d62779ee065a9fc",
-   "answer_sha256": "854ea17ae304f5501c29389c2a15edb47ddb95abfe9f4cd2dafb36d8cb49cb85"
+   "answer_sha256": "c56b918e9fcf8838f0dcfc150f66fbacee1fc97b2bee20861faa9397e52bf4f4"
   },
   {
    "id": "XLSX-14",
@@ -741,7 +741,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "9208b24aa6dc69ca47769356b6fab7e34a6af58f05fe335b8da28b35f8a2f94b",
-   "answer_sha256": "47bfb19ab734fec60110e47c1a4ccfea011851e4fd3f1801555ada9e84306cf8"
+   "answer_sha256": "dd7fa47e3d9d7dacc011d51aff3a379d625bfb1318b5a98f6413d39ec3e33263"
   },
   {
    "id": "XLSX-15",
@@ -757,7 +757,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "6914432d4318a0afbd66375789dc20c90706bb23604be4a2e61cfac77a6cc638",
-   "answer_sha256": "f402ea5d3f270c8052bdb12508cde2f749e713ce4cf77d8bbb1a3da0bbf73043"
+   "answer_sha256": "883d3dc362529d8945dc65a91fcc63d6339868d58b514c76e7619c531b00f015"
   },
   {
    "id": "XLSX-16",
@@ -773,7 +773,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "beb3f2ab99bff8d0f2979b818d3e6810e70445c90fc4bb2c30dd37f2ced06b5c",
-   "answer_sha256": "b4880366a0e6c70733e4d8a584288f5c41ad76406a1bd3540454069805c8f6b1"
+   "answer_sha256": "59f461604be6d97b2dfba0546242b1423c8b309a64e1f1ec0539540d254fabd2"
   },
   {
    "id": "XLSX-17",
@@ -789,7 +789,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "3d13c6eb8f93e9ea8884463f81463090f8fa0fc00a92d9fdcda9297c80de4c62",
-   "answer_sha256": "d2ef3f872bd31bc50decb8be2167c651393e65305f940289b84a9069ed889ac0"
+   "answer_sha256": "6d59a4dac6f13383a60a48c7a63a5c4120351351a675e0b625cd0a233bb160d4"
   },
   {
    "id": "XLSX-18",
@@ -805,7 +805,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "606c88668f4e830174e003603a79248852df6c3ffed3ba4985661364405940f0",
-   "answer_sha256": "f4452a2378465693bc133b28834df59da2dbce12b8db155824ac687028571d60"
+   "answer_sha256": "55620708ec325e970d84fb0a6cf78d94081fd82ee9d9994bf75164ada4c18ee2"
   },
   {
    "id": "XLSX-19",
@@ -821,7 +821,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "f04425c1796d1ba9568980dd1ae6816dade8dfe4958990c16a67d030d2222faf",
-   "answer_sha256": "9ccc899c4f242e4baa2f703e45aab73b95eacebdcd09fc15326f7c2525731777"
+   "answer_sha256": "6f29788aed9d01127e555d196281a1de992a063c516f2111e149644c841e8ca4"
   },
   {
    "id": "XLSX-20",
@@ -837,7 +837,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "6db0512b1088150d8938104660b2bbf233d0533979c0973dfdc308d48daf1821",
-   "answer_sha256": "4baeb8e3819657e0648ae910fcb51442550bce4a59a0a0daf111919ce56568b2"
+   "answer_sha256": "6e624eb6319b528ef95cc860ad26d5a61c32820b45a80ab6fe5e4931e01baf17"
   },
   {
    "id": "XLSX-21",
@@ -853,7 +853,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "be7f2baf6e2e05b2326ed57fe568ae61ef3cf9bf28eb72354664ffa043fbe773",
-   "answer_sha256": "7f6fc2756fa1e20255ceefee295ea11de4267f93e1907d3be83b2c6533f3aa8e"
+   "answer_sha256": "dbcea1bca5ffbe0a61fb0bff15642abe4a56d756ab3dd46b55cf4225a8f998ca"
   },
   {
    "id": "XLSX-22",
@@ -869,7 +869,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "78f74f7eaf36160606999f773991c7ef7847b49fa9243945ddc4a1c201570a41",
-   "answer_sha256": "52bb84beb3772bdda016824fe44852d37734ce9b2b4c24dfa41c249b2bd89549"
+   "answer_sha256": "7928d2a13cccccc252912aa0406d1c75a0a0d66d24371f7b29c2873b838ce400"
   },
   {
    "id": "XLSX-23",
@@ -885,7 +885,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "9de25da2d2f36e19d6ae9e4e1710a07e6c8b2879d756b819a2e95bab3f6b6e3a",
-   "answer_sha256": "ec92efb738eb51a69c84cc5fb2da6703cde31ce1d2b4e30d58375beaff9a47f7"
+   "answer_sha256": "f90d4b139fccc0db330bec794543a4621b848ba9281e0269a1fa3917f6e46dad"
   },
   {
    "id": "XLSX-24",
@@ -901,7 +901,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "cdbd68b89ff6ed5998c54bcb29d5fe3aae34ad0bbdd4f10f3297b7745b37de6d",
-   "answer_sha256": "490d1038fbdce63e96a636da39e881d3d51d3e17e4c4376f5c61ce656ca5a261"
+   "answer_sha256": "e4a62d0fd08b96429ffdfa24057fd8582d9aaa949c79baa8416c152ecf3ac514"
   },
   {
    "id": "XLSX-25",
@@ -917,7 +917,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "c336a36e192335acfacf631bd90d226fda6069c7b811a6034b20a9e50db802d4",
-   "answer_sha256": "89e3ba6d8982d9a3ecc9910320d8242cc79ac6c67a1304b4bb473585f3068fdc"
+   "answer_sha256": "9cb55c1835bc9657a9d8c6c9b3318b69edc59a6cd06d011356ae184ca5abcabf"
   },
   {
    "id": "XLSX-26",
@@ -933,7 +933,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "9d89756ba3a9e3a426a0a44c177a4d23e40bc3f9377a3582636899f445526cc6",
-   "answer_sha256": "22a66560d97e77f4345e45b5ed2dbeba4cfc702b89f6349802f000f67961d575"
+   "answer_sha256": "95a3c1690502a65b217af1548a2d5fbb360ff5de24d554ff22d72cfd473b4366"
   },
   {
    "id": "XLSX-27",
@@ -949,7 +949,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "f955bcb924043773c6397666bffb75b5bca689ef51c43e4c459ac55321fc6612",
-   "answer_sha256": "fd1fef5804bdb1e8a5bbe419cc4830e944d994f01b139e34df9363c8dbeabb65"
+   "answer_sha256": "fbb5850caf61cf7da535db69b419de5c162675e6cada84d2494bccb8a6304e91"
   },
   {
    "id": "XLSX-28",
@@ -965,7 +965,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "1317c8b4db3738b0e5b3a10d7beefd544017052571745faeb5086c31af91ab99",
-   "answer_sha256": "dd070f2e38248a55396fe0d5f700aba14b81dbaa1cd9b06b8af6837f8293b252"
+   "answer_sha256": "b5643b19dc3dff86c8e08594564f1113d16fbdb1500a71d8f52695e19ca98b86"
   },
   {
    "id": "XLSX-29",
@@ -981,7 +981,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "a65d93bda0a2937d9e655d518a02f7101f80e45da5ac4bf4bc3e430ab7d13cc5",
-   "answer_sha256": "405b92a560546839814b1d5932e879ea2ec91b8820496111dd18b099a2f2dc85"
+   "answer_sha256": "a932ac8426afb34db134ffcb0cc8495faa8598c48ca6f45b4e9e69913da09e79"
   },
   {
    "id": "XLSX-30",
@@ -997,7 +997,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "b327d669fbe7f06a4c922826e828ecd45200717157b2ce415b0f5ded70acc080",
-   "answer_sha256": "9294dba0da2ae44f634ffb9c87505e858a3dc071eee3e679cbc95a823643ed72"
+   "answer_sha256": "697099d4f26f2ab652456fc550293cd0c38014ccba2e3772f9cefd768d9e00d4"
   },
   {
    "id": "XLSX-31",
@@ -1013,7 +1013,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "11adcd7938775d5ba6b1a5ebefde2d58d2abb926bdfcd9d6c9a39268bf095da5",
-   "answer_sha256": "8a3b362c1354b835fbc3dc11ed00a7b90e5b7a1f408fa0a7abf8d33d124b041f"
+   "answer_sha256": "65d6d415c6209d55177dfb5d07e9983fadf9c65a339786db69a452c05ea98164"
   },
   {
    "id": "XLSX-32",
@@ -1029,7 +1029,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "a454520ef4c0c5e6f3a688263ecd1a10afaa3239a0cd9fb0f7e7e7f6a86f8b08",
-   "answer_sha256": "06b809f91744f4f7346009612fe7364fb7621b2b09020ea3ec1c72f8221051d1"
+   "answer_sha256": "536e46dccad1da28256ce3ca3fa3552975e1b13a959482818f697c1930e599a3"
   },
   {
    "id": "XLSX-33",
@@ -1045,7 +1045,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "e18197c1b47a1086c6c677ee4181e6a58a4b4ac9514f6829ff1566ddd7b31499",
-   "answer_sha256": "efed9e9298a1a0f7f39bf744c1c5fe1a7735453a2a033730161734363c091ff6"
+   "answer_sha256": "dae8b88705097e5358536167c927e9ef3d5558eaee3e094295e0e7acc2dbb385"
   },
   {
    "id": "XLSX-34",
@@ -1061,7 +1061,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Excel",
    "sha256": "dae16e93107fe1d0f8b0218ddffec15dc28f6b96a57f453c591528f7a4a2e3f4",
-   "answer_sha256": "40a4eae7cd78c9811251aaed47ebf1a9b0124a71cd4b7fd95cc34a5fbef67a99"
+   "answer_sha256": "270a24665719f7fb9ea19ee07a24270a65ed08ea724772f13a347ebc9932b26c"
   },
   {
    "id": "XLSX-35",
@@ -1518,7 +1518,7 @@
     "Open Sans (nhúng)"
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của trình ghi PDF của bộ mẫu",
-   "sha256": "ded30d2e9490ea90d58320fecfbd7a96b1c7bf8edb0dfb15e6dd51d9c7f95630",
+   "sha256": "e3a60df2cfde8b2caad03a1554b291fc266facfbccdc3d916f46a5eda0dba542",
    "answer_sha256": "cef8d35f2664e3a94c1e7f9eb4b655a3e960e10a0805c69bf4bc9bce14c70d5a"
   },
   {

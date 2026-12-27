@@ -106,6 +106,7 @@ def cong_no():
     data = [(D(2026, 1 + i % 12, 1 + i % 27), f"KH{i % 6 + 1:02}", "Nợ" if i % 5 < 3 else "Có", 150000 * (i % 11 + 1)) for i in range(60)]
     for i, r in enumerate(data, 2):
         a.row(i, r, each=[dict(fmt=DAY), None, None, dict(fmt=WHOLE)])
+    a.widths.update({1: 12, 4: 12})
     s = b.sheet("Tổng hợp")
     s.row(1, ["Mã KH", "Khách hàng", "Phát sinh nợ", "Phát sinh có", "Còn nợ", "Số lần"], **TOP)
     owe = lambda k, t: sum(v for _, c, x, v in data if c == k and x == t)  # noqa: E731
@@ -130,6 +131,7 @@ def nhap_xuat_ton():
     ins, outs = ([(D(2026, 12, 1 + i % 28), goods[(i * k) % 10][0], (i * 7) % h + 1) for i in range(30)] for k, h in ((3, 40), (7, 25)))
     for sheet, rows in ((n, ins), (x, outs)):
         sheet.row(1, ["Ngày", "Mã", "Số lượng"], **TOP)
+        sheet.widths[1] = 12
         for i, r in enumerate(rows, 2):
             sheet.row(i, r, each=[dict(fmt=DAY)])
     s.row(1, ["Mã", "Tên", "Tồn đầu", "Nhập", "Xuất", "Tồn cuối", "Giá trị"], **TOP)
@@ -181,7 +183,7 @@ def tra_cuu():
                                    ("Không có thì báo", 'IFERROR(VLOOKUP("KH99",D2:F7,2,FALSE),"Không tìm thấy")', "Không tìm thấy"), ("Lỗi không tìm thấy", 'VLOOKUP("KH99",D2:F7,2,FALSE)', E("#N/A")), ("Chia cho không", "F2/B2", E("#DIV/0!")), ("Sai kiểu", 'E2+1', E("#VALUE!")), ("Đếm lỗi", "SUMPRODUCT(--ISERROR(B16:B18))", 3), ("Tra ngang", "HLOOKUP(\"Doanh số\",D1:F7,4,FALSE)", 12750000)), 11):
         s.row(i, [t, F(f, v)])
     s.widths.update({1: 30, 2: 18, 4: 8, 5: 20, 6: 16})
-    return b, change("Tra cứu", "F4", "60000000", {"B11": 0.05, "B20": 60000000}, change("Tra cứu", "B2", "1", {"B17": 4200000}))
+    return b, change("Tra cứu", "F4", "60000000", {"B11": 0.05, "B20": 60000000}, change("Tra cứu", "B2", "1", {"B2": 0.01, "B17": 420000000}))       # ô phần trăm: gõ 1 là 1%
 
 
 def ham_dong():
@@ -205,7 +207,7 @@ def ham_dong():
     for i in range(1, 4):
         s.put(f"J{i + 2}", 10 + 5 * i)
     s.widths.update({4: 18, 6: 14})
-    return b, change("Mảng động", "B3", "500", {"F3": "Đà Nẵng", "G3": 500, "F4": "Huế", "G4": 150, "F5": "Cần Thơ", "G5": 210, "F6": "Đà Nẵng", "G6": 400}, change("Mảng động", "A2", "Lào Cai", {"D2": "Lào Cai"}))
+    return b, change("Mảng động", "B3", "500", {"F3": "Đà Nẵng", "G3": 500, "F4": "Huế", "G4": 150, "F5": "Cần Thơ", "G5": 210, "F6": "Đà Nẵng", "G6": 400}, change("Mảng động", "A2", "Lào Cai", {"D2": "Lào Cai", "D5": "Hà Nội", "D6": "Cần Thơ", "F2": "Lào Cai"}))
 
 
 def pivot():
@@ -305,7 +307,7 @@ def khoa_trang():
     s.protect, b.lock = "", True
     b.keep["locked_book"] = True
     s.widths.update({1: 26, 2: 18})
-    return b, change("Tính lãi", "B5", "6", {"B7": 2750000}, change("Tính lãi", "B4", "0,06", {"B7": 3000000}))
+    return b, change("Tính lãi", "B5", "6", {"B7": 2750000}, change("Tính lãi", "B4", "6%", {"B4": 0.06, "B7": 3000000}))
 
 
 def an_hien():
@@ -394,7 +396,7 @@ def cong_thuc_mang():
         s.put(f"{col(5 + k)}3", p)
     b.keep["arrays"] = {"Mảng": ["B8", "B9", "E2:I3"]}
     s.widths[1] = 28
-    return b, change("Mảng", "B2", "10", {"B8": sum(q * p for _, q, p in data) + 700, "E2": 10}, change("Mảng", "C3", "300", {"B9": 300}))
+    return b, change("Mảng", "B2", "10", {"B8": sum(q * p for _, q, p in data) + 700, "E2": 10}, change("Mảng", "C3", "300", {"B8": 3900, "B9": 300, "F3": 300}))
 
 
 def ten_vung():
@@ -514,7 +516,7 @@ def so_lon():
     s.put("B17", F("LEN(B2)", 12))
     s.widths.update({1: 28, 2: 26})
     b.keep["shown"] = {"Số!B2": "001098012345", "Số!B4": "9704361234567890123"}
-    return b, change("Số", "B7", "-234567", {"B16": 123456789012345 + 9876543210987 - 234567}, change("Số", "B3", "0987654321", {}))
+    return b, change("Số", "B7", "-234567", {"B16": 123456789012345 + 9876543210987 - 234567}, change("Số", "B3", "0987654321", {"B3": "0987654321"}))       # ô kiểu chữ: giữ số 0 đầu
 
 
 def mot_nam():
@@ -677,8 +679,11 @@ def du_lieu_lon():
     b.keep["size"] = {"Dữ liệu": n + 4}
     s.freeze = "A5"
     s.widths.update({1: 12, 2: 16, 3: 22, 4: 14, 5: 12, 6: 16})
-    q, p = 8, 1037
-    return b, change("Dữ liệu", "D5", "100", {"F5": 100 * p, "B1": total + (100 - q) * p} | {"sums": {f"Dữ liệu!F5:F{n + 4}": total + (100 - q) * p}}, change("Dữ liệu", "E6", "0", {"F6": 0}))
+    more, less = total + (100 - 8) * 1037, 15 * 1074                  # hàng 1: 8 x 1.037, hàng 2: 15 x 1.074
+
+    def sums(value):
+        return {"B1": value, "sums": {f"Dữ liệu!F5:F{n + 4}": value}}
+    return b, change("Dữ liệu", "D5", "100", {"F5": 103700} | sums(more), change("Dữ liệu", "E6", "0", {"F6": 0} | sums(more - less)))
 
 
 FILES = [
