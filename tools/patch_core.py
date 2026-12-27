@@ -43,6 +43,14 @@ def git(core, *args, data=None):
     return r.stdout.decode("utf-8", "replace").strip()
 
 
+def edited(core):
+    """Những tệp đã bị sửa. Hỏi theo thiết lập của chính bản mã đó: Git trên Windows có thể đã đổi LF thành CRLF khi lấy về, ép luật khác thì tệp nào cũng thành "đã sửa"."""
+    r = subprocess.run(["git", "-C", str(core), "-c", "core.longpaths=true", "status", "--porcelain"], capture_output=True)
+    if r.returncode:
+        raise Refused(f"git status: {r.stderr.decode('utf-8', 'replace').strip()[:600]}")
+    return r.stdout.decode("utf-8", "replace").strip()
+
+
 def content(path):
     """Nội dung bản vá với xuống dòng LF, để mã băm giống nhau trên mọi máy."""
     return path.read_bytes().replace(b"\r\n", b"\n")
@@ -79,8 +87,8 @@ def apply(core, allowed, folder=FOLDER):
         return allowed["tree"]                                        # đã vá từ trước
     if head != allowed["core_commit"]:
         raise Refused(f"core đang ở {head[:12]}, bản vá viết cho {allowed['core_commit'][:12]}")
-    if git(core, "status", "--porcelain"):
-        raise Refused("core đang có thay đổi khác")
+    if found := edited(core):
+        raise Refused("core đang có thay đổi khác: " + "; ".join(found.splitlines()[:5]))
     for entry in allowed["patches"]:
         git(core, "apply", "--cached", "--whitespace=nowarn", "-", data=content(folder / entry["file"]))
     git(core, "commit", "-q", "--no-verify", "-m", "RaiivbovvOffice: " + ", ".join(p["file"] for p in allowed["patches"]))
@@ -89,8 +97,8 @@ def apply(core, allowed, folder=FOLDER):
     tree = git(core, "rev-parse", "HEAD^{tree}")
     if tree != allowed["tree"]:
         raise Refused(f"cây sau khi vá là {tree}, danh sách ghi {allowed['tree']}")
-    if git(core, "status", "--porcelain"):
-        raise Refused("core còn thay đổi sau khi commit")
+    if found := edited(core):
+        raise Refused("core còn thay đổi sau khi commit: " + "; ".join(found.splitlines()[:5]))
     return tree
 
 

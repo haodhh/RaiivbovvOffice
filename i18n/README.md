@@ -15,7 +15,7 @@ Mỗi ngôn ngữ một thư mục, đặt tên theo mã ngôn ngữ của bản
 `tools/apply_brand.py` ghép các tệp này vào mã gốc lúc dựng, qua `tools/brand/translations.py`. Lượt dựng dừng lại khi có câu chưa dịch,
 khi bản dịch thiếu chỗ trống (`{0}`, `%1`, `$1`) hoặc thẻ HTML, và khi có mục không còn dùng tới. Những bản dịch cũ được sửa cách gọi cho thống
 nhất: tệp, liên kết, nhận xét, máy chủ. Tệp `.qm` của Qt nằm sẵn trong mã gốc chứ không tạo ra lúc dựng, nên `tools/brand/qm.py` tạo lại
-chúng từ `.ts`; kết quả giống từng byte với `lrelease` ở 37 trên 47 ngôn ngữ và cùng nội dung ở các ngôn ngữ còn lại.
+chúng từ `.ts`; kết quả giống từng byte với `lrelease` ở 37 trên 48 ngôn ngữ và cùng nội dung ở các ngôn ngữ còn lại.
 
 Xem còn thiếu câu nào, sau khi nâng bản gốc:
 

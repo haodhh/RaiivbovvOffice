@@ -63,6 +63,22 @@ class Core(unittest.TestCase):
         self.assertEqual(P.git(self.core, "status", "--porcelain"), "")
         self.assertEqual(P.apply(self.core, allowed, self.folder), tree, "chạy lại không đổi gì")
 
+    def test_sources_fetched_with_windows_line_endings(self):
+        """Git trên máy dựng Windows đổi LF thành CRLF khi lấy mã. Đó không phải là có người sửa mã."""
+        (self.core / ".gitattributes").unlink()
+        P.git(self.core, "commit", "-q", "-am", "bo thuoc tinh")
+        self.base = P.git(self.core, "rev-parse", "HEAD")
+        self.write(DIFF)
+        copy = self.root / "windows"
+        subprocess.run(["git", "clone", "-q", "-c", "core.autocrlf=true", str(self.core), str(copy)], check=True, capture_output=True)
+        self.assertEqual((copy / "TxtFile/a.cpp").read_bytes(), b"giu\r\ncu\r\n")
+        allowed = P.load(self.folder)
+        self.assertEqual(P.apply(copy, allowed, self.folder), allowed["tree"])
+        self.assertEqual((copy / "TxtFile/a.cpp").read_bytes().replace(b"\r\n", b"\n"), b"giu\nmoi\n")
+        (copy / "TxtFile/a.cpp").write_bytes(b"giu\r\nsua tay\r\n")
+        P.git(copy, "reset", "-q", "--soft", self.base)
+        self.refused("thay đổi khác", lambda: P.apply(copy, allowed, self.folder))
+
     def refused(self, words, call):
         with self.assertRaises(P.Refused) as e:
             call()
