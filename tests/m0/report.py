@@ -6,7 +6,7 @@
     python tests/m0/report.py judge <thư mục kết quả>
 
 Bộ thử: app (run_app.mjs), convert (convert_smoke.py), pdf (pdf_matrix.mjs), new (new_documents.mjs),
-readers (libreoffice_check.py), start (start_places.mjs).
+readers (libreoffice_check.py), start (start_places.mjs), network (network.mjs).
 Hồ sơ:
     smoke          chạy được trên máy CI không có WPS, không dùng để nghiệm thu
     qualification  nghiệm thu, thiếu một mục cũng không đạt
@@ -26,7 +26,7 @@ from pathlib import Path
 CATALOG = json.loads((Path(__file__).with_name("catalog.json")).read_text(encoding="utf-8"))
 STATUS = {"PASS": "ĐẠT", "FAIL": "SAI", "SKIP": "BỎ", "BLOCKED": "VƯỚNG", "N/A": "KHÔNG ÁP DỤNG"}
 PROFILES = ("smoke", "qualification", "selection", "real-keys")
-SUITES = ("app", "convert", "pdf", "new", "readers", "start")
+SUITES = ("app", "convert", "pdf", "new", "readers", "start", "network")
 KINDS = tuple(CATALOG["samples"])
 
 
@@ -51,7 +51,7 @@ def plan(suite, profile, only=(), method=None):
         raise Broken("hồ sơ real-keys cần đúng một kiểu gõ: " + ", ".join(CATALOG["methods"]))
     if profile == "real-keys" and suite != "app":
         raise Broken("hồ sơ real-keys chỉ dùng cho bộ thử app")
-    if only and suite in ("pdf", "new", "readers", "start"):
+    if only and suite not in ("app", "convert"):
         raise Broken(f"bộ thử {suite} luôn chạy đủ")
     out = {}
 
@@ -105,6 +105,22 @@ def plan(suite, profile, only=(), method=None):
                 add(f"start.{way}.{place}", f"mở tài liệu từ {name} ở {where}, không để lại tệp lạ", need="must" if way == "cli" else "if-present", way=way, place=place)
         add("start.program", "thư mục chương trình không có tệp nhật ký mới")
         add("start.close", "đóng bằng nút X, không sót tiến trình")
+        return out
+
+    if suite == "network":
+        add("network.trace", "nguồn đo của Windows thấy yêu cầu đối chứng do chính ứng dụng gửi")
+        add("network.outside", "nguồn đo thấy cả dữ liệu ra ngoài khi cố ý gửi")
+        for key, when in (("new.start", "hồ sơ mới, 90 giây đầu"), ("new.tour", "đi qua các mục của trang chủ"), ("new.work", "mở, gõ, lưu và in đủ bốn loại"),
+                          ("new.idle", "để yên với một tài liệu đang mở"), ("old.start", "hồ sơ cũ, 90 giây đầu")):
+            add(f"network.{key}", f"không gửi gì ra ngoài: {when}")
+        add("network.browser", "nhật ký của Chromium ở lượt hồ sơ cũ cũng không có gì ra ngoài")
+        for kind in KINDS:
+            add(f"network.print.{kind}", f"in {kind} ra PDF bằng máy in có sẵn của Windows", need="must" if profile == "qualification" else "if-present", kind=kind)
+        add("network.block", "chặn mạng của ứng dụng có tác dụng")
+        add("network.offline.start", "không có mạng: ứng dụng mở bình thường")
+        for kind in KINDS:
+            add(f"network.offline.{kind}", f"không có mạng: tạo, gõ, lưu, mở lại {kind}", kind=kind)
+        add("network.close", "đóng bằng nút X, không sót tiến trình")
         return out
 
     typing_only = "hồ sơ này chỉ thử gõ bằng bộ gõ thật" if profile == "real-keys" else None

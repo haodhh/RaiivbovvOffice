@@ -79,10 +79,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { form: installer, name: Bản cài, app: 'C:\Program Files\RaiivbovvOffice\DesktopEditors' }
-          - { form: zip, name: Bản ZIP, app: 'C:\Bộ văn phòng 2026\RaiivbovvOffice' }
+          - { key: installer, form: installer, name: Bản cài, app: 'C:\Program Files\RaiivbovvOffice\DesktopEditors' }
+          - { key: zip, form: zip, name: Bản ZIP, app: 'C:\Bộ văn phòng 2026\RaiivbovvOffice' }
+          - { key: network, form: installer, name: Mạng và mất mạng, app: 'C:\Program Files\RaiivbovvOffice\DesktopEditors' }
     runs-on: windows-2022
-    timeout-minutes: 40
+    timeout-minutes: 50
     defaults:
       run:
         shell: pwsh
@@ -126,11 +127,12 @@ jobs:
           if (-not $text) { $text = 'không có kết quả nào được ghi' }
           '```', $text, '```' >> $env:GITHUB_STEP_SUMMARY
           Write-Host $text
-          Write-Host "::notice title=$Title::$($text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
+          $name = $Title.Replace('%', '%25').Replace(':', '%3A').Replace(',', '%2C')
+          Write-Host "::notice title=$name::$($text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
           '@ | Set-Content "$env:RUNNER_TEMP\bao.ps1" -Encoding utf8
 
       - name: Giả một bộ văn phòng đã có sẵn
-        if: matrix.form == 'installer'
+        if: matrix.key == 'installer'
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/assoc_snapshot.ps1 -Out out/may-sach.json
           $classes = 'HKEY_LOCAL_MACHINE\SOFTWARE\Classes'
@@ -139,7 +141,7 @@ jobs:
             [Microsoft.Win32.Registry]::SetValue("$classes\OtherOffice.$e\shell\open\command", '', "$env:SystemRoot\System32\notepad.exe `"%1`"")
           }
       - name: Cài với mọi lựa chọn mặc định
-        if: matrix.form == 'installer'
+        if: matrix.key == 'installer'
         run: |
           $clicker = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'tests/m0/click_installer.ps1', '-Setup', "`"$env:PACKAGE`"", '-Out', 'out/bo-cai'
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/installer_check.ps1 -Setup $env:PACKAGE -Out out/lien-ket
@@ -148,7 +150,7 @@ jobs:
           & "$env:RUNNER_TEMP\bao.ps1" 'Bộ cài bấm theo mặc định' out/bo-cai/cac-trang.txt, out/lien-ket/ket-qua.txt
           if ($code -ne 0) { throw "installer_check: $code" }
       - name: Đóng ứng dụng bộ cài vừa mở, so lại liên kết tệp
-        if: matrix.form == 'installer'
+        if: matrix.key == 'installer'
         run: |
           Start-Sleep 12
           $open = @(Get-Process editors -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 })
@@ -163,12 +165,19 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/stop_app.ps1 -Folder $env:APP
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/installer_check.ps1 -CheckOnly -Out out/lien-ket
           if ($LASTEXITCODE -ne 0) { throw 'liên kết tệp đổi sau khi mở ứng dụng' }
+      - name: Cài lặng lẽ, chuẩn bị máy in PDF
+        if: matrix.key == 'network'
+        run: |
+          $p = Start-Process $env:PACKAGE -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($p.ExitCode) { throw "bộ cài: $($p.ExitCode)" }
+          Start-Service Spooler
+          if (-not (Get-Printer -Name 'Microsoft Print to PDF' -ErrorAction SilentlyContinue)) { Enable-WindowsOptionalFeature -Online -FeatureName Printing-PrintToPDFServices-Features -NoRestart | Out-Null }
+          Get-Printer | Select-Object Name, PortName | Format-Table -AutoSize
       - name: Giải nén ZIP vào thư mục tên tiếng Việt
         if: matrix.form == 'zip'
         run: |
-          New-Item -ItemType Directory -Force $env:APP | Out-Null
-          & "$env:SystemRoot\System32\tar.exe" -xf $env:PACKAGE -C $env:APP
-          if ($LASTEXITCODE) { throw "tar: $LASTEXITCODE" }
+          # tar.exe của Windows không nhận đường dẫn có chữ ngoài bảng mã của máy
+          [IO.Compression.ZipFile]::ExtractToDirectory($env:PACKAGE, $env:APP)
 
       - name: Kiểm nội dung và commit của bản đang thử
         run: |
@@ -188,7 +197,9 @@ jobs:
             'Gõ, lưu, đo mạng'                = { node tests/m0/run_app.mjs $env:APP out/mau out/ung-dung --package $env:PACKAGE }
             'Chèn chữ vào PDF'                = { node tests/m0/pdf_matrix.mjs $env:APP out/mau out/pdf --package $env:PACKAGE }
           }
-          if ('${{ matrix.form }}' -eq 'zip') { $suites.Remove('Chèn chữ vào PDF') }
+          if ('${{ matrix.key }}' -eq 'zip') { $suites.Remove('Chèn chữ vào PDF') }
+          # Đo cả phần đi vòng qua Chromium nên cần quyền quản trị; có 15 phút để yên nên chạy trên máy riêng
+          if ('${{ matrix.key }}' -eq 'network') { $suites = [ordered]@{ 'Mạng và mất mạng' = { node tests/m0/network.mjs $env:APP out/mau out/mang --package $env:PACKAGE --profile qualification } } }
           $bad = @()
           foreach ($name in $suites.Keys) {
             Write-Host "::group::$name"
@@ -205,11 +216,12 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: ket-qua-${{ matrix.form }}
+          name: ket-qua-${{ matrix.key }}
           # Nhật ký mạng có thể chứa địa chỉ và đường dẫn, nên không đưa lên
           path: |
             out
-            !out/**/netlog.json
+            !out/**/netlog*.json
+            !out/**/*.etl
           retention-days: 14
 
   readers:

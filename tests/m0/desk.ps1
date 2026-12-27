@@ -12,6 +12,7 @@ Không có -Name thì dùng màn hình bình thường. Chỉ đụng tới cử
     {"do":"windows"}                                        các cửa sổ đang hiện
     {"do":"dialogs"}                                        chữ trong các hộp thông báo đang chờ trả lời
     {"do":"answer","text":"..."}                            bấm nút mang chữ này trong hộp thông báo
+    {"do":"file","file":"..."}                              điền đường dẫn vào hộp Mở hoặc Lưu đang chờ rồi bấm nút chính
     {"do":"shot","handle":123,"file":"..."}                 chụp một cửa sổ Windows ra PNG, kể cả trên màn hình ẩn
     {"do":"size","w":1024,"h":768}                          đổi cỡ cửa sổ chính, w = 0 là phóng to hết màn hình
     {"do":"close"}                                          bấm nút X của mọi cửa sổ chính
@@ -127,6 +128,23 @@ public static class Desk {
     public static bool Press(long h, string text) {
         return On(() => { bool done = false; EnumChildWindows((IntPtr)h, (c, p) => { if (!done && TextOf(c).Replace("&", "") == text) { PostMessageW(c, 0x00F5, IntPtr.Zero, IntPtr.Zero); done = true; } return !done; }, IntPtr.Zero); return done; });
     }
+    [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr WriteText(IntPtr h, uint m, IntPtr w, string l, uint flags, uint ms, out IntPtr r);
+    // Ô tên tệp có mã 1001 ở hộp Lưu và 1148 ở hộp Mở; nút chính luôn có mã 1
+    public static bool PickFile(long h, string file) {
+        return On(() => {
+            IntPtr edit = IntPtr.Zero, ok = IntPtr.Zero, r;
+            EnumChildWindows((IntPtr)h, (c, p) => {
+                var s = new StringBuilder(64); GetClassNameW(c, s, 64); int id = GetDlgCtrlID(c);
+                if (s.ToString() == "Edit" && IsWindowVisible(c) && (id == 1001 || id == 1148)) edit = c;
+                if (s.ToString() == "Button" && id == 1) ok = c;
+                return true;
+            }, IntPtr.Zero);
+            if (edit == IntPtr.Zero || ok == IntPtr.Zero) return false;
+            WriteText(edit, 0x000C, IntPtr.Zero, file, 2, 5000, out r);
+            return TextOf(edit) == file && PostMessageW(ok, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+        });
+    }
     public static bool Close(long h) { return On(() => PostMessageW((IntPtr)h, 0x0010, IntPtr.Zero, IntPtr.Zero)); }
     public static bool Size(long h, int w, int hh) {
         return On(() => { if (w == 0) return ShowWindow((IntPtr)h, 3); ShowWindow((IntPtr)h, 9); return SetWindowPos((IntPtr)h, IntPtr.Zero, 0, 0, w, hh, 0x14); });
@@ -149,6 +167,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             'windows' { @{ windows = @([Desk]::Windows([int[]]@(Get-Ours)) | ForEach-Object { @{ handle = $_.Handle; pid = $_.Pid; class = $_.Class; title = $_.Title; x = $_.X; y = $_.Y; w = $_.W; h = $_.H; owned = $_.Owned } }) } }
             'dialogs' { @{ dialogs = @(Get-Dialogs | ForEach-Object { @{ handle = $_.Handle; title = $_.Title.Trim(); texts = @([Desk]::Texts($_.Handle)) } }) } }
             'answer' { @{ pressed = [bool]@(Get-Dialogs | Where-Object { [Desk]::Press($_.Handle, $c.text) }).Count } }
+            'file' { @{ picked = [bool]@(Get-Dialogs | Where-Object { [Desk]::PickFile($_.Handle, $c.file) }).Count } }
             'shot' { @{ saved = [Desk]::Shot([long]$c.handle, $c.file) } }
             'size' { $m = @(Get-Main); foreach ($w in $m) { [void][Desk]::Size($w.Handle, [int]$c.w, [int]$c.h) }; @{ sized = $m.Count } }
             'close' { $m = @(Get-Main); foreach ($w in $m) { [void][Desk]::Close($w.Handle) }; @{ asked = $m.Count } }

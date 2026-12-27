@@ -22,6 +22,11 @@ export function run(cmd, args, { ms = 120000, env = {} } = {}) {
 export const python = (script, ...args) => run(process.env.PYTHON || 'python', [path.join(here, script), ...args]);
 export const powershell = (script, args, ms) => run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(here, script), ...args], { ms });
 
+// Máy in có sẵn của Windows, hỏi nơi lưu rồi ghi ra PDF. Bộ thử không bao giờ in ra máy in khác.
+const PRINTER = 'Microsoft Print to PDF';
+const TILE = { docx: 'newDoc', xlsx: 'newXlsx', pptx: 'newPptx', pdf: 'newForm' };
+export const homePage = async () => Page.open((await targets()).find(t => t.url.includes('index.html?') && !t.url.includes('doctype')).id, true);
+
 const HOME = '.toolbar .tabs li a[data-tab="home"]';          // khi thanh thu gọn, không thẻ nào mang dấu đang chọn
 
 // Bấm một lệnh trên thanh công cụ. Thanh đang thu gọn thì mở thẻ ra trước. Cửa sổ hẹp giấu bớt lệnh vào nút "Thêm"
@@ -94,8 +99,12 @@ const put = {
 
 // Đóng thẻ tài liệu bằng mục Đóng trong menu Tệp, chờ thẻ mất hẳn
 export async function closeFile(page) {
-  await page.click(...await page.center('.toolbar .tabs li a[data-tab="file"]'));
-  await page.click(...await page.center('#fm-btn-exit'));
+  // Ngay sau khi lưu, ứng dụng có thể tự đóng menu Tệp vừa mở, nên không thấy mục Đóng thì mở menu lại
+  for (let n = 1, at; !at; n++) {
+    await page.click(...await page.center('.toolbar .tabs li a[data-tab="file"]'));
+    at = await page.center('#fm-btn-exit', 2500).catch(e => { if (n === 5) throw e; });
+    if (at) await page.click(...at);
+  }
   for (const start = Date.now(); (await targets()).some(t => t.id === page.target.id); await sleep(100)) if (Date.now() - start > 15000) throw new Error('thẻ tài liệu không đóng');
 }
 
@@ -123,13 +132,13 @@ export function realTools(o) {
   return {
     say: text => console.log(text), now: Date.now, catalog, python, netlog,
     isRunning: async () => running() > 0 || targets().then(() => true, () => false),
-    async start() {
-      fs.rmSync(netlog, { force: true });
+    async start(log = netlog) {
+      fs.rmSync(log, { force: true });
       fs.rmSync(home, { recursive: true, force: true });      // mở từ một thư mục trống, như khi bấm đúp vào tài liệu
       fs.mkdirSync(home, { recursive: true });
       desk = await Desk.open(o.app, o.hidden ? 'RaiivbovvOfficeThu' : '');
       opened = Date.now();
-      await desk.run(exe, [`--remote-debugging-port=${port}`, '--remote-allow-origins=*', `--log-net-log=${netlog}`, '--net-log-capture-mode=Everything'], home);
+      await desk.run(exe, [`--remote-debugging-port=${port}`, '--remote-allow-origins=*', `--log-net-log=${log}`, '--net-log-capture-mode=Everything'], home);
       while (!await targets().then(t => t.length, () => 0)) { if (Date.now() - opened > 60000) throw new Error('ứng dụng không mở trong 60 giây'); await sleep(100); }
       const seconds = (Date.now() - opened) / 1000;
       await sleep(3000);
@@ -156,7 +165,7 @@ export function realTools(o) {
     },
     size: (w, h) => desk.size(w, h).then(() => sleep(1200)),
     closePage: closeFile,
-    async edit({ page: id, kind, method, file, keys, place, picture, folded = false }) {
+    async edit({ page: id, kind, method, file, keys, place, picture, folded = false, after }) {
       const page = await Page.open(id, true);
       const type = (lines, options) => o.method ? realKeys(lines, options) : typeAll(page, lines, method, options);
       try {
@@ -169,10 +178,93 @@ export function realTools(o) {
         const saved = await page.save(file);
         await page.shot(picture);
         if (folded) await fold(page, false);                  // thiết lập này được nhớ cho lần sau
+        await after?.(page);
         await closeFile(page);
         return saved;
       } catch (e) { await page.shot(picture).catch(() => {}); throw e; }
       finally { page.close(); }
+    },
+    // Tạo tài liệu mới từ trang chủ, gõ, rồi lưu qua hộp Lưu của Windows
+    async create({ kind, method, file, keys, picture }) {
+      const home = await homePage(), before = new Set((await targets()).map(t => t.id)), start = Date.now();
+      const at = await home.eval(`(() => { const r = document.querySelector('[l10n="${TILE[kind]}"]')?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y - 40]; })()`);
+      if (!at) { home.close(); throw new Error('trang chủ không có ô tạo tài liệu này'); }
+      await home.click(...at);
+      home.close();
+      const { id, state } = await ready(before, start);
+      if (!state?.loaded) throw new Error('tài liệu mới không mở');
+      const page = await Page.open(id, true);
+      try {
+        await sleep(500);
+        await page.focus();
+        if (kind === 'pptx') await put.pptx(page);            // khung phụ đề: trong khung tiêu đề, Enter chỉ xuống dòng chứ không sang đoạn
+        await typeAll(page, keys.sentences, method, kind === 'xlsx' ? { cell: true } : {});
+        await sleep(300);
+        await page.key('s', 'KeyS', 83, 2);
+        await this.pickFile(file, 'hộp Lưu');
+        await page.shot(picture);
+        await closeFile(page);
+      } catch (e) { await page.shot(picture).catch(() => {}); throw e; }
+      finally { page.close(); }
+    },
+    // Điền đường dẫn vào hộp Mở hoặc Lưu đang chờ, rồi chờ tệp được ghi xong
+    async pickFile(file, what) {
+      let picked = 0;
+      for (const start = Date.now(); !picked; await sleep(200)) {
+        if (Date.now() - start > 20000) throw new Error(`không thấy ${what}`);
+        picked = (await desk.ask({ do: 'file', file })).picked;
+      }
+      for (let start = Date.now(), last = 0, same = 0; same < 4; await sleep(200)) {
+        const size = fs.existsSync(file) ? fs.statSync(file).size : 0;
+        same = size && size === last ? same + 1 : 0;
+        last = size;
+        if (Date.now() - start > 40000) throw new Error(`${what}: tệp không được ghi`);
+      }
+    },
+    // In bằng bảng In của ứng dụng. Trả về false khi máy không có máy in PDF của Windows.
+    async print(page, file) {
+      const seen = () => page.eval(`(() => ({ value: [...document.querySelectorAll('#print-combo-printer input')].find(e => e.offsetParent)?.value, list: [...document.querySelectorAll('#print-combo-printer li')].map(e => e.innerText.trim()) }))()`, 'main/index');
+      await page.focus();
+      await page.key('p', 'KeyP', 80, 2);
+      let now = {};
+      for (const start = Date.now(); !now.list?.includes(PRINTER); await sleep(250)) { now = await seen(); if (Date.now() - start > 20000) return false; }
+      if (now.value !== PRINTER) {
+        await page.click(...await page.center('#print-combo-printer button'));
+        await sleep(400);
+        await page.click(...await page.eval(`(() => { const r = [...document.querySelectorAll('#print-combo-printer li')].find(e => e.innerText.trim() === ${JSON.stringify(PRINTER)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`, 'main/index'));
+        await sleep(500);
+        now = await seen();
+      }
+      if (now.value !== PRINTER) throw new Error(`không chọn được ${PRINTER}, nên không in`);
+      fs.rmSync(file, { force: true });
+      // Ở cỡ cửa sổ mặc định, nút In của trình PDF nằm dưới mép bảng
+      await page.eval(`(() => { const b = [...document.querySelectorAll('#print-btn-print, #print-btn-print-0, #print-btn-print-1')].find(e => e.offsetParent), box = b?.closest('.ps-container');
+        if (box) box.scrollTop += Math.max(0, b.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 10); return 1; })()`, 'main/index');
+      await sleep(300);
+      await page.click(...await page.center('#print-btn-print, #print-btn-print-0, #print-btn-print-1'));
+      try { await this.pickFile(file, 'hộp lưu bản in'); } catch (e) { await page.shot(file.replace(/\.pdf$/, '-loi.png')); throw e; }
+      return true;
+    },
+    // Đi qua mọi mục đang hiện ở cột trái của trang chủ, trả về tên các mục
+    async tour() {
+      const home = await homePage(), names = [];
+      const items = await home.eval(`[...document.querySelectorAll('.tool-menu a[action]')].filter(a => a.offsetParent).map(a => a.getAttribute('action'))`);
+      for (const action of items) {
+        const at = await home.eval(`(() => { const r = document.querySelector('.tool-menu a[action="${action}"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+        if (action === 'open') continue;                      // mục này mở hộp chọn tệp của Windows
+        await home.click(...at);
+        await sleep(2000);
+        await home.shot(path.join(o.out, `trang-chu-${action.replace(/\W/g, '-')}.png`));
+        names.push(action);
+      }
+      if (items.length) await home.click(...await home.eval(`(() => { const r = document.querySelector('.tool-menu a[action="${items[0]}"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`));
+      home.close();
+      return names;
+    },
+    // Gửi một yêu cầu từ trang của chính ứng dụng. Trả về true khi nó tới nơi.
+    async request(url) {
+      const home = await homePage();
+      try { return await home.eval(`fetch(${JSON.stringify(url)}, { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false)`); } finally { home.close(); }
     },
     settle: () => sleep(Math.max(0, 90000 - (Date.now() - opened))),  // bộ cập nhật của Chromium gọi lần hai sau đúng một phút
     async close() {
