@@ -51,7 +51,7 @@ class Files(unittest.TestCase):
         """Một khái niệm một cách gọi trong phần tự dịch."""
         for name in ("editors.json", "corrections.json", "desktop.json", "start.json"):
             for source, text in json.loads((ROOT / "i18n/vi" / name).read_text(encoding="utf-8")).items():
-                if text:
+                if text and not source.startswith("Bold="):              # tên quen gọi ở ô Tìm lệnh là chữ người dùng gõ, không phải chữ hiện ra
                     self.assertNotRegex(text, r"(?i)tập tin|siêu liên kết|bình luận|\bserver\b|vui lòng|template", f"{name}: {source!r}")
                     self.assertEqual(text, T.new_tones(text), f"{name}: {source!r}")
 

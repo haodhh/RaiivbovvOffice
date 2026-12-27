@@ -213,6 +213,7 @@ jobs:
             'Tài liệu mới, hồ sơ trắng'       = { node tests/m0/new_documents.mjs $env:APP out/mau out/moi --package $env:PACKAGE }
             'Mở từ nhiều nơi'                 = { node tests/m0/start_places.mjs $env:APP out/mau out/mo --package $env:PACKAGE }
             'Gõ, lưu, đo mạng'                = { node tests/m0/run_app.mjs $env:APP out/mau out/ung-dung --package $env:PACKAGE }
+            'Tìm lệnh'                        = { node tests/m0/commands.mjs $env:APP out/mau out/lenh }
             'Chèn chữ vào PDF'                = { node tests/m0/pdf_matrix.mjs $env:APP out/mau out/pdf --package $env:PACKAGE }
           }
           if ('${{ matrix.key }}' -eq 'zip') { $suites.Remove('Chèn chữ vào PDF') }

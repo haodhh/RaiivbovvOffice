@@ -89,6 +89,14 @@ def problems(source, text, breaks=True):
     return None
 
 
+# Tên quen gọi của từng lệnh: "tên trong giao diện=tên khác,tên khác;...". Vế trái phải đúng chữ trong giao diện thì ô Tìm lệnh mới nhận ra
+SYNONYMS = "Common.UI.CommandSearch.textSynonyms"
+
+
+def names(text):
+    return [part.split("=")[0] for part in text.split(";") if part]
+
+
 def fill(tree, log=print):
     """tree: đối tượng có read(rel), exists(rel), write_text(rel, text), như Tree của apply_brand.py."""
     done = 0
@@ -106,7 +114,7 @@ def fill(tree, log=print):
                 text = had[editor].get(key)
                 if text and text != source:
                     elsewhere[source][tidy(text, lang)] += 1
-        bad, used = [], set()
+        bad, used, said, other = [], set(), set(), set()
         for editor in EDITORS:
             out = collections.OrderedDict()
             for key, source in english[editor].items():
@@ -125,12 +133,15 @@ def fill(tree, log=print):
                 if why:
                     bad.append(f"{lang} {key}: {why}: {text!r}")
                 out[key] = text
+            said |= {text.lower() for text in out.values()}
+            other |= {name.lower() for name in names(out.get(SYNONYMS, ""))}
             changed = json.dumps(out, ensure_ascii=False, indent=2) + "\n"
             rel = f"web-apps/apps/{editor}/main/locale/{lang}.json"
             if out and (not tree.exists(rel) or json.loads(tree.read(rel)) != out):
                 tree.write_text(rel, changed)
                 done += sum(out.get(k) != had[editor].get(k) for k in out)
         bad += [f"{lang}: bản dịch thừa, câu này không còn trong mã gốc: {s!r}" for s in list(new) + list(fixed) if s not in used]
+        bad += [f"{lang} {SYNONYMS}: giao diện không có lệnh nào tên {name!r}" for name in sorted(other - said)]
         if bad:
             raise Missing(f"{len(bad)} chỗ trong bản dịch chưa ổn:\n" + "\n".join(bad[:60]))
         log(f"  i18n   {lang}: {sum(map(len, english.values()))} khóa đủ bản dịch")

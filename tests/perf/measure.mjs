@@ -78,7 +78,7 @@ for (const name of files) {
 if (idle) {
   const pages = [], ten = files.filter(f => !f.startsWith('lon')).concat(files.filter(f => !f.startsWith('lon'))).slice(0, 10);
   for (const [i, name] of ten.entries()) { const file = path.resolve(out, `the-${i}-${name}`); fs.copyFileSync(path.join(samples, name), file); pages.push((await open(file)).page); }
-  await sleep(5000);
+  await sleep(20000);                                      // chính tả, ảnh thu nhỏ và chữ trong PDF làm xong trong mười lăm giây đầu
   const a = processes();
   await sleep(idle * 1000);
   const b = processes();

@@ -1,0 +1,120 @@
+diff --git a/apps/documenteditor/main/app/controller/Main.js b/apps/documenteditor/main/app/controller/Main.js
+index c3cc6a4..84b8e11 100644
+--- a/apps/documenteditor/main/app/controller/Main.js
++++ b/apps/documenteditor/main/app/controller/Main.js
+@@ -59,6 +59,7 @@ define([
+     'documenteditor/main/app/collection/EquationGroups',
+     'common/main/lib/controller/FocusManager',
+     'common/main/lib/controller/HintManager',
++    'common/main/lib/controller/CommandSearch',
+     'common/main/lib/controller/LayoutManager',
+     'common/main/lib/controller/ExternalUsers',
+     'common/main/lib/controller/LaunchController',
+diff --git a/apps/documenteditor/main/locale/en.json b/apps/documenteditor/main/locale/en.json
+index 58369fa..5c2c23b 100644
+--- a/apps/documenteditor/main/locale/en.json
++++ b/apps/documenteditor/main/locale/en.json
+@@ -607,6 +607,13 @@
+   "Common.UI.ButtonColored.textAutoColor": "Automatic",
+   "Common.UI.ButtonColored.textEyedropper": "Eyedropper",
+   "Common.UI.ButtonColored.textNewColor": "More colors",
++  "Common.UI.CommandSearch.textButton": "Find a command",
++  "Common.UI.CommandSearch.textDisabled": "Not available here",
++  "Common.UI.CommandSearch.textFile": "File",
++  "Common.UI.CommandSearch.textNothing": "No command has this name.",
++  "Common.UI.CommandSearch.textPlaceholder": "What do you want to do?",
++  "Common.UI.CommandSearch.textRecent": "Used recently",
++  "Common.UI.CommandSearch.textSynonyms": "Bold=strong,heavy;Bullets=list,dots;Highlight color=marker,highlighter;Breaks=page break,new page;Page number=numbering of pages;Header & Footer=top of page,bottom of page;Text Box=frame;Merge & Center=join cells,combine cells;Merge cells=join cells,combine cells;Unmerge cells=split cells;Wrap text=line break;Freeze panes=lock rows,keep the header;Encrypt=password,lock;Track changes=revisions,suggestions;Table of Contents=toc;Add slide=new slide;Start slideshow=present;Transitions=slide effects;Animation=effects;Save As=save a copy",
+   "Common.UI.Calendar.textApril": "April",
+   "Common.UI.Calendar.textAugust": "August",
+   "Common.UI.Calendar.textDecember": "December",
+diff --git a/apps/pdfeditor/main/app/controller/Main.js b/apps/pdfeditor/main/app/controller/Main.js
+index c0fb7d0..70b6c6a 100644
+--- a/apps/pdfeditor/main/app/controller/Main.js
++++ b/apps/pdfeditor/main/app/controller/Main.js
+@@ -58,6 +58,7 @@ define([
+     'common/main/lib/controller/FocusManager',
+     'common/main/lib/controller/LaunchController',
+     'common/main/lib/controller/HintManager',
++    'common/main/lib/controller/CommandSearch',
+     'common/main/lib/controller/LayoutManager',
+     'common/main/lib/controller/ExternalUsers',
+     'common/main/lib/view/OpenDialog',
+diff --git a/apps/pdfeditor/main/locale/en.json b/apps/pdfeditor/main/locale/en.json
+index 03cfff7..cb23ee1 100644
+--- a/apps/pdfeditor/main/locale/en.json
++++ b/apps/pdfeditor/main/locale/en.json
+@@ -526,6 +526,13 @@
+   "Common.UI.ButtonColored.textAutoColor": "Automatic",
+   "Common.UI.ButtonColored.textEyedropper": "Eyedropper",
+   "Common.UI.ButtonColored.textNewColor": "More colors",
++  "Common.UI.CommandSearch.textButton": "Find a command",
++  "Common.UI.CommandSearch.textDisabled": "Not available here",
++  "Common.UI.CommandSearch.textFile": "File",
++  "Common.UI.CommandSearch.textNothing": "No command has this name.",
++  "Common.UI.CommandSearch.textPlaceholder": "What do you want to do?",
++  "Common.UI.CommandSearch.textRecent": "Used recently",
++  "Common.UI.CommandSearch.textSynonyms": "Bold=strong,heavy;Bullets=list,dots;Highlight color=marker,highlighter;Breaks=page break,new page;Page number=numbering of pages;Header & Footer=top of page,bottom of page;Text Box=frame;Merge & Center=join cells,combine cells;Merge cells=join cells,combine cells;Unmerge cells=split cells;Wrap text=line break;Freeze panes=lock rows,keep the header;Encrypt=password,lock;Track changes=revisions,suggestions;Table of Contents=toc;Add slide=new slide;Start slideshow=present;Transitions=slide effects;Animation=effects;Save As=save a copy",
+   "Common.UI.Calendar.textApril": "April",
+   "Common.UI.Calendar.textAugust": "August",
+   "Common.UI.Calendar.textDecember": "December",
+diff --git a/apps/presentationeditor/main/app/controller/Main.js b/apps/presentationeditor/main/app/controller/Main.js
+index 11436c9..558793a 100644
+--- a/apps/presentationeditor/main/app/controller/Main.js
++++ b/apps/presentationeditor/main/app/controller/Main.js
+@@ -62,6 +62,7 @@ define([
+     'presentationeditor/main/app/collection/EquationGroups',
+     'common/main/lib/controller/FocusManager',
+     'common/main/lib/controller/HintManager',
++    'common/main/lib/controller/CommandSearch',
+     'common/main/lib/controller/LayoutManager',
+     'common/main/lib/controller/ExternalUsers',
+     'common/main/lib/controller/LaunchController',
+diff --git a/apps/presentationeditor/main/locale/en.json b/apps/presentationeditor/main/locale/en.json
+index 3ae771d..ed5e27c 100644
+--- a/apps/presentationeditor/main/locale/en.json
++++ b/apps/presentationeditor/main/locale/en.json
+@@ -697,6 +697,13 @@
+   "Common.UI.ButtonColored.textAutoColor": "Automatic",
+   "Common.UI.ButtonColored.textEyedropper": "Eyedropper",
+   "Common.UI.ButtonColored.textNewColor": "More colors",
++  "Common.UI.CommandSearch.textButton": "Find a command",
++  "Common.UI.CommandSearch.textDisabled": "Not available here",
++  "Common.UI.CommandSearch.textFile": "File",
++  "Common.UI.CommandSearch.textNothing": "No command has this name.",
++  "Common.UI.CommandSearch.textPlaceholder": "What do you want to do?",
++  "Common.UI.CommandSearch.textRecent": "Used recently",
++  "Common.UI.CommandSearch.textSynonyms": "Bold=strong,heavy;Bullets=list,dots;Highlight color=marker,highlighter;Breaks=page break,new page;Page number=numbering of pages;Header & Footer=top of page,bottom of page;Text Box=frame;Merge & Center=join cells,combine cells;Merge cells=join cells,combine cells;Unmerge cells=split cells;Wrap text=line break;Freeze panes=lock rows,keep the header;Encrypt=password,lock;Track changes=revisions,suggestions;Table of Contents=toc;Add slide=new slide;Start slideshow=present;Transitions=slide effects;Animation=effects;Save As=save a copy",
+   "Common.UI.Calendar.textApril": "April",
+   "Common.UI.Calendar.textAugust": "August",
+   "Common.UI.Calendar.textDecember": "December",
+diff --git a/apps/spreadsheeteditor/main/app/controller/Main.js b/apps/spreadsheeteditor/main/app/controller/Main.js
+index ae68234..dea1d28 100644
+--- a/apps/spreadsheeteditor/main/app/controller/Main.js
++++ b/apps/spreadsheeteditor/main/app/controller/Main.js
+@@ -64,6 +64,7 @@ define([
+     'common/main/lib/component/RadioBox',
+     'common/main/lib/controller/FocusManager',
+     'common/main/lib/controller/HintManager',
++    'common/main/lib/controller/CommandSearch',
+     'common/main/lib/controller/LayoutManager',
+     'common/main/lib/controller/ExternalUsers',
+     'common/main/lib/controller/LaunchController',
+diff --git a/apps/spreadsheeteditor/main/locale/en.json b/apps/spreadsheeteditor/main/locale/en.json
+index 6c5f194..7d6f239 100644
+--- a/apps/spreadsheeteditor/main/locale/en.json
++++ b/apps/spreadsheeteditor/main/locale/en.json
+@@ -643,6 +643,13 @@
+   "Common.UI.ButtonColored.textAutoColor": "Automatic",
+   "Common.UI.ButtonColored.textEyedropper": "Eyedropper",
+   "Common.UI.ButtonColored.textNewColor": "More colors",
++  "Common.UI.CommandSearch.textButton": "Find a command",
++  "Common.UI.CommandSearch.textDisabled": "Not available here",
++  "Common.UI.CommandSearch.textFile": "File",
++  "Common.UI.CommandSearch.textNothing": "No command has this name.",
++  "Common.UI.CommandSearch.textPlaceholder": "What do you want to do?",
++  "Common.UI.CommandSearch.textRecent": "Used recently",
++  "Common.UI.CommandSearch.textSynonyms": "Bold=strong,heavy;Bullets=list,dots;Highlight color=marker,highlighter;Breaks=page break,new page;Page number=numbering of pages;Header & Footer=top of page,bottom of page;Text Box=frame;Merge & Center=join cells,combine cells;Merge cells=join cells,combine cells;Unmerge cells=split cells;Wrap text=line break;Freeze panes=lock rows,keep the header;Encrypt=password,lock;Track changes=revisions,suggestions;Table of Contents=toc;Add slide=new slide;Start slideshow=present;Transitions=slide effects;Animation=effects;Save As=save a copy",
+   "Common.UI.Calendar.textApril": "April",
+   "Common.UI.Calendar.textAugust": "August",
+   "Common.UI.Calendar.textDecember": "December",

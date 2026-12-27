@@ -39,5 +39,11 @@
 "To previous comment": "Na předchozí komentář",
 "Work with multiple pages at once for easier navigation.": "Pracujte s více stránkami najednou, orientace bude snazší.",
 "You are pasting about %1 cells. This will take at least %2 seconds, and the editor won't respond until it's done. On slower machines the connection to the server may be lost. For data this large, open the source file itself instead of pasting its contents.<br>Paste anyway?": "Vkládáte přibližně %1 buněk. Potrvá to nejméně %2 sekund a editor do dokončení nebude reagovat. Na pomalejších počítačích se může ztratit spojení se serverem. U takto velkých dat otevřete raději přímo zdrojový soubor.<br>Přesto vložit?",
-"{0} of {1}": "{0} z {1}"
+"{0} of {1}": "{0} z {1}",
+"Bold=strong,heavy;Bullets=list,dots;Highlight color=marker,highlighter;Breaks=page break,new page;Page number=numbering of pages;Header & Footer=top of page,bottom of page;Text Box=frame;Merge & Center=join cells,combine cells;Merge cells=join cells,combine cells;Unmerge cells=split cells;Wrap text=line break;Freeze panes=lock rows,keep the header;Encrypt=password,lock;Track changes=revisions,suggestions;Table of Contents=toc;Add slide=new slide;Start slideshow=present;Transitions=slide effects;Animation=effects;Save As=save a copy": "Tučné=bold,silné písmo;Kurzíva=italic,šikmé písmo;Podtržené=underline;Přeškrtnutí=strikethrough;Barva písma=font color;Barva zvýraznění=zvýrazňovač,marker;Odrážky=puntíky,seznam;Číslování=číslovaný seznam;Řádkování=mezery mezi řádky;Rozdělení stránky=konec stránky,nová stránka;Okraje=margin;Orientace=na šířku,na výšku;Velikost=formát papíru;Sloupce=rozdělit do sloupců;Obsah=toc,osnova;Poznámka pod čarou=footnote;Číslo stránky=stránkování;Záhlaví & Zápatí=hlavička,patička;Obrázek=fotka;Textové pole=rámeček;Rovnice=vzorec;Symbol=zvláštní znak;Nahradit=najít a nahradit;Sledovat změny=revize;Přidat komentář=poznámka;Šifrovat=heslo,zamknout;Uložit jako=uložit kopii;Tisk=vytisknout;Sloučit a vystředit=spojit buňky,merge;Sloučit buňky=spojit buňky,merge;Zrušit sloučení=rozdělit buňky;Zalamovat text=zalomit v buňce;Filtr=filtrovat;Ukotvit příčky=ukotvit řádek,ukotvit sloupec;Kontingenční tabulka=pivot;Přidat snímek=nový snímek;Spustit prezentaci=promítat;Přechody=efekty přechodu;Animace=efekty",
+"Find a command": "Najít příkaz",
+"No command has this name.": "Žádný příkaz nemá tento název.",
+"Not available here": "Zde není k dispozici",
+"Used recently": "Naposledy použité",
+"What do you want to do?": "Co chcete udělat?"
 }
