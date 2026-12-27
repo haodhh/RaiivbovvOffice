@@ -62,5 +62,6 @@
  "settUseAI": "Dùng chức năng AI",
  "emptySlide1Text": "Cùng soạn thảo nhanh hoặc theo từng lần lưu, trò chuyện ngay trong tài liệu, thêm nhận xét hoặc chia sẻ để người khác xem lại.",
  "portalEmptyDescr": "Lưu tài liệu lên đám mây để mở ở mọi nơi, mọi lúc. Chia sẻ và cùng soạn thảo, trò chuyện trong tài liệu, thêm nhận xét hoặc gửi để người khác xem lại.",
- "emptySlide3Text": "Lưu tài liệu trên đám mây __COMPANY_NAME__ để mở ở mọi nơi, mọi lúc."
+ "emptySlide3Text": "Lưu tài liệu trên đám mây __COMPANY_NAME__ để mở ở mọi nơi, mọi lúc.",
+ "settKeepRecents": "Ghi nhớ các tệp tôi đã mở"
 }

@@ -43,6 +43,8 @@ The modifications made by the @name@ contributors, with their dates:
             only values.
 2026-12-27  A document that was changed elsewhere while it was open isn't overwritten without a word:
             the user is told and asked for another name.
+2026-12-27  The user can turn off the history of opened files. Clearing it keeps pinned files, and it no
+            longer waits for network folders that can't be reached.
 2026-12-27  A plain text content control stays one when the document is saved.
 2026-12-27  A presentation whose SmartArt lacks presentation data opens.
 2026-12-27  Editing a PDF with a damaged cross-reference table keeps the content that wasn't edited.

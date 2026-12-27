@@ -20,5 +20,6 @@
  "tplFree": "Zdarma",
  "tplUseTemplate": "Použít tuto šablonu",
  "tplFileSize": "Velikost souboru",
- "tplFileType": "Typ souboru"
+ "tplFileType": "Typ souboru",
+ "settKeepRecents": "Pamatovat si otevřené soubory"
 }

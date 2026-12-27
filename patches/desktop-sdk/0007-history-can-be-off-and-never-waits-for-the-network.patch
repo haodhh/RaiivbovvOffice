@@ -1,0 +1,68 @@
+diff --git a/ChromiumBasedEditors/lib/src/applicationmanager_p.h b/ChromiumBasedEditors/lib/src/applicationmanager_p.h
+index b245a67..6036c57 100644
+--- a/ChromiumBasedEditors/lib/src/applicationmanager_p.h
++++ b/ChromiumBasedEditors/lib/src/applicationmanager_p.h
+@@ -2464,8 +2464,24 @@ public:
+ 
+ 		Recents_Dump(false);
+ 	}
++	// Asking a server that can't be reached whether a file exists takes half a minute, and the window stands still meanwhile
++	static bool Recents_IsFar(const std::wstring& sPath)
++	{
++#ifdef _WIN32
++		if (0 == sPath.find(L"\\\\") || 0 == sPath.find(L"//"))
++			return true;
++		if (sPath.length() > 2 && L':' == sPath[1])
++			return DRIVE_REMOTE == GetDriveTypeW((sPath.substr(0, 2) + L"\\").c_str());
++#endif
++		return false;
++	}
+ 	void Recents_Add(const std::wstring& sPathSrc, const int& nType, const std::wstring& sUrl = L"", const std::wstring& sExternalCloudId = L"", const std::wstring& sParentUrl = L"", bool bIsCrypted = false)
+ 	{
++		// The user chose not to keep a history
++		std::map<std::string, std::string>::iterator pairHistory = m_mapSettings.find("no-recents");
++		if (pairHistory != m_mapSettings.end() && "1" == pairHistory->second)
++			return;
++
+ 		CTemporaryCS oCS(&m_oCS_LocalFiles);
+ 
+ 		std::wstring sPath = sPathSrc;
+@@ -2568,7 +2584,19 @@ public:
+ 	{
+ 		CTemporaryCS oCS(&m_oCS_LocalFiles);
+ 
+-		m_arRecents.clear();
++		// Pinned files go only when nothing else is left to clear
++		std::vector<CAscEditorFileInfo> arPinned;
++		for (std::vector<CAscEditorFileInfo>::iterator i = m_arRecents.begin(); i != m_arRecents.end(); i++)
++		{
++			if (i->m_bPin)
++			{
++				arPinned.push_back(*i);
++				arPinned.back().m_nId = (int)arPinned.size() - 1;
++			}
++		}
++		if (arPinned.size() == m_arRecents.size())
++			arPinned.clear();
++		m_arRecents.swap(arPinned);
+ 
+ 		Recents_Dump();
+ 	}
+@@ -2601,7 +2629,7 @@ public:
+ 
+ 			if (i->m_sParentUrl.empty())
+ 			{
+-				if (NSSystem::CFileLocker::IsHandled(i->m_sPath) || NSFile::CFileBinary::Exists(i->m_sPath))
++				if (NSSystem::CFileLocker::IsHandled(i->m_sPath) || Recents_IsFar(i->m_sPath) || NSFile::CFileBinary::Exists(i->m_sPath))
+ 				{
+ 					oBuilder.WriteString(L"\" parent=\"");
+ 					oBuilder.WriteEncodeXmlString(NSFile::GetDirectoryName(i->m_sPath));
+@@ -2678,7 +2706,7 @@ public:
+ 			oBuilder.WriteString(L"\",parent:\"");
+ 			if (i->m_sParentUrl.empty())
+ 			{
+-				if (NSSystem::CFileLocker::IsHandled(i->m_sPath) || NSFile::CFileBinary::Exists(i->m_sPath))
++				if (NSSystem::CFileLocker::IsHandled(i->m_sPath) || Recents_IsFar(i->m_sPath) || NSFile::CFileBinary::Exists(i->m_sPath))
+ 				{
+ 					oBuilder.WriteEncodeXmlString(NSFile::GetDirectoryName(i->m_sPath));
+ 				}

@@ -1,0 +1,114 @@
+diff --git a/common/loginpage/src/locale.js b/common/loginpage/src/locale.js
+index 30e6f0a..29f32bf 100644
+--- a/common/loginpage/src/locale.js
++++ b/common/loginpage/src/locale.js
+@@ -188,6 +188,7 @@ l10n.en = {
+     labelDropFile: 'Drag your files here or',
+     labelSelectFile: 'Select file',
+     settUseAI: 'Use AI functions',
++    settKeepRecents: 'Remember the files I open',
+ }
+ 
+ 
+diff --git a/common/loginpage/src/panelsettings.js b/common/loginpage/src/panelsettings.js
+index 02ca028..7a03cd2 100644
+--- a/common/loginpage/src/panelsettings.js
++++ b/common/loginpage/src/panelsettings.js
+@@ -280,6 +280,12 @@
+                                                 <label for="sett-use-ai" class='sett__caption' l10n>${_lang.settUseAI} *</label>
+                                             </section>
+                                         </div>
++                                        <div class='settings-field' style='display:none;'>
++                                            <section class='switch-labeled hbox' id='sett-box-keep-recents'>
++                                                <input type="checkbox" class="checkbox" id="sett-keep-recents">
++                                                <label for="sett-keep-recents" class='sett__caption' l10n>${_lang.settKeepRecents}</label>
++                                            </section>
++                                        </div>
+                                         <!-- temporary elements section -->
+                                         <div class='settings-field' style='display:none;'>
+                                             <section class='switch-labeled hbox' id='sett-box-preview-mode'>
+@@ -330,7 +336,8 @@
+             $optsLaunchMode,
+             $optsAutoupdateMode;
+         let $chGpu,
+-            $chUseAI;
++            $chUseAI,
++            $chKeepRecents;
+         let appSettings;
+ 
+         function _set_user_name(name) {
+@@ -484,6 +491,9 @@
+                     }
+                 }
+ 
++                if ( $chKeepRecents )
++                    _new_settings.keeprecents = $chKeepRecents.prop("checked");
++
+                 sdk.command("settings:apply", JSON.stringify(_new_settings));
+                 $btnApply.disable(true);
+ 
+@@ -708,6 +718,14 @@
+                                     $btnApply.isdisabled() && $btnApply.disable(false);
+                                 });
+                         }
++
++                        if ( appSettings.keeprecents !== undefined ) {
++                            $chKeepRecents = $('#sett-box-keep-recents', $panel).parent().show().find('#sett-keep-recents');
++                            $chKeepRecents.prop('checked', !!appSettings.keeprecents)
++                                .on('change', e => {
++                                    $btnApply.isdisabled() && $btnApply.disable(false);
++                                });
++                        }
+                     }
+ 
+                     if ( appSettings.rtl !== undefined ) {
+diff --git a/win-linux/src/cascapplicationmanagerwrapper.cpp b/win-linux/src/cascapplicationmanagerwrapper.cpp
+index d88c38e..a80c2a2 100644
+--- a/win-linux/src/cascapplicationmanagerwrapper.cpp
++++ b/win-linux/src/cascapplicationmanagerwrapper.cpp
+@@ -1247,7 +1247,7 @@ void CAscApplicationManagerWrapper::onDocumentReady(int uid)
+                     data = mainWindow()->tabWidget()->panel(indx)->data();
+             }
+ 
+-        if (data && data->isLocal() && !data->url().empty()) {
++        if (data && data->isLocal() && !data->url().empty() && userSettings(L"no-recents") != L"1") {
+             Utils::addToRecent(data->url());
+         }
+     }
+@@ -2105,6 +2105,10 @@ bool CAscApplicationManagerWrapper::applySettings(const wstring& wstrjson)
+             setUserSettings(L"disable-ai", objRoot["useai"].toBool(true) ? L"0" : L"1");
+         }
+ 
++        if ( objRoot.contains("keeprecents") ) {
++            setUserSettings(L"no-recents", objRoot["keeprecents"].toBool(true) ? L"0" : L"1");
++        }
++
+ #ifdef _UPDMODULE
+         if ( objRoot.contains("autoupdatemode") ) {
+             if (m_pUpdateManager)
+diff --git a/win-linux/src/ceditortools.cpp b/win-linux/src/ceditortools.cpp
+index 2e2186a..b3c588d 100644
+--- a/win-linux/src/ceditortools.cpp
++++ b/win-linux/src/ceditortools.cpp
+@@ -579,7 +579,8 @@ namespace CEditorTools
+                             AscAppManager::GetFileFormatByExtentionForSave(pSaveData->get_Path());
+ 
+                     pSaveData->put_FileType(format > -1 ? format : 0);
+-                    Utils::addToRecent(_full_path.toStdWString());
++                    if ( AscAppManager::userSettings(L"no-recents") != L"1" )
++                        Utils::addToRecent(_full_path.toStdWString());
+                 }
+             }
+ 
+diff --git a/win-linux/src/prop/cmainwindowimpl.cpp b/win-linux/src/prop/cmainwindowimpl.cpp
+index 31edf8a..8fbab6c 100644
+--- a/win-linux/src/prop/cmainwindowimpl.cpp
++++ b/win-linux/src/prop/cmainwindowimpl.cpp
+@@ -169,6 +169,7 @@ void CMainWindowImpl::refreshAboutVersion()
+     _json_obj["editorwindowmode"] = reg_user.value("editorWindowMode",false).toBool();
+     _json_obj["usegpu"] = !(AscAppManager::userSettings(L"disable-gpu") == L"1");
+     _json_obj["useai"] = !(AscAppManager::userSettings(L"disable-ai") == L"1");
++    _json_obj["keeprecents"] = !(AscAppManager::userSettings(L"no-recents") == L"1");
+ 
+ #ifndef __OS_WIN_XP
+     _json_obj["rtl"] = AscAppManager::isRtlEnabled();
