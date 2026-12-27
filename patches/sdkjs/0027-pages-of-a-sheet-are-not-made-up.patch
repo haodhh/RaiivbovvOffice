@@ -1,0 +1,122 @@
+diff --git a/cell/model/Serialize.js b/cell/model/Serialize.js
+index a7109b1..1a29a0e 100644
+--- a/cell/model/Serialize.js
++++ b/cell/model/Serialize.js
+@@ -5358,11 +5358,15 @@
+ 
+             if(null != ws.PagePrintOptions)
+             {
+-                this.bs.WriteItem(c_oSerWorksheetsTypes.PageMargins, function(){oThis.WritePageMargins(ws.PagePrintOptions.asc_getPageMargins());});
++                // What was not in the file and nobody touched stays out of it
++                if (!ws.PagePrintOptions.isStandIn("margins"))
++                    this.bs.WriteItem(c_oSerWorksheetsTypes.PageMargins, function(){oThis.WritePageMargins(ws.PagePrintOptions.asc_getPageMargins());});
+ 
+-                this.bs.WriteItem(c_oSerWorksheetsTypes.PageSetup, function(){oThis.WritePageSetup(ws.PagePrintOptions.asc_getPageSetup());});
++                if (!ws.PagePrintOptions.isStandIn("setup"))
++                    this.bs.WriteItem(c_oSerWorksheetsTypes.PageSetup, function(){oThis.WritePageSetup(ws.PagePrintOptions.asc_getPageSetup());});
+ 
+-                this.bs.WriteItem(c_oSerWorksheetsTypes.PrintOptions, function(){oThis.WritePrintOptions(ws.PagePrintOptions);});
++                if (!ws.PagePrintOptions.isStandIn("options"))
++                    this.bs.WriteItem(c_oSerWorksheetsTypes.PrintOptions, function(){oThis.WritePrintOptions(ws.PagePrintOptions);});
+             }
+ 
+ 			this.bs.WriteItem(c_oSerWorksheetsTypes.SheetData, function() {
+@@ -5454,7 +5458,7 @@
+ 				}
+ 			}
+ 
+-            if (null !== ws.headerFooter) {
++            if (null !== ws.headerFooter && !ws.headerFooter.isBare()) {
+                 this.bs.WriteItem(c_oSerWorksheetsTypes.HeaderFooter, function () {oThis.WriteHeaderFooter(ws.headerFooter);});
+             }
+             if (null !== ws.rowBreaks) {
+@@ -11149,9 +11153,17 @@
+ 
+ 
+                 this.curWorksheet = oNewWorksheet;
++                var foundPageParts = {};
+                 res = this.bcr.Read1(length, function(t,l){
++                    if (c_oSerWorksheetsTypes.PageMargins === t)
++                        foundPageParts["margins"] = true;
++                    else if (c_oSerWorksheetsTypes.PageSetup === t)
++                        foundPageParts["setup"] = true;
++                    else if (c_oSerWorksheetsTypes.PrintOptions === t)
++                        foundPageParts["options"] = true;
+                     return oThis.ReadWorksheet(t,l, oNewWorksheet);
+                 });
++                oNewWorksheet.PagePrintOptions.initAfterRead(foundPageParts);
+                 this.curWorksheet = null;
+ 
+                 //merged
+diff --git a/cell/model/WorkbookElems.js b/cell/model/WorkbookElems.js
+index c29a2e9..76391ed 100644
+--- a/cell/model/WorkbookElems.js
++++ b/cell/model/WorkbookElems.js
+@@ -13605,6 +13605,9 @@ function RangeDataManagerElem(bbox, data)
+ 		this.printTitlesWidth = null;
+ 		this.printTitlesHeight = null;
+ 
++		// Parts that were not in the file, see initAfterRead
++		this.standIn = null;
++
+ 		return this;
+ 	}
+ 	asc_CPageOptions.prototype.init = function () {
+@@ -13615,6 +13618,36 @@ function RangeDataManagerElem(bbox, data)
+ 		if (null == this.headings)
+ 			this.headings = c_oAscPrintDefaultSettings.PageHeadings;
+ 	};
++	// A sheet that comes from a file. Many programs write sheets without margins, paper and print options. Excel and WPS then take the
++	// margins of the old file format, not those of a new workbook, and so do we. What stands in for a missing part is remembered: as
++	// long as nobody changes it, it is not written, and the pages look the same in every program before and after
++	asc_CPageOptions.prototype.initAfterRead = function (found) {
++		let margins = this.pageMargins;
++		if (!found["margins"]) {
++			margins.left = margins.right = 19.05;
++			margins.top = margins.bottom = 25.4;
++			margins.header = margins.footer = 12.7;
++		}
++		this.init();
++		this.standIn = {};
++		for (let part of ["margins", "setup", "options"]) {
++			if (!found[part]) {
++				this.standIn[part] = this.getPart(part);
++			}
++		}
++	};
++	// The values of one part, to tell whether anything in it was changed
++	asc_CPageOptions.prototype.getPart = function (part) {
++		let from = "margins" === part ? this.pageMargins : "setup" === part ? this.pageSetup : this;
++		let names = "margins" === part ? ["left", "right", "top", "bottom", "header", "footer"] : "setup" === part ?
++			["orientation", "width", "height", "fitToWidth", "fitToHeight", "blackAndWhite", "cellComments", "copies", "draft", "errors", "firstPageNumber",
++				"pageOrder", "scale", "useFirstPageNumber", "usePrinterDefaults", "horizontalDpi", "verticalDpi", "paperUnits"] :
++			["gridLines", "headings", "gridLinesSet", "horizontalCentered", "verticalCentered"];
++		return JSON.stringify(names.map(function (name) { return from[name]; }));
++	};
++	asc_CPageOptions.prototype.isStandIn = function (part) {
++		return !!this.standIn && this.standIn[part] === this.getPart(part);
++	};
+ 	asc_CPageOptions.prototype.getJson = function (ws) {
+ 		let res = {};
+ 
+@@ -13779,6 +13812,7 @@ function RangeDataManagerElem(bbox, data)
+ 		res.gridLinesSet = this.gridLinesSet;
+ 		res.horizontalCentered = this.horizontalCentered;
+ 		res.verticalCentered = this.verticalCentered;
++		res.standIn = this.standIn;
+ 
+ 		return res;
+ 	};
+@@ -13910,6 +13944,12 @@ function RangeDataManagerElem(bbox, data)
+ 		return oRes;
+ 	};
+ 
++	// Nothing was set: a sheet without headers and footers says nothing about them
++	CHeaderFooter.prototype.isBare = function () {
++		return null === this.alignWithMargins && null === this.differentFirst && null === this.differentOddEven && true === this.scaleWithDoc &&
++			!this.evenFooter && !this.evenHeader && !this.firstFooter && !this.firstHeader && !this.oddFooter && !this.oddHeader;
++	};
++
+ 	CHeaderFooter.prototype.getAlignWithMargins = function () { return true === this.alignWithMargins || null === this.alignWithMargins; };
+ 	CHeaderFooter.prototype.getDifferentFirst = function () { return this.differentFirst; };
+ 	CHeaderFooter.prototype.getDifferentOddEven = function () { return this.differentOddEven; };

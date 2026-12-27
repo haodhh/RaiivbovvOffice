@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """So hình từng trang của tệp mà ứng dụng đã lưu với tệp gốc được sửa thẳng trong XML (edit.py), do cùng một bộ vẽ vẽ ra.
 
-    python tests/compat/render.py <thư mục mẫu> <thư mục kết quả của roundtrip.mjs> <kết quả> --with soffice[=đường dẫn] | app=<thư mục cài>
+    python tests/compat/render.py <thư mục mẫu> <thư mục kết quả của roundtrip.mjs> <kết quả> --with soffice[=đường dẫn] | wps | app=<thư mục cài>
         [--only DOCX-01,XLSX] [--rest "so ở đâu"] [--jobs 4] [--dpi 150]
 
 soffice: LibreOffice đổi hai tệp sang PDF. Nó không chung mã nguồn với ứng dụng, nên nói lên điều người nhận thấy, kể cả những thứ mà bộ chuyển của ứng
 dụng vẽ giống nhau vì nó không biết tới, như viền kép. Chiều cao hàng do ứng dụng đo lại có thể khác vài phần mười điểm, nên ở đây không so từng điểm ảnh
-mà so từng chữ, vị trí, trang, hình và số nét vẽ. app: bộ chuyển của chính bản đang thử, so từng điểm ảnh.
+mà so từng chữ, vị trí, trang, hình và số nét vẽ. wps: WPS Office đang cài trên máy xuất PDF, so như LibreOffice; đây là điều người dùng WPS thấy. app: bộ chuyển của chính bản đang thử, so từng điểm ảnh.
 PDF thì không đổi, PDFium vẽ thẳng. Trang nào khác thì khoanh vùng khác, ghi ở bao-cao.html kèm hai hình cạnh nhau để người duyệt xem.
 Kết quả: hinh.json. Mã 1 khi có trang thiếu, thừa, đổi khổ hoặc khác hình, trừ những tệp mà known.json ghi là lỗi đã biết; và khi một tệp phải có bản đã sửa
 mà không có: mất sau lần lưu, hoặc vòng thử của nó hỏng. Mẫu chỉ mở, không sửa thì được đếm riêng. Chỉ so một phần bằng --only thì mã là 3, trừ khi --rest nói
@@ -73,6 +73,26 @@ def with_app(app):
             code, _, why = convert_smoke.convert(Path(app).resolve(), s.resolve(), (out / f"{s.stem}.pdf").resolve(), out.resolve(), 300)
             said = said if code == 0 else f"x2t trả mã {code} {why}"
         return said
+    return convert
+
+
+def with_wps():
+    one_at_a_time = threading.Lock()
+
+    def convert(sources, out):
+        with one_at_a_time, tempfile.TemporaryDirectory() as home:
+            ask, told = Path(home) / "hoi.json", Path(home) / "tra-loi.json"
+            ask.write_text(json.dumps([[str(s.resolve()), str((out / f"{s.stem}.pdf").resolve())] for s in sources]), encoding="utf-8")
+            try:
+                r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(HERE / "wps_pdf.ps1"), "-List", str(ask), "-Out", str(told)],
+                                   capture_output=True, text=True, errors="replace", timeout=300)
+            except subprocess.TimeoutExpired:
+                for pid in (told.with_name(told.name + ".pid").read_text().split() if told.with_name(told.name + ".pid").is_file() else ()):
+                    subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True)     # chỉ tiến trình do script này mở
+                return "WPS không trả lời trong 300 giây"
+            if not told.is_file():
+                return (r.stderr or r.stdout).strip()[-300:]
+            return "; ".join(filter(None, json.loads(told.read_text(encoding="utf-8"))["files"].values()))
     return convert
 
 
@@ -330,7 +350,8 @@ def main(argv):
     ap.add_argument("--dpi", type=int, default=150)              # thấp hơn thì dấu ngã, dấu nặng của cỡ chữ 12 chỉ còn một hai điểm ảnh
     a = ap.parse_args(argv)
     kind, _, where = a.tool.partition("=")
-    convert = with_office(where or "soffice") if kind == "soffice" else with_app(where)
+    convert = with_office(where or "soffice") if kind == "soffice" else with_wps() if kind == "wps" else with_app(where)
+    other = kind != "app"                                             # bộ vẽ không chung mã nguồn với ứng dụng: so theo chữ và vị trí
     only = [k for k in a.only.split(",") if k]
     listed = {e["id"]: e for e in json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))["files"]}
     results = json.loads((a.done / "ket-qua.json").read_text(encoding="utf-8"))
@@ -378,7 +399,7 @@ def main(argv):
                 missing = [p.name for p in (want, got) if not p.is_file()]
                 if missing:
                     raise RuntimeError(f"không đổi được {', '.join(missing)}: {said}")
-            if kind == "soffice" and entry["kind"] != "pdf":
+            if other and entry["kind"] != "pdf":
                 row["found"] = compare_words(want, got, *((3, 14) if entry["kind"] == "xlsx" else (1.5, 3)))
                 row["pages"] = [pages_of(want), pages_of(got)]
                 shown = [(p, *(draw_page(f, p, a.dpi) for f in (want, got)), boxes_on(row["found"], p, a.dpi)) for p in pictured(row["found"], row["pages"])] if row["found"] else []
@@ -406,7 +427,7 @@ def main(argv):
         print(f"KHÁC  {key} {file}\n        {why}")
         rows.append({"id": key, "file": file, "found": [(0, why, [])], "images": []})
     (a.out / "hinh.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
-    report(rows, a.out, "LibreOffice" if kind == "soffice" else "bộ chuyển của ứng dụng")
+    report(rows, a.out, {"soffice": "LibreOffice", "wps": "WPS Office"}.get(kind, "bộ chuyển của ứng dụng"))
     kinds = {}
     for r in rows:
         x = kinds.setdefault(listed[r["id"]]["kind"] + (" phụ" if listed[r["id"]].get("set") else ""), [0, 0])
