@@ -1,0 +1,246 @@
+diff --git a/PdfFile/PdfEditor.cpp b/PdfFile/PdfEditor.cpp
+index 26579c8..52a9111 100644
+--- a/PdfFile/PdfEditor.cpp
++++ b/PdfFile/PdfEditor.cpp
+@@ -1244,7 +1244,7 @@ bool CPdfEditor::IncrementalUpdates()
+ 	}
+ 
+ 	// Applying editing for writer
+-	bool bRes = pDoc->EditPdf(xref->getLastXRefPos(), xref->getNumObjects() + 1, pXref, pCatalog, pEncryptDict, nFormField);
++	bool bRes = pDoc->EditPdf(xref->isRebuilt() ? 0 : xref->getLastXRefPos(), xref->getNumObjects() + 1, pXref, pCatalog, pEncryptDict, nFormField);
+ 	if (bRes)
+ 	{
+ 		// Reproducing a page tree in writer
+@@ -1507,6 +1507,43 @@ void CPdfEditor::NewFrom()
+ 	}
+ 	oAcroForm.free(); oCatalog.free();
+ }
++// The cross-reference table of a damaged file is rebuilt by scanning the file, so there is none that the new table could continue.
++// Then the new table has to list all that is still in use, otherwise everything that wasn't edited is lost for the next reader
++static void KeepSourceObjects(XRef* xref, PdfWriter::CDocument* pDoc, PdfWriter::CDictObject* pTrailer, unsigned int unInfoId)
++{
++	std::vector<bool> arrEdited(xref->getNumObjects(), false);
++	pDoc->MarkEdited(arrEdited);
++	if (unInfoId < arrEdited.size())
++		arrEdited[unInfoId] = true;
++
++	PdfWriter::CXref* pKept = nullptr;
++	bool bCompressed = false;
++	for (int i = 1, nCount = (int)arrEdited.size(); i < nCount; ++i)
++	{
++		XRefEntry* pEntry = xref->getEntry(i);
++		if (arrEdited[i] || pEntry->type == xrefEntryFree)
++		{
++			pKept = nullptr;
++			continue;
++		}
++		if (!pKept)
++		{
++			pKept = new PdfWriter::CXref(pDoc, i);
++			pDoc->EditXref(pKept);
++		}
++		if (pEntry->type == xrefEntryCompressed)
++		{
++			pKept->AddKeptCompressed((unsigned int)pEntry->offset, (unsigned int)pEntry->gen);
++			bCompressed = true;
++		}
++		else
++			pKept->AddKept((unsigned int)(pEntry->offset + xref->getStart()), (unsigned int)pEntry->gen);
++	}
++
++	// Only a cross-reference stream can point into object streams
++	if (bCompressed && !pTrailer->Get("Type"))
++		pTrailer->Add("Type", "XRef");
++}
+ void CPdfEditor::Close()
+ {
+ 	if (m_wsDstFile.empty())
+@@ -1702,7 +1739,15 @@ void CPdfEditor::Close()
+ 	}
+ 	info.free();
+ 
+-	if (!m_pWriter->EditClose() || !pDoc->AddToFile(m_wsDstFile, pXref, pTrailer, pInfoXref, pInfoDict))
++	bool bClosed = m_pWriter->EditClose();
++
++	if (bClosed && pTrailer && xref->isRebuilt())
++	{
++		PdfWriter::CObjectBase* pInfo = pInfoXref ? pTrailer->Get("Info") : nullptr;
++		KeepSourceObjects(xref, pDoc, pTrailer, pInfo ? pInfo->GetObjId() : 0);
++	}
++
++	if (!bClosed || !pDoc->AddToFile(m_wsDstFile, pXref, pTrailer, pInfoXref, pInfoDict))
+ 	{
+ 		RELEASEOBJECT(pXref);
+ 		return;
+diff --git a/PdfFile/SrcWriter/Document.cpp b/PdfFile/SrcWriter/Document.cpp
+index 45c4984..6b9347c 100644
+--- a/PdfFile/SrcWriter/Document.cpp
++++ b/PdfFile/SrcWriter/Document.cpp
+@@ -1672,6 +1672,15 @@ namespace PdfWriter
+ 
+ 		return true;
+ 	}
++	void CDocument::MarkEdited(std::vector<bool>& arrObjects)
++	{
++		for (CXref* pXref = m_pLastXref; pXref; pXref = pXref->GetPrev())
++		{
++			unsigned int unEnd = pXref->GetSizeXRef();
++			for (unsigned int unId = unEnd - pXref->GetCount(); unId < unEnd && unId < arrObjects.size(); ++unId)
++				arrObjects[unId] = true;
++		}
++	}
+ 	bool CDocument::DeleteAnnot(int nObjNum, int nObjGen)
+ 	{
+ 		if (m_pCurPage && m_pCurPage->DeleteAnnotation(nObjNum))
+diff --git a/PdfFile/SrcWriter/Document.h b/PdfFile/SrcWriter/Document.h
+index abe17b5..7dd58fb 100644
+--- a/PdfFile/SrcWriter/Document.h
++++ b/PdfFile/SrcWriter/Document.h
+@@ -228,6 +228,8 @@ namespace PdfWriter
+ 		void              ClearPage();
+ 		void              ClearPageFull();
+ 		bool              EditXref(CXref* pXref);
++		// Marks the objects that this document writes or removes
++		void              MarkEdited(std::vector<bool>& arrObjects);
+ 		void              SetAcroForm(CDictObject* pObj);
+ 		CDictObject*      GetAcroForm() { return m_pAcroForm; }
+ 		CResourcesDict*   CreateResourcesDict(bool bInline, bool bProcSet);
+diff --git a/PdfFile/SrcWriter/Objects.cpp b/PdfFile/SrcWriter/Objects.cpp
+index 1fcdf0b..f32a37e 100644
+--- a/PdfFile/SrcWriter/Objects.cpp
++++ b/PdfFile/SrcWriter/Objects.cpp
+@@ -55,6 +55,9 @@
+ //------ Values related to the xref object ------------------------------------
+ #define FREE_ENTRY             'f'
+ #define IN_USE_ENTRY           'n'
++// Objects of the source file that the new table only points to
++#define KEPT_ENTRY             'k'
++#define KEPT_COMPRESSED_ENTRY  'c'
+ 
+ #define RELEASE_OBJECT(pObject) \
+ 	if (pObject && !pObject->IsIndirect())\
+@@ -979,6 +982,24 @@ namespace PdfWriter
+ 		pObject->SetIndirect();
+ 		pObject->SetXrefEntry(pEntry);
+ 	}
++	void CXref::AddKept(unsigned int unByteOffset, unsigned int unObjectGen)
++	{
++		TXrefEntry* pEntry = new TXrefEntry;
++		pEntry->nEntryType   = KEPT_ENTRY;
++		pEntry->unByteOffset = unByteOffset;
++		pEntry->unGenNo      = unObjectGen;
++		pEntry->pObject      = nullptr;
++		m_arrEntries.push_back(pEntry);
++	}
++	void CXref::AddKeptCompressed(unsigned int unStreamId, unsigned int unIndex)
++	{
++		TXrefEntry* pEntry = new TXrefEntry;
++		pEntry->nEntryType   = KEPT_COMPRESSED_ENTRY;
++		pEntry->unByteOffset = unStreamId;
++		pEntry->unGenNo      = unIndex;
++		pEntry->pObject      = nullptr;
++		m_arrEntries.push_back(pEntry);
++	}
+ 	void CXref::Remove(CObjectBase* pObject)
+ 	{
+ 		if (!pObject)
+@@ -1031,7 +1052,7 @@ namespace PdfWriter
+ 			for (unsigned int unIndex = 0, unCount = pXref->m_arrEntries.size(); unIndex < unCount; unIndex++)
+ 			{
+ 				TXrefEntry* pEntry = pXref->m_arrEntries.at(unIndex);
+-				if (pEntry->nEntryType != FREE_ENTRY && pEntry->pObject->GetObjId() == 0)
++				if (pEntry->nEntryType == IN_USE_ENTRY && pEntry->pObject->GetObjId() == 0)
+ 					pEntry->pObject->SetRef(pXref->m_unStartOffset + unIndex, pEntry->unGenNo);
+ 			}
+ 			pXref = pXref->m_pPrev;
+@@ -1050,7 +1071,7 @@ namespace PdfWriter
+ 						pNextFreeObj->unByteOffset = pXref->m_unStartOffset + unIndex;
+ 					pNextFreeObj = pEntry;
+ 				}
+-				else
++				else if (pEntry->nEntryType == IN_USE_ENTRY)
+ 				{
+ 					unsigned int unObjId = pXref->m_unStartOffset + unIndex;
+ 					unsigned int unGenNo = pEntry->unGenNo;
+@@ -1156,8 +1177,10 @@ namespace PdfWriter
+ 
+ 					if (pEntry->nEntryType == FREE_ENTRY)
+ 						pTrailerStream->WriteChar('\000');
+-					else if (pEntry->nEntryType == IN_USE_ENTRY)
++					else if (pEntry->nEntryType == IN_USE_ENTRY || pEntry->nEntryType == KEPT_ENTRY)
+ 						pTrailerStream->WriteChar('\001');
++					else if (pEntry->nEntryType == KEPT_COMPRESSED_ENTRY)
++						pTrailerStream->WriteChar('\002');
+ 					for (int i = nOffsetSize - 1; i >= 0; --i)
+ 						pTrailerStream->WriteChar((pEntry->unByteOffset >> (8 * i)) & 0xFF);
+ 					pTrailerStream->WriteChar((unsigned char)(pEntry->unGenNo >> 8));
+@@ -1224,7 +1247,7 @@ namespace PdfWriter
+ 				*pBuf++ = ' ';
+ 				pBuf = ItoA2(pBuf, pEntry->unGenNo, GEN_NO_LEN + 1);
+ 				*pBuf++ = ' ';
+-				*pBuf++ = pEntry->nEntryType;
++				*pBuf++ = pEntry->nEntryType == KEPT_ENTRY ? IN_USE_ENTRY : pEntry->nEntryType;
+ 				StrCpy(pBuf, "\015\012", pEndPtr);
+ 
+ 				pStream->WriteStr(sBuf);
+diff --git a/PdfFile/SrcWriter/Objects.h b/PdfFile/SrcWriter/Objects.h
+index 92c4d50..df3cd5e 100644
+--- a/PdfFile/SrcWriter/Objects.h
++++ b/PdfFile/SrcWriter/Objects.h
+@@ -534,6 +534,10 @@ namespace PdfWriter
+ 		CXref*       GetXrefByObjectId(unsigned int unObjectId);
+ 		void         Add(CObjectBase* pObject);
+ 		void         Add(CObjectBase* pObject, unsigned int unObjectGen);
++		// Lists an object that stays where it is in the source file. It isn't written again
++		void         AddKept(unsigned int unByteOffset, unsigned int unObjectGen);
++		// The same for an object inside an object stream. Such a table has to be written as a stream
++		void         AddKeptCompressed(unsigned int unStreamId, unsigned int unIndex);
+ 		void         Remove(CObjectBase* pObject);
+ 		void         WriteToStream(CStream* pStream, CEncrypt* pEncrypt, bool bStream = false);
+ 		void         SetPrev(CXref* pPrev)
+diff --git a/PdfFile/lib/xpdf/XRef.cc b/PdfFile/lib/xpdf/XRef.cc
+index 91014b9..8b78302 100644
+--- a/PdfFile/lib/xpdf/XRef.cc
++++ b/PdfFile/lib/xpdf/XRef.cc
+@@ -298,6 +298,7 @@ XRef::XRef(BaseStream *strA, GBool repair) {
+   int i;
+ 
+   ok = gTrue;
++  rebuilt = gFalse;
+   errCode = errNone;
+   size = 0;
+   last = -1;
+@@ -874,6 +875,7 @@ GBool XRef::readXRefStreamSection(Stream *xrefStr, int *w, int first, int n) {
+ 
+ // Attempt to construct an xref table for a damaged file.
+ GBool XRef::constructXRef() {
++  rebuilt = gTrue;
+   int *streamObjNums = NULL;
+   int streamObjNumsLen = 0;
+   int streamObjNumsSize = 0;
+diff --git a/PdfFile/lib/xpdf/XRef.h b/PdfFile/lib/xpdf/XRef.h
+index 3ea5ba7..cb0275b 100644
+--- a/PdfFile/lib/xpdf/XRef.h
++++ b/PdfFile/lib/xpdf/XRef.h
+@@ -121,6 +121,13 @@ public:
+   // Returns false if unknown or file is not damaged.
+   GBool getStreamEnd(GFileOffset streamStart, GFileOffset *streamEnd);
+ 
++  // True if the table was reconstructed by scanning the file: then there
++  // is no table in the file that could be relied on.
++  GBool isRebuilt() { return rebuilt; }
++
++  // Offset of the PDF header, that entries are relative to.
++  GFileOffset getStart() { return start; }
++
+   // Direct access.
+   int getSize() { return size; }
+   XRefEntry *getEntry(int i) { return &entries[i]; }
+@@ -136,6 +143,7 @@ private:
+   int last;			// last used index in <entries>
+   int rootNum, rootGen;		// catalog dict
+   GBool ok;			// true if xref table is valid
++  GBool rebuilt;		// true if xref table was reconstructed
+   int errCode;			// error code (if <ok> is false)
+   Object trailerDict;		// trailer dictionary
+   GFileOffset lastXRefPos;	// offset of last xref table

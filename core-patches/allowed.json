@@ -1,6 +1,6 @@
 {
   "core_commit": "75391c1a78c9b79852710c44f6fbbd6d69fd816f",
-  "tree": "2c6e35eefe6ccd584a57893fb3d1d49b6f68944d",
+  "tree": "00920a0bc17a16f52852c3fb9e9a2faf9e50b3ac",
   "patches": [
     {
       "file": "0001-text-from-pdf-keeps-columns-and-spaces.patch",
@@ -21,6 +21,18 @@
       "wasm": true,
       "why": "Bảng mã chữ trong PDF xuất ra ghi sai số dòng khi số mã được cấp và số mã thật dùng khác nhau về số chữ số, thường gặp với chữ có dấu. Bộ đọc của Chrome bỏ cả bảng, nên chữ không tìm và không sao chép được. Mã này nằm trong phần ghi PDF, không có đường nào bên ngoài core sửa được.",
       "test": "tests/m0/pdf_text.py"
+    },
+    {
+      "file": "0003-editing-a-pdf-with-a-rebuilt-table-keeps-its-content.patch",
+      "sha256": "d9ad689a5d6a24ab6208a90ed4e8ed9f0106580a547b5737fa7a9d5b39dee8bd",
+      "paths": [
+        "PdfFile/PdfEditor.cpp",
+        "PdfFile/SrcWriter/",
+        "PdfFile/lib/xpdf/"
+      ],
+      "wasm": true,
+      "why": "Sửa rồi lưu một PDF có bảng tra hỏng, như tệp tải dở, thì bảng tra mới chỉ liệt kê phần vừa sửa. Mở lại bằng trình khác chỉ còn chữ vừa gõ, nội dung cũ mất hết. Mã ghi PDF nằm trong core, không có đường nào bên ngoài sửa được.",
+      "test": "tests/compat/roundtrip.mjs"
     }
   ]
 }
