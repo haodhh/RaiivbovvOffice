@@ -1,0 +1,76 @@
+diff --git a/cell/api.js b/cell/api.js
+index acaff77..f44d068 100644
+--- a/cell/api.js
++++ b/cell/api.js
+@@ -6976,7 +6976,7 @@ var editor;
+         var _bIsWaitScheme = false;
+         var _curTime =  new Date();
+         if((this.collaborativeEditing.Is_SingleUser() || !this.collaborativeEditing.getFast()) && History.Points[History.Index]) {
+-            if ((_curTime - History.Points[History.Index].Time) < this.intervalWaitAutoSave) {
++            if (this._isWaitAutoSave(_curTime, History.Points[History.Index].Time)) {
+                 _bIsWaitScheme = true;
+             }
+         }
+diff --git a/common/apiBase.js b/common/apiBase.js
+index c3f65fb..2e089a8 100644
+--- a/common/apiBase.js
++++ b/common/apiBase.js
+@@ -123,6 +123,7 @@
+ 		this.autoSaveGapFast = 2000;			// Интервал быстрого автосохранения (когда человек один) - 2 сек.
+ 		this.autoSaveGapSlow = 10 * 60 * 1000;	// Интервал медленного автосохранения (когда совместно) - 10 минут
+ 		this.intervalWaitAutoSave = 1000;
++		this.maxWaitAutoSave = 10000;
+ 
+ 		// Unlock document
+ 		this.canUnlockDocument = false;
+@@ -1725,6 +1726,11 @@
+ 	// Функция автосохранения. Переопределяется во всех редакторах
+ 	baseEditorsApi.prototype._autoSaveInner = function () {
+ 	};
++	// Changes are written when the user pauses for a second, but not later than after ten: whoever typed on without a
++	// pause lost everything since the last one when the program or the computer stopped
++	baseEditorsApi.prototype._isWaitAutoSave = function (curTime, changeTime) {
++		return (curTime - changeTime) < this.intervalWaitAutoSave && (!this.lastSaveTime || (curTime - this.lastSaveTime) < this.maxWaitAutoSave);
++	};
+ 	baseEditorsApi.prototype._prepareSave = function (isIdle) {
+ 		return true;
+ 	};
+diff --git a/pdf/api.js b/pdf/api.js
+index a3c5695..227e07b 100644
+--- a/pdf/api.js
++++ b/pdf/api.js
+@@ -4067,7 +4067,7 @@
+ 		else {
+ 			let _bIsWaitScheme = false;
+ 			if (oHistory.Points && oHistory.Index >= 0 && oHistory.Index < oHistory.Points.length) {
+-				if ((_curTime - oHistory.Points[oHistory.Index].Time) < this.intervalWaitAutoSave) {
++				if (this._isWaitAutoSave(_curTime, oHistory.Points[oHistory.Index].Time)) {
+ 					_bIsWaitScheme = true;
+ 				}
+ 			}
+diff --git a/slide/api.js b/slide/api.js
+index 8d2a414..1a1fa4f 100644
+--- a/slide/api.js
++++ b/slide/api.js
+@@ -2295,7 +2295,7 @@ background-repeat: no-repeat;\
+ 			if (this.WordControl.m_oDrawingDocument &&
+ 				(!this.WordControl.m_oDrawingDocument.TransitionSlide || !this.WordControl.m_oDrawingDocument.TransitionSlide.IsPlaying()) && History.Points &&
+ 				History.Index >= 0 && History.Index < History.Points.length) {
+-				if ((_curTime - History.Points[History.Index].Time) < this.intervalWaitAutoSave) {
++				if (this._isWaitAutoSave(_curTime, History.Points[History.Index].Time)) {
+ 					_bIsWaitScheme = true;
+ 				}
+ 			}
+diff --git a/word/api.js b/word/api.js
+index 36da945..2d1504a 100644
+--- a/word/api.js
++++ b/word/api.js
+@@ -2826,7 +2826,7 @@ background-repeat: no-repeat;\
+ 		} else {
+ 			var _bIsWaitScheme = false;
+ 			if (AscCommon.History.Points && AscCommon.History.Index >= 0 && AscCommon.History.Index < AscCommon.History.Points.length) {
+-				if ((_curTime - AscCommon.History.Points[AscCommon.History.Index].Time) < this.intervalWaitAutoSave) {
++				if (this._isWaitAutoSave(_curTime, AscCommon.History.Points[AscCommon.History.Index].Time)) {
+ 					_bIsWaitScheme = true;
+ 				}
+ 			}

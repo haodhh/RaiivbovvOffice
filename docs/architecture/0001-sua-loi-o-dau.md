@@ -20,6 +20,10 @@ Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một
 | Mẫu trống trỏ tới phần không có trong tệp | `brand/files/document-templates` |
 | Đổi XLSX chưa có giá trị tính sẵn sang ODS thì ô công thức không có giá trị | Chưa sửa. Trong giao diện, tệp được tính lại trước khi lưu; dòng lệnh sẽ tính lại trước khi đổi |
 | Lưu bảng tính làm mất hàng tiêu đề lặp khi in, trang ẩn sâu, dòng mới của mảng động; số trong biểu đồ bị cũ | `patches/sdkjs` |
+| Gõ liền tay không nghỉ thì bản nháp không bao giờ được ghi; tài liệu để yên vẫn dùng 7% một nhân | `patches/sdkjs` |
+| Tài liệu có mật khẩu để lại bản đọc được sau khi tắt ngang | `patches/desktop-sdk` và `secretfile.h` |
+| Tệp bị nơi khác sửa bị ghi đè không báo | `patches/desktop-sdk`, `patches/desktop-apps` |
+| Chương trình tự ký thay người dùng để thành mặc định; gỡ xong không trả lại chương trình cũ | `patches/desktop-apps` |
 | Trình chiếu có SmartArt thiếu dữ liệu trình bày không mở được | `patches/sdkjs` |
 | **Xuất PDF sang TXT mất cột của bảng và mất dấu cách** | **Chỉ có thể ở `core`** (`TxtFile/Source/TxtRenderer.cpp`) |
 | **Chữ trong PDF xuất ra không tìm và không sao chép được trong Chrome** | **Chỉ có thể ở `core`** (`PdfFile/SrcWriter/FontCidTT.cpp`) |

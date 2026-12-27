@@ -1,0 +1,111 @@
+diff --git a/common/Drawings/WorkEvents.js b/common/Drawings/WorkEvents.js
+index e621b74..ef393ec 100644
+--- a/common/Drawings/WorkEvents.js
++++ b/common/Drawings/WorkEvents.js
+@@ -791,10 +791,29 @@
+ 
+ 		this.requestAnimationOldTime = -1;
+ 
++		// Three seconds after the last key or mouse event the engine is asked less often whether there is something to draw.
++		// Not in the first quarter of a minute, when pictures, thumbnails and spelling are still being worked on
++		this.intervalRest = 4 * this.interval;
++		this.timer = null;
++		this.lastEventTime = Date.now() + 12000;
++
+ 		this.engine = null;
+ 		this.step = null;
+ 	}
+ 
++	PaintMessageLoop.prototype._wake = function()
++	{
++		var now = Date.now();
++		var isResting = now - this.lastEventTime > 3000;
++		this.lastEventTime = Math.max(this.lastEventTime, now);
++		if (isResting && null !== this.timer)
++		{
++			clearTimeout(this.timer);
++			this.timer = null;
++			this.id = this.requestAnimationFrame.call(window, this.step);
++		}
++	};
++
+ 	PaintMessageLoop.prototype.Start = function(engine)
+ 	{
+ 		this.engine = engine;
+@@ -804,6 +823,14 @@
+ 		if (this.isUseRequestAnimationFrame)
+ 		{
+ 			this.step = this._animation.bind(this);
++
++			if (!this.wake && window.addEventListener)
++			{
++				this.wake = this._wake.bind(this);
++				["keydown", "mousedown", "mousemove", "wheel", "touchstart", "touchmove", "input", "compositionupdate", "drop", "resize", "focus"].forEach(function(name) {
++					window.addEventListener(name, this.wake, {"capture" : true, "passive" : true});
++				}, this);
++			}
+ 		}
+ 		else
+ 		{
+@@ -820,6 +847,8 @@
+ 		if (this.isUseRequestAnimationFrame)
+ 		{
+ 			this.cancelAnimationFrame.call(window, this.id);
++			clearTimeout(this.timer);
++			this.timer = null;
+ 		}
+ 		else
+ 		{
+@@ -832,12 +861,23 @@
+ 	PaintMessageLoop.prototype._animation = function()
+ 	{
+ 		var now = Date.now();
+-		if (!this.isUseInterval || -1 === this.requestAnimationOldTime || (now >= (this.requestAnimationOldTime + this.interval)) || (now < this.requestAnimationOldTime))
++		this.requestAnimationOldTime = now;
++		// An engine that has more to do says so with true
++		if (true === this.engine())
++			this.lastEventTime = Math.max(this.lastEventTime, now);
++		if (!this.isUseInterval)
+ 		{
+-			this.requestAnimationOldTime = now;
+-			this.engine();
++			this.id = this.requestAnimationFrame.call(window, this.step);
++			return;
+ 		}
+-		this.id = this.requestAnimationFrame.call(window, this.step);
++		// Asking for the next frame right away kept the browser drawing at the full rate of the screen, 7% of a processor for
++		// every open document, also for the ones in the background
++		var wait = (now - this.lastEventTime > 3000) ? this.intervalRest : this.interval;
++		this.id = -1;
++		this.timer = setTimeout(function() {
++			this.timer = null;
++			this.id = this.requestAnimationFrame.call(window, this.step);
++		}.bind(this), Math.max(0, wait - 8 - (Date.now() - now)));
+ 	};
+ 
+ 	PaintMessageLoop.prototype._timer = function()
+diff --git a/pdf/src/viewer.js b/pdf/src/viewer.js
+index 7a4ffcd..184dc6d 100644
+--- a/pdf/src/viewer.js
++++ b/pdf/src/viewer.js
+@@ -912,7 +912,11 @@
+ 		{
+ 			this.isStarted = true;
+ 			if (this.UseRequestAnimationFrame)
+-				this.timerAnimation();
++			{
++				// Rests with the document around it, see PaintMessageLoop
++				this.paintMessageLoop = new AscCommon.PaintMessageLoop(40, {});
++				this.paintMessageLoop.Start(function() { return oThis.timer(); });
++			}
+ 			else
+ 				this.timer();
+ 		};
+@@ -985,6 +989,7 @@
+ 			{
+ 				setTimeout(oThis.timer, 40);
+ 			}
++			return isViewerTask || !oThis.isFullText;
+ 		};
+ 
+ 		this.timerSync = function()
