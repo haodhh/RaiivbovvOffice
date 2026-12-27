@@ -88,6 +88,8 @@ The modifications made by the @name@ contributors, with their dates:
 2026-12-27  The app and its installer don't make themselves the default program in place of the user:
             Windows asks. Uninstalling gives each file type back to the program that had it.
 2026-12-27  In setup, picking single file types begins with none picked instead of all of them.
+2026-12-27  A file dropped on the start page that can't be opened is named in a message. The start page
+            used to do nothing. A piece of text dropped there no longer opens the file dropped before.
 2026-12-27  The user can turn off the history of opened files. Clearing it keeps pinned files, and it no
             longer waits for network folders that can't be reached.
 2026-12-27  A plain text content control stays one when the document is saved.

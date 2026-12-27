@@ -54,8 +54,18 @@ public static class Fault {
     static Thread worker; static int killed; static double at; static bool seen;
     public static double At { get { return Math.Round(at, 1); } } public static bool Seen { get { return seen; } }
     static bool Ours(Process p, string root) { try { return p.MainModule.FileName.StartsWith(root, StringComparison.OrdinalIgnoreCase); } catch { return false; } }
-    // Tiến trình tự xong trước khi bị tắt thì không phải là sự cố, dù lệnh tắt không báo lỗi
-    static bool Stop(Process p) { try { if (p.HasExited) return false; p.Kill(); p.WaitForExit(3000); return p.HasExited && p.ExitCode != 0; } catch { return false; } }
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int id);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] static extern bool TerminateProcess(IntPtr process, uint code);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, uint ms);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr process, out uint code);
+    // Tắt bằng một mã riêng rồi hỏi lại mã thoát: tiến trình tự xong trước đó thì mang mã của nó, và lượt đó không phải là sự cố
+    const uint Mine = 0xDEAD;
+    static bool Stop(int id) {
+        IntPtr p = OpenProcess(0x0001 | 0x00100000 | 0x1000, false, id);     // tắt, chờ, hỏi mã thoát
+        if (p == IntPtr.Zero) return false;
+        uint code; TerminateProcess(p, Mine); WaitForSingleObject(p, 5000);
+        bool done = GetExitCodeProcess(p, out code) && code == Mine; CloseHandle(p); return done;
+    }
     public static void Converter(string root, int ms, int after) {
         killed = 0; at = 0; seen = false;
         worker = new Thread(() => {
@@ -64,7 +74,7 @@ public static class Fault {
                 foreach (var p in Process.GetProcessesByName("x2t")) if (!tried.Contains(p.Id) && Ours(p, root)) {
                     tried.Add(p.Id); seen = true; DateTime begun; try { begun = p.StartTime; } catch { continue; }
                     while ((DateTime.Now - begun).TotalMilliseconds < after) { try { if (p.HasExited) break; } catch { break; } Thread.Sleep(1); }
-                    var age = (DateTime.Now - begun).TotalMilliseconds; if (Stop(p)) { killed++; at = age; }
+                    var age = (DateTime.Now - begun).TotalMilliseconds; if (Stop(p.Id)) { killed++; at = age; }
                 }
                 Thread.Sleep(1);
             }
@@ -85,8 +95,8 @@ public static class Fault {
                 if (when == "swap") while (w.ElapsedMilliseconds < 15000 && temp()) { }
             }
             at = w.Elapsed.TotalMilliseconds;
-            foreach (var p in all) if (Stop(p)) killed++;
-            foreach (var p in Process.GetProcessesByName("x2t")) if (Ours(p, root)) Stop(p);
+            foreach (var p in all) if (Stop(p.Id)) killed++;
+            foreach (var p in Process.GetProcessesByName("x2t")) if (Ours(p, root)) Stop(p.Id);
         });
         worker.Priority = ThreadPriority.Highest; worker.Start();
     }

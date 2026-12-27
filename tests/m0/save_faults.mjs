@@ -15,7 +15,9 @@ let o;
 try { o = options(process.argv.slice(2)); o.command[0] = 'save_faults.mjs'; if (!['smoke', 'qualification'].includes(o.profile)) throw new Error('bộ thử này luôn chạy đủ, không nhận --only hay --unikey'); }
 catch (e) { console.log(e.message); process.exit(2); }
 
-const t = realTools(o), sleep = ms => new Promise(r => setTimeout(r, ms)), user = run('whoami', [], { ms: 30000 }).out.trim();
+const t = realTools(o), sleep = ms => new Promise(r => setTimeout(r, ms)), 
+  // Mã định danh chứ không phải tên: máy trùng tên với tài khoản thì lệnh cấm theo tên áp vào máy, và không cấm ai cả
+  user = `*${run('powershell', ['-NoProfile', '-Command', '[Security.Principal.WindowsIdentity]::GetCurrent().User.Value'], { ms: 30000 }).out.trim()}`;
 const STATE = `(() => { const shown = [...document.querySelectorAll('.asc-window')].filter(e => e.getClientRects().length && e.querySelector('.dlg-btn, button[result]')), a = Asc.editor;
   return { modified: !!(a.isDocumentModified ? a.isDocumentModified() : a.asc_isDocumentModified()), busy: a.canSave === false || a.isLongAction(), alert: shown.map(e => e.innerText.replace(/\\s+/g, ' ').trim().slice(0, 200)).join(' | ') }; })()`;
 let faults;
@@ -30,9 +32,10 @@ process.exitCode = await runSave(o, {
   deny: (folder, on) => {
     const r = run('icacls', on ? [folder, '/deny', `${user}:(WD,AD)`] : [folder, '/remove:d', user], { ms: 30000 }), probe = path.join(folder, 'thu-quyen.tmp');
     if (r.status) { if (on) return `icacls trả về ${r.status}: ${(r.out + r.err).trim().slice(0, 160)}`; throw new Error(`không trả lại được quyền của ${folder}`); }
-    if (!on) return '';
-    try { fs.writeFileSync(probe, 'x'); fs.rmSync(probe, { force: true }); return 'đã cấm mà vẫn tạo được tệp trong thư mục'; }
-    catch (e) { return ['EPERM', 'EACCES'].includes(e.code) ? '' : `thử tạo tệp thì gặp lỗi khác: ${e.code}`; }
+    let refused = '';
+    try { fs.writeFileSync(probe, 'x'); fs.rmSync(probe, { force: true }); } catch (e) { refused = e.code; }
+    if (!on) { if (refused) throw new Error(`đã trả quyền mà vẫn không tạo được tệp trong ${folder}: ${refused}`); return ''; }
+    return !refused ? 'đã cấm mà vẫn tạo được tệp trong thư mục' : ['EPERM', 'EACCES'].includes(refused) ? '' : `thử tạo tệp thì gặp lỗi khác: ${refused}`;
   },
   gone: async () => { for (let i = 0; await targets().then(() => true, () => false); i++) { if (i > 50) throw new Error('ứng dụng còn chạy sau khi tắt ngang'); await sleep(100); } await sleep(300); t.leave(); },
   async edit(file, kind) {
