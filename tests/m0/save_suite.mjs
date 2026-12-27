@@ -223,10 +223,13 @@ export async function runSave(o, t) {
 
     // Tắt ngang như mất điện: ngay khi tệp tạm vừa hiện ra (bản mới chưa vào chỗ), ngay khi nó vừa biến mất (bản mới vừa vào chỗ), và ở các lúc cách đều
     for (const kind of KINDS) {
-      const id = `save.crash.${kind}`, r = { good: 0, all: 0, bad: [], missed: 0, blocked: '', old: 0, fresh: 0, at: [] }, folder = path.join(o.out, 'tat-ngang');
-      fs.mkdirSync(folder, { recursive: true });
+      const id = `save.crash.${kind}`, r = { good: 0, all: 0, bad: [], missed: 0, blocked: '', old: 0, fresh: 0, at: [] };
+      // Mỗi lượt một thư mục: tệp tạm còn lại của lượt trước không được làm lượt sau tưởng là của mình
+      const place = n => path.join(o.out, 'tat-ngang', `${kind}-${n}`, t.catalog.samples[kind]);
       for (let n = 1; n <= times && !r.blocked;) {
-        const file = path.join(folder, `${n}-${t.catalog.samples[kind]}`), when = ['temp', 'swap', ''][n % 3];
+        const file = place(n), when = ['temp', 'swap', ''][n % 3];
+        fs.rmSync(path.dirname(file), { recursive: true, force: true });
+        fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.copyFileSync(path.join(o.samples, t.catalog.samples[kind]), file);
         try {
           await start();
@@ -248,7 +251,7 @@ export async function runSave(o, t) {
       }
       // Tắt ngang có thể để lại tệp tạm. Mở lại đúng tài liệu đó rồi lưu thì phải sạch
       if (!r.bad.length && !r.blocked) try {
-        const left = beside(folder), name = f => path.join(folder, f), file = name(`3-${t.catalog.samples[kind]}`), old = hash(file);
+        const file = place(3), left = beside(path.dirname(file)), old = hash(file);    // lượt 3 tắt lúc vừa có tệp tạm
         await start();
         const doc = await t.edit(file, kind), m = mark();
         await doc.type(m);
@@ -257,8 +260,9 @@ export async function runSave(o, t) {
         if (s.said !== 'saved' || hash(file) === old) r.bad.push(`mở lại sau khi tắt ngang mà không lưu được: ${s.alert || s.said}`);
         await doc.close();
         await close();
-        const now = beside(folder);
-        if (left.length && now.length >= left.length) r.bad.push(`tệp tạm còn lại sau khi mở và lưu lại: ${now.join(', ')}`);
+        const now = beside(path.dirname(file));
+        r.left = left.length;
+        if (now.length) r.bad.push(`tệp tạm còn lại sau khi mở và lưu lại: ${now.join(', ')}`);
       } catch (e) { r.bad.push(`mở lại sau khi tắt ngang: ${e.message}`); if (running) await close(); }
       record(id, r);
     }

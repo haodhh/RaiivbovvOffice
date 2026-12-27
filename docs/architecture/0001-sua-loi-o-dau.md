@@ -40,6 +40,9 @@ Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một
 | Tệp chữ không ghi bảng mã bị mở bằng UTF-8 hoặc bảng mã của tệp trước, nên `Kód` hỏng ngay khi bấm Đồng ý; gõ chữ Việt vào tệp Windows-1250 rồi lưu thì thành dấu hỏi mà không báo | `brand/files/sdkjs/common/TextEncoding.js` đoán bảng mã theo chữ và tìm chữ không ghi được; `patches/sdkjs`, `patches/web-apps` hỏi trước khi lưu |
 | Từ điển gạch đỏ "hóa, xóa, khóa, hủy, tùy" | `tools/brand/words.py`, bổ sung từ điển khi dựng |
 | Thả tệp không hỗ trợ vào trang chủ thì không có gì xảy ra; thả một đoạn chữ thì mở lại tệp của lần thả trước | `patches/desktop-sdk` 0012, `patches/desktop-apps` 0010 |
+| Bản nháp sau khi bị tắt ngang nằm lại mãi, danh sách không nói của tài liệu nào, lúc nào; bỏ khỏi danh sách là mất hẳn | `patches/desktop-sdk` 0013 và `drafts.h`, `patches/desktop-apps` 0011 |
+| Trang tính không ghi lề, khổ giấy thì lưu xong bị thêm lề và khổ giấy, nên trong WPS và trình khác chữ chạy sang trang khác | `patches/sdkjs` 0027 |
+| Lưu DOCX thêm một màu nét mặc định ngẫu nhiên cho hình cũ | **Chỉ có thể ở `core`** (`OOXML/Common/SimpleTypes_Shared.cpp`) |
 | Lưu bài trình chiếu làm mất hết các phần (section) | `patches/sdkjs`; số trang của từng phần chỉ `core` biết (`OOXML/Binary/Presentation/Converter.cpp`) |
 | **Xuất PDF sang TXT mất cột của bảng và mất dấu cách** | **Chỉ có thể ở `core`** (`TxtFile/Source/TxtRenderer.cpp`) |
 | **Chữ trong PDF xuất ra không tìm và không sao chép được trong Chrome** | **Chỉ có thể ở `core`** (`PdfFile/SrcWriter/FontCidTT.cpp`) |

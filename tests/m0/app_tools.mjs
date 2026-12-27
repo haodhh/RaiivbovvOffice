@@ -143,7 +143,8 @@ export function realTools(o) {
     isRunning: async () => running() > 0 || targets().then(() => true, () => false),
     async start(log = netlog) {
       fs.rmSync(log, { force: true });
-      fs.rmSync(home, { recursive: true, force: true });      // mở từ một thư mục trống, như khi bấm đúp vào tài liệu
+      // Mở từ một thư mục trống, như khi bấm đúp vào tài liệu. Tiến trình con vừa bị tắt ngang có thể còn giữ thư mục này thêm một lúc
+      fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
       fs.mkdirSync(home, { recursive: true });
       desk = await Desk.open(o.app, o.hidden ? 'RaiivbovvOfficeThu' : '');
       opened = Date.now();

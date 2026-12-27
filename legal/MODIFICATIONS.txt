@@ -90,6 +90,14 @@ The modifications made by the @name@ contributors, with their dates:
 2026-12-27  In setup, picking single file types begins with none picked instead of all of them.
 2026-12-27  A file dropped on the start page that can't be opened is named in a message. The start page
             used to do nothing. A piece of text dropped there no longer opens the file dropped before.
+2026-12-27  The list of recovered drafts tells the folder of the document and the time of the last change,
+            newest first. Drafts are kept for 30 days after they were listed, or as long as the user
+            chooses, instead of for ever. A draft that the user removes goes to the Recycle Bin.
+2026-12-27  A sheet without margins, paper and headers in the file is saved without them again. The program
+            used to add its own, so the pages moved in every other program. Until somebody sets margins,
+            such a sheet has the ones that Excel and WPS use: 0.75 inch at the sides, 1 inch above and below.
+2026-12-27  Saving a document no longer adds a default line colour for old drawings that was never given and
+            was read from memory that nothing had been written to.
 2026-12-27  The user can turn off the history of opened files. Clearing it keeps pinned files, and it no
             longer waits for network folders that can't be reached.
 2026-12-27  A plain text content control stays one when the document is saved.
