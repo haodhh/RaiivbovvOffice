@@ -1,0 +1,6 @@
+{
+"<b>Table settings changed</b>": "<b>Nastavení tabulky změněno</b>",
+"Choose %1 options": "Vyberte možnosti %1",
+"The cell or chart you are trying to change is on a protected sheet.<br>To make a change, unprotect the sheet. You might be requested to enter a password.": "Buňka nebo graf, který se pokoušíte změnit, je na zabezpečeném listu.<br>Chcete-li provést změnu, vypněte zabezpečení listu. Může být vyžadováno zadání hesla.",
+"The CSV format does not support saving a multi-sheet file. Only the active sheet will be saved. To keep all sheets, please save the file in a different format.": "Formát CSV nepodporuje ukládání souboru s více listy. Bude uložen pouze aktivní list. Chcete-li zachovat všechny listy, uložte soubor v jiném formátu."
+}

@@ -29,5 +29,12 @@ The modifications made by the @name@ contributors, with their dates:
             apply to one run and are no longer stored in the settings.
 2026-12-27  Column, line and area charts whose file places both axes on the left are drawn
             correctly.
+2026-12-27  Text taken from a PDF keeps the columns of a table and the spaces between words.
+2026-12-27  Text in exported PDF files can be searched and copied in readers built on PDFium, such
+            as Chrome.
+2026-12-27  Saving writes a complete new version beside the document and then puts it in its place.
+            A save that fails leaves the document as it was, and the app says so.
+2026-12-27  The Vietnamese and Czech translations are complete, and many Vietnamese terms are
+            corrected.
 
 Full history: @repo@/commits
