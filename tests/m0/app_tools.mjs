@@ -218,8 +218,8 @@ export function realTools(o) {
       } catch (e) { await page.shot(picture).catch(() => {}); throw e; }
       finally { page.close(); }
     },
-    // Điền đường dẫn vào hộp Mở hoặc Lưu đang chờ, rồi chờ tệp được ghi xong
-    async pickFile(file, what) {
+    // Điền đường dẫn vào hộp Mở hoặc Lưu đang chờ, rồi chờ tệp được ghi xong. textOnly: lưu ra dạng chỉ giữ chữ, ứng dụng hỏi thêm một lần và người dùng bấm OK
+    async pickFile(file, what, { textOnly = false } = {}) {
       let picked = 0;
       const begun = Date.now();
       for (const start = Date.now(); !picked; await sleep(200)) {
@@ -230,6 +230,7 @@ export function realTools(o) {
         const size = fs.existsSync(file) ? fs.statSync(file).size : 0;
         same = size && size === last ? same + 1 : 0;
         last = size;
+        if (textOnly && !size && (await desk.ask({ do: 'dialogs' })).dialogs.some(d => d.title === 'RaiivbovvOffice' && d.texts.length === 2 && d.texts.some(x => /^&?OK$/.test(x)))) { await desk.ask({ do: 'answer', text: 'OK' }); textOnly = false; }
         if (Date.now() - start > 40000) {
           const { dialogs = [] } = await desk.ask({ do: 'dialogs' }).catch(() => ({}));
           // Có khi hộp nhận một tên khác và tệp nằm ở chỗ khác

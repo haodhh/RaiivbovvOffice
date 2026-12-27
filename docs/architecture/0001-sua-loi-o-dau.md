@@ -37,6 +37,7 @@ Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một
 | Danh sách chọn, giới hạn nhập cũng vậy | **Chỉ có thể ở `core`** (`OOXML/XlsxFormat/Worksheets/DataValidation.cpp`) |
 | CEILING, FLOOR số âm, MROUND trên 2 tỷ, VLOOKUP có dấu `*`, hàm thống kê lấy dữ liệu ở trang khác tính sai | `patches/sdkjs` |
 | Mở rồi lưu CSV làm hỏng mã hàng, ngày, dấu ngăn cột, bảng mã, và chạy công thức lạ trong tệp | `brand/files/sdkjs/cell/model/TextFile.js` quyết định từng ô, `textfile.h` giữ dạng của tệp |
+| Tệp chữ không ghi bảng mã bị mở bằng UTF-8 hoặc bảng mã của tệp trước, nên `Kód` hỏng ngay khi bấm Đồng ý; gõ chữ Việt vào tệp Windows-1250 rồi lưu thì thành dấu hỏi mà không báo | `brand/files/sdkjs/common/TextEncoding.js` đoán bảng mã theo chữ và tìm chữ không ghi được; `patches/sdkjs`, `patches/web-apps` hỏi trước khi lưu |
 | Từ điển gạch đỏ "hóa, xóa, khóa, hủy, tùy" | `tools/brand/words.py`, bổ sung từ điển khi dựng |
 | Lưu bài trình chiếu làm mất hết các phần (section) | `patches/sdkjs`; số trang của từng phần chỉ `core` biết (`OOXML/Binary/Presentation/Converter.cpp`) |
 | **Xuất PDF sang TXT mất cột của bảng và mất dấu cách** | **Chỉ có thể ở `core`** (`TxtFile/Source/TxtRenderer.cpp`) |

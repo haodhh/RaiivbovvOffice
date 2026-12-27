@@ -4144,5 +4144,7 @@
 "No command has this name.": "Không có lệnh nào mang tên này.",
 "Not available here": "Chưa dùng được ở đây",
 "Used recently": "Vừa dùng",
-"What do you want to do?": "Bạn muốn làm gì?"
+"What do you want to do?": "Bạn muốn làm gì?",
+"This file uses the encoding {0}. It has no way to write: {1}<br>Saved into the same file, these letters would turn into question marks. Save a copy in UTF-8 under another name instead, the file stays as it is.": "Tệp này dùng bảng mã {0}, không ghi được các chữ: {1}<br>Lưu vào chính tệp này thì những chữ đó thành dấu hỏi. Hãy lưu một bản khác bằng UTF-8, tệp cũ vẫn giữ nguyên.",
+"Save a UTF-8 copy": "Lưu bản UTF-8"
 }

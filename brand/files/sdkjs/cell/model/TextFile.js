@@ -26,11 +26,13 @@
 		this.dayFirstSeen = 0;
 		this.monthFirstSeen = 0;
 		this.patterns = null;
+		this.letters = new Set();                           // beyond ASCII: its encoding has these for sure
 	}
 
 	const DATE = /^(?:(\d{4})([-\/.])(\d{1,2})\2(\d{1,2})|(\d{1,2})([-\/.])(\d{1,2})\6(\d{4}))(?:([ T])(\d{1,2}):(\d\d)(?::(\d\d))?)?$/;
 	const TIME = /^(\d{1,2}):(\d\d)(?::(\d\d))?$/;
 	const DAY = 86400000;
+	const NOT_ASCII = /[^\x00-\x7F]/;
 
 	/**
 	 * The first look
@@ -38,6 +40,11 @@
 	 * @param {string} text
 	 */
 	CTextFile.prototype.look = function (column, text) {
+		if (NOT_ASCII.test(text)) {
+			for (const letter of text) {
+				letter > "\u007F" && this.letters.add(letter);
+			}
+		}
 		text = text.trim();
 		this.widths[column] = Math.max(this.widths[column] || 0, Math.min(text.length, 48));
 		const first = text.charCodeAt(0);
@@ -95,11 +102,21 @@
 	/**
 	 * @param {number} column
 	 * @param {string} text
-	 * @return {{text: (string|undefined), guard: (boolean|undefined), number: (number|undefined), format: (string|undefined), bool: (boolean|undefined), formula: (string|undefined)}}
+	 * @return {{text: (string|undefined), guard: (boolean|undefined), number: (number|undefined), format: (string|undefined), places: (number|undefined), bool: (boolean|undefined), formula: (string|undefined)}}
 	 */
 	CTextFile.prototype.read = function (column, text) {
-		const value = text.trim();
-		return "TRUE" === value || "FALSE" === value ? {bool: "TRUE" === value} : this.readNumber(column, value) || this.readDate(value) || this.readFormula(value) || {
+		const parts = /^( *)([^]*?)( *)$/.exec(text), value = parts[2], isAlone = value === text;
+		if (isAlone && ("TRUE" === value || "FALSE" === value)) {
+			return {bool: "TRUE" === value};
+		}
+		let found = this.readNumber(column, value) || this.readDate(value);
+		if (found && !isAlone) {
+			// Spaces around a number belong to the file as well: it is still a number, and its format has the spaces. The minus stands
+			// before everything in a format, unless the format says where
+			const before = "\\ ".repeat(parts[1].length), after = "\\ ".repeat(parts[3].length), format = found.format || "0" + (found.places ? "." + "0".repeat(found.places) : "");
+			found.format = before + format + after + (before && undefined !== found.places ? ";" + before + "\\-" + format + after : "");
+		}
+		return found || (isAlone && this.readFormula(value)) || {
 			text: text,
 			// Typed again as it is, this text would become something else
 			guard: !/^[^\W\d_]|^[\u0080-\uFFFF]/.test(value) || /^(?:true|false)$/i.test(value)
@@ -123,7 +140,7 @@
 			return null;                                    // -0
 		}
 		if (percent) {
-			return {number: Number((number / 100).toPrecision(15)), format: "0" + (rest ? "." + "0".repeat(rest.length) : "") + "%"};
+			return {number: Number((number / 100).toPrecision(15)), format: "0" + (rest ? "." + "0".repeat(rest.length) : "") + "%", places: rest.length};
 		}
 		let format;
 		if (grouped || String(Math.abs(number)) !== digits || whole.length > 11) {
@@ -135,7 +152,7 @@
 			}
 			format += rest ? "." + "0".repeat(rest.length) : "";
 		}
-		return {number: number, format: format};
+		return {number: number, format: format, places: rest.length};
 	};
 
 	CTextFile.prototype.readDate = function (text) {
@@ -239,6 +256,8 @@
 					AscCommon.oNumFormatCache.get(format).format(number, type.Number, AscCommon.gc_nMaxDigCount, false, culture, true).reduce(function (result, part) {
 						return part.format && part.format.getSkip && part.format.getSkip() ? result : result + (part.text || "");
 					}, "").trim();
+				// The spaces that the file had around the number. Other spaces at the ends come from formats that line up columns
+				text = " ".repeat(/^(?:\\ )*/.exec(format)[0].length / 2) + text + " ".repeat(/(?:\\ )*$/.exec(format)[0].length / 2);
 			} else if (type.Bool === kind) {
 				text = cell.getNumberValue() ? "TRUE" : "FALSE";
 			} else {
@@ -248,6 +267,46 @@
 			cell.setTypeInternal(type.String);
 			cell.setValueTextInternal(text);
 		});
+	};
+
+	/**
+	 * Before a CSV or TSV file is saved in its own place. A letter that its encoding doesn't have would become a question mark there,
+	 * and nobody would notice: Vietnamese names in the price list of a Czech till
+	 * @param {Asc.spreadsheet_api} api
+	 * @return {boolean} true when the user has to decide first, nothing may be saved then
+	 */
+	CTextFile.ask = function (api) {
+		const options = api.textFileOptions, workbook = api.wbModel, AscCommon = window["AscCommon"];
+		// Unicode has every letter
+		if (!options || !workbook || (options["encoding"] >= AscCommon.c_oAscCodePageUtf8 && options["encoding"] <= AscCommon.c_oAscCodePageUtf32BE) ||
+			!/\.(?:csv|tsv|scsv)$/i.test(window["AscDesktopEditor"]["LocalFileGetSourcePath"]())) {
+			return false;
+		}
+		const sheet = workbook.getActiveWs(), letters = new Set();
+		sheet.getRange3(0, 0, Math.max(0, sheet.getRowsCount() - 1), Math.max(0, sheet.getColsCount() - 1))._foreachNoEmpty(function (cell) {
+			const text = cell.getType() === AscCommon.CellValueType.String ? cell.getValueWithoutFormat() : cell.getNumFormatStr();
+			if (NOT_ASCII.test(text)) {
+				for (const letter of text) {
+					letters.add(letter);
+				}
+			}
+		});
+		const missing = AscCommon.CTextEncoding.getMissing(options["encoding"], letters, workbook.textFile && workbook.textFile.letters);
+		if (!missing.length) {
+			return false;
+		}
+		const encoding = AscCommon.c_oAscEncodings.find(function (item) {
+			return item[0] === options["encoding"];
+		});
+		api.handlers.trigger("asc_onConfirmAction", window["Asc"].c_oAscConfirm.ConfirmTextFileEncoding, function (isCopy) {
+			if (isCopy) {
+				// The old options come back when the user cancels the dialog for the name, see DesktopOfflineAppDocumentEndSave
+				api.textFileOptionsBefore = options;
+				api.textFileOptions = Object.assign({}, options, {"encoding": AscCommon.c_oAscCodePageUtf8});
+				api.asc_Save(false, true);
+			}
+		}, [encoding ? encoding[3] : "", missing.slice(0, 20).join(" ")]);
+		return true;
 	};
 
 	/**

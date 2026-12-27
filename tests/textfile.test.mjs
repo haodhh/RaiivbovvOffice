@@ -57,6 +57,22 @@ test('ngày giữ đúng cách viết', () => {
   assert.deepEqual(read(file(VI, ['12/31/2026']), '05/01/2026'), [day(2026, 5, 1), 'mm\\/dd\\/yyyy']);
 });
 
+test('khoảng trắng hai đầu là một phần của tệp: số vẫn là số, và ghi lại đúng chuỗi cũ', () => {
+  const f = file(VI);
+  assert.deepEqual([' 14,50 ', '  7', '1,5 ', ' 35.000', ' 12% ', ' -5 ', '0 '].map(t => read(f, t)),
+    [[14.5, '\\ 0.00\\ ;\\ \\-0.00\\ '], [7, '\\ \\ 0;\\ \\ \\-0'], [1.5, '0.0\\ '], [35000, '\\ #,##0;\\ \\-#,##0'], [0.12, '\\ 0%\\ ;\\ \\-0%\\ '], [-5, '\\ 0\\ ;\\ \\-0\\ '], [0, '0\\ ']]);
+  assert.deepEqual(read(f, ' 05/01/2026 '), [day(2026, 1, 5), '\\ dd\\/mm\\/yyyy\\ ']);
+  assert.deepEqual(read(f, ' 08:05'), [(8 * 60 + 5) / 1440, '\\ hh:mm']);
+  // Không có định dạng nào giữ được khoảng trắng của TRUE, công thức, hay dấu cách lạ: để nguyên là chữ
+  for (const t of [' TRUE ', 'TRUE ', ' ="0012"', '\u00A014,50', '14,50\t', ' 0012 ', '\n5', ' ', '   ']) assert.equal(read(f, t), t);
+  assert.deepEqual([' TRUE ', ' 0012 ', ' '].map(t => f.read(9, t).guard), [true, true, true]);
+});
+
+test('nhớ những chữ ngoài ASCII mà tệp đã có', () => {
+  const f = file(CZ, ['Kód', 'kůň', '0012'], ['12 €']);
+  assert.deepEqual([...f.letters].sort(), ['ó', 'ů', 'ň', '€'].sort());
+});
+
 test('chữ gõ lại sẽ thành thứ khác thì được đánh dấu là văn bản', () => {
   const f = file(VI), guard = t => f.read(9, t).guard;
   assert.deepEqual(['0012', '=1+1', '1E10', 'true', '+84', '03/04', "'x"].map(guard), Array(7).fill(true));

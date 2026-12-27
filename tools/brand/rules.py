@@ -92,4 +92,4 @@ COPIES = [("web-apps/theme/euro-office", "web-apps/theme/@theme@")]
 # Tệp mới của mình; mọi tệp khác trong brand/files phải thay một tệp đã có sẵn
 NEW_FILES = ("desktop-apps/package/inno/branding.iss", "web-apps/theme/@theme@/assets/img/about/logo-dark.svg",
              "desktop-sdk/ChromiumBasedEditors/lib/src/safesave.h", "desktop-sdk/ChromiumBasedEditors/lib/src/secretfile.h", "desktop-sdk/ChromiumBasedEditors/lib/src/textfile.h",
-             "web-apps/apps/common/main/lib/controller/CommandSearch.js", "sdkjs/cell/model/TextFile.js")
+             "web-apps/apps/common/main/lib/controller/CommandSearch.js", "sdkjs/cell/model/TextFile.js", "sdkjs/common/TextEncoding.js")

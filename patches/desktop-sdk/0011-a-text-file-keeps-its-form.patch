@@ -1,5 +1,5 @@
 diff --git a/ChromiumBasedEditors/lib/src/cefview.cpp b/ChromiumBasedEditors/lib/src/cefview.cpp
-index 8f7ea11..de881b7 100644
+index 8f7ea11..352c584 100644
 --- a/ChromiumBasedEditors/lib/src/cefview.cpp
 +++ b/ChromiumBasedEditors/lib/src/cefview.cpp
 @@ -1827,6 +1827,9 @@ public:
@@ -12,8 +12,16 @@ index 8f7ea11..de881b7 100644
  		std::vector<int> arFormats;
  		LocalFile_GetSupportSaveFormats(arFormats);
  
+@@ -6658,6 +6661,7 @@ void CCefView_Private::LocalFile_IncrementCounter()
+ 				{
+ 					switch (m_oLocalInfo.m_oInfo.m_nCurrentFileFormat)
+ 					{
++					case AVS_OFFICESTUDIO_FILE_DOCUMENT_TXT: // for a look at the text before it opens
+ 					case AVS_OFFICESTUDIO_FILE_SPREADSHEET_CSV:
+ 					case AVS_OFFICESTUDIO_FILE_SPREADSHEET_TSV:
+ 					case AVS_OFFICESTUDIO_FILE_SPREADSHEET_SCSV:
 diff --git a/ChromiumBasedEditors/lib/src/fileconverter.h b/ChromiumBasedEditors/lib/src/fileconverter.h
-index bd4cfa1..af73134 100644
+index bd4cfa1..a133961 100644
 --- a/ChromiumBasedEditors/lib/src/fileconverter.h
 +++ b/ChromiumBasedEditors/lib/src/fileconverter.h
 @@ -47,6 +47,7 @@
@@ -36,7 +44,7 @@ index bd4cfa1..af73134 100644
 +		const bool bIsTab = m_oInfo.m_nCurrentFileFormat == AVS_OFFICESTUDIO_FILE_SPREADSHEET_TSV;
 +		const bool bIsSemicolon = m_oInfo.m_nCurrentFileFormat == AVS_OFFICESTUDIO_FILE_SPREADSHEET_SCSV;
 +		const bool bIsText = bIsTab || bIsSemicolon || m_oInfo.m_nCurrentFileFormat == AVS_OFFICESTUDIO_FILE_SPREADSHEET_CSV;
-+		oBuilder.WriteString(NSTextFile::GetOptions(m_oInfo.m_sSaveJsonParams, bIsTab, bIsSemicolon));
++		oBuilder.WriteString(NSTextFile::GetOptions(m_oInfo.m_sSaveJsonParams, bIsTab, bIsSemicolon, bIsText ? sLocalFilePath : std::wstring()));
 +		if (bIsText)
 +			m_oInfo.m_sSaveJsonParams = NSTextFile::SetTextFile(m_oInfo.m_sSaveJsonParams);
 +#else

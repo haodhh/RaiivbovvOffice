@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Gọi textfile.h từ dòng lệnh, để tests/test_textfile.py thử nó.
-//   textfile_test options <tệp UTF-8 chứa lựa chọn JSON> [tab|semicolon]   in phần gửi cho bộ chuyển đổi
+//   textfile_test options <tệp UTF-8 chứa lựa chọn JSON> [tab|semicolon|comma [tài liệu sắp bị thay]]   in phần gửi cho bộ chuyển đổi
 //   textfile_test json <tệp UTF-8 chứa lựa chọn JSON>                      in lựa chọn sau khi báo đây là tệp chữ
 //   textfile_test keep <bản mới> <tài liệu đang có>                        sửa bản mới cho giống dạng của tài liệu, in 1 khi được
 #include "../../brand/files/desktop-sdk/ChromiumBasedEditors/lib/src/textfile.h"
@@ -34,7 +34,7 @@ int wmain(int argc, wchar_t** argv)
 	{
 		NSTextFile::Read(argv[2], 1 << 20, json);
 		const std::wstring kind = argc > 3 ? argv[3] : L"";
-		const std::wstring out = L"json" == what ? NSTextFile::SetTextFile(Wide(json)) : NSTextFile::GetOptions(Wide(json), L"tab" == kind, L"semicolon" == kind);
+		const std::wstring out = L"json" == what ? NSTextFile::SetTextFile(Wide(json)) : NSTextFile::GetOptions(Wide(json), L"tab" == kind, L"semicolon" == kind, argc > 4 ? argv[4] : L"");
 		printf("%s\n", Utf8(out).c_str());
 		return 0;
 	}

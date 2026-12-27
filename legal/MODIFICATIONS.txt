@@ -73,8 +73,12 @@ The modifications made by the @name@ contributors, with their dates:
             Amounts are written in words with plain formulas, so every spreadsheet program shows them.
 2026-12-27  The Vietnamese spelling dictionary knows both ways to place the tone marks.
 2026-12-27  A CSV or TSV file that is opened, edited and saved keeps every other cell as it is: codes with
-            leading zeros, long numbers, dates and amounts. Its formulas don't run. It also keeps its
-            delimiter, encoding, byte order mark and line ends.
+            leading zeros, long numbers, dates, amounts and the spaces around them. Its formulas don't
+            run. It also keeps its delimiter, encoding, byte order mark and line ends.
+2026-12-27  A text file that doesn't tell its encoding opens in the one its letters point to, such as
+            Windows-1250 for Czech or Windows-1258 for old Vietnamese files, with a look at the text before
+            it opens. When a letter can't be written in the encoding of a CSV file, the program asks
+            first and offers a copy in UTF-8. It used to write a question mark without a word.
 2026-12-27  Opening a document fetches nothing from the web and from no other computer than the one that
             keeps the document. Windows used to send the user's name and a hash of the password there.
 2026-12-27  Files written by the converter alone name RaiivbovvOffice as the program that made them.

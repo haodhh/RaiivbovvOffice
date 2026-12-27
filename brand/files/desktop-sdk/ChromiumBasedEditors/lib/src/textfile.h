@@ -15,7 +15,9 @@
 
 namespace NSTextFile
 {
-	const int c_nUtf8 = 46;      // the number of UTF-8 in the list of encodings of the converter
+	const int c_nUtf8 = 46;      // the numbers of the encodings in the list of the converter
+	const int c_nUtf16 = 48;
+	const int c_nUtf16Big = 49;
 	const int c_nTab = 1;        // the numbers of the delimiters there
 	const int c_nSemicolon = 2;
 	const int c_nComma = 4;
@@ -31,39 +33,21 @@ namespace NSTextFile
 		return std::wstring::npos == to ? std::wstring() : json.substr(from + start.length(), to - from - start.length());
 	}
 
-	inline int GetNumber(const std::wstring& part, const std::wstring& name)
+	// none: the answer when the name is missing or has no number
+	inline int GetNumber(const std::wstring& part, const std::wstring& name, int none)
 	{
 		const std::wstring start = L"\"" + name + L"\":";
 		size_t at = part.find(start);
+		if (std::wstring::npos == at)
+			return none;
 		int number = 0;
-		if (std::wstring::npos != at)
-			for (at += start.length(); at < part.length() && part[at] >= L'0' && part[at] <= L'9' && number < 0x10000; ++at)
-				number = number * 10 + (part[at] - L'0');
-		return number;
-	}
-
-	// How the converter writes the file: as it was opened. A workbook that becomes a CSV file gets the sign that Excel takes, a semicolon
-	// where the comma belongs to the numbers
-	inline std::wstring GetOptions(const std::wstring& json, bool isTab, bool isSemicolon)
-	{
-		const std::wstring part = GetPart(json, L"textFile");
-		const int code = GetNumber(part, L"delimiterCode");
-		int encoding = GetNumber(part, L"encoding"), delimiter = GetNumber(part, L"delimiter");
-		if (0 == encoding)
-			encoding = c_nUtf8;
-		if (isTab)
-			delimiter = c_nTab;
-		else if (isSemicolon)
-			delimiter = c_nSemicolon;
-		else if (0 == delimiter)
-			delimiter = std::wstring::npos != json.find(L"\"decimalSeparator\":\",\"") ? c_nSemicolon : c_nComma;
-
-		std::wstring options = L"<m_nCsvTxtEncoding>" + std::to_wstring(encoding) + L"</m_nCsvTxtEncoding>";
-		if (0 != code && !isTab && !isSemicolon)
-			options += L"<m_nCsvDelimiterChar>&#" + std::to_wstring(code) + L";</m_nCsvDelimiterChar>";
-		else
-			options += L"<m_nCsvDelimiter>" + std::to_wstring(delimiter) + L"</m_nCsvDelimiter>";
-		return options;
+		bool isFound = false;
+		for (at += start.length(); at < part.length() && part[at] >= L'0' && part[at] <= L'9' && number < 0x10000; ++at)
+		{
+			number = number * 10 + (part[at] - L'0');
+			isFound = true;
+		}
+		return isFound ? number : none;
 	}
 
 	// The converter writes the cells of such a file as the text that the editor gives them
@@ -155,6 +139,43 @@ namespace NSTextFile
 		if (!data.empty())
 			form.isEnded = L'\n' == GetLetter(data, data.length() - (form.isWide && data.length() > 1 ? 2 : 1), form);
 		return form;
+	}
+
+	// The encoding that the mark at the start of a file tells, -1 without a mark
+	inline int GetMarkedEncoding(const std::wstring& path)
+	{
+		std::string start;
+		if (path.empty() || !Read(path, 4, start) || start.empty())
+			return -1;
+		const Form form = GetForm(start);
+		return form.isWide ? (form.isBig ? c_nUtf16Big : c_nUtf16) : (form.isMarked ? c_nUtf8 : -1);
+	}
+
+	// How the converter writes the file: as it was opened. before is the document whose place it takes: a TSV file with a mark opens
+	// without a question, so the editor can't tell its encoding. A workbook that becomes a CSV file gets the sign that Excel takes, a
+	// semicolon where the comma belongs to the numbers
+	inline std::wstring GetOptions(const std::wstring& json, bool isTab, bool isSemicolon, const std::wstring& before = std::wstring())
+	{
+		const std::wstring part = GetPart(json, L"textFile");
+		const int code = GetNumber(part, L"delimiterCode", 0);
+		int encoding = GetNumber(part, L"encoding", -1), delimiter = GetNumber(part, L"delimiter", 0);
+		if (-1 == encoding)
+			encoding = GetMarkedEncoding(before);
+		if (-1 == encoding)
+			encoding = c_nUtf8;
+		if (isTab)
+			delimiter = c_nTab;
+		else if (isSemicolon)
+			delimiter = c_nSemicolon;
+		else if (0 == delimiter)
+			delimiter = std::wstring::npos != json.find(L"\"decimalSeparator\":\",\"") ? c_nSemicolon : c_nComma;
+
+		std::wstring options = L"<m_nCsvTxtEncoding>" + std::to_wstring(encoding) + L"</m_nCsvTxtEncoding>";
+		if (0 != code && !isTab && !isSemicolon)
+			options += L"<m_nCsvDelimiterChar>&#" + std::to_wstring(code) + L";</m_nCsvDelimiterChar>";
+		else
+			options += L"<m_nCsvDelimiter>" + std::to_wstring(delimiter) + L"</m_nCsvDelimiter>";
+		return options;
 	}
 
 	// made: the new version, still beside the document. before: the document whose place it takes. A line break inside of a cell stays

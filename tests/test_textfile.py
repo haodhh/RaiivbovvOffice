@@ -66,6 +66,19 @@ class TextFiles(unittest.TestCase):
         self.assertEqual(self.ask("options", ""), say(46, 4))
         self.assertEqual(self.ask("options", {"textFile": {"encoding": 46, "delimiter": 0, "delimiterCode": 124}}), "<m_nCsvTxtEncoding>46</m_nCsvTxtEncoding><m_nCsvDelimiterChar>&#124;</m_nCsvDelimiterChar>")
 
+    def test_a_file_with_a_mark_keeps_its_encoding(self):
+        """TSV có dấu đầu tệp thì mở thẳng, không hỏi, nên phần soạn thảo không gửi bảng mã. Trước đây tệp UTF-16 lưu xong thành UTF-8."""
+        say, old = lambda e, d: f"<m_nCsvTxtEncoding>{e}</m_nCsvTxtEncoding><m_nCsvDelimiter>{d}</m_nCsvDelimiter>", self.dir / "Bảng giá.tsv"  # noqa: E731
+        for data, encoding in (("Mã\t1".encode("utf-16"), 48), (b"\xfe\xff" + "Mã\t1".encode("utf-16-be"), 49), (BOM + b"a\t1", 46), (b"a\t1", 46), (b"\xff", 46), (b"\xff\xfe", 48), (b"", 46)):
+            old.write_bytes(data)
+            self.assertEqual(self.ask("options", {"decimalSeparator": ","}, "tab", str(old)), say(encoding, 1), data)
+        old.write_bytes("Mã\t1".encode("utf-16"))
+        # Người dùng đã chọn bảng mã, hay lưu thành tệp chưa có, thì theo lựa chọn đó
+        self.assertEqual(self.ask("options", {"textFile": {"encoding": 16, "delimiter": 2, "delimiterCode": 0}}, "comma", str(old)), say(16, 2))
+        self.assertEqual(self.ask("options", {"textFile": {"encoding": 0, "delimiter": 2, "delimiterCode": 0}}, "comma", str(old)), say(0, 2), "số 0 là ISO-8859-6, không phải là chưa chọn")
+        self.assertEqual(self.ask("options", {"textFile": {"encoding": -1, "delimiter": 2, "delimiterCode": 0}}, "comma", str(old)), say(48, 2))
+        self.assertEqual(self.ask("options", {"decimalSeparator": ","}, "tab", str(self.dir / "chưa có.tsv")), say(46, 1))
+
     def test_the_editor_learns_that_it_is_text(self):
         for options in ({}, {"locale": 1066, "a": {"b": "}"}}):
             self.assertEqual(json.loads(self.ask("json", options)), {**options, "isTextFile": True})

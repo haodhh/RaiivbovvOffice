@@ -45,5 +45,7 @@
 "No command has this name.": "Žádný příkaz nemá tento název.",
 "Not available here": "Zde není k dispozici",
 "Used recently": "Naposledy použité",
-"What do you want to do?": "Co chcete udělat?"
+"What do you want to do?": "Co chcete udělat?",
+"This file uses the encoding {0}. It has no way to write: {1}<br>Saved into the same file, these letters would turn into question marks. Save a copy in UTF-8 under another name instead, the file stays as it is.": "Soubor používá kódování {0}, které neumí zapsat: {1}<br>Po uložení do stejného souboru by se z těchto znaků staly otazníky. Uložte kopii v UTF-8 pod jiným názvem, původní soubor zůstane beze změny.",
+"Save a UTF-8 copy": "Uložit kopii v UTF-8"
 }

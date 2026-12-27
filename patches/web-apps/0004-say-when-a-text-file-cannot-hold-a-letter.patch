@@ -1,0 +1,38 @@
+diff --git a/apps/spreadsheeteditor/main/app/controller/Main.js b/apps/spreadsheeteditor/main/app/controller/Main.js
+index dea1d28..048b1f4 100644
+--- a/apps/spreadsheeteditor/main/app/controller/Main.js
++++ b/apps/spreadsheeteditor/main/app/controller/Main.js
+@@ -2783,6 +2783,20 @@ define([
+                             }, this)
+                         });
+                         break;
++                    case Asc.c_oAscConfirm.ConfirmTextFileEncoding:
++                        Common.UI.warning({
++                            title: this.notcriticalErrorTitle,
++                            msg: Common.Utils.String.format(this.confirmTextFileEncoding, data[0], Common.Utils.String.htmlEncode(data[1])),
++                            buttons: [{value: 'ok', caption: this.textSaveUtf8Copy, primary: true}, 'cancel'],
++                            maxwidth: 600,
++                            callback: _.bind(function(btn) {
++                                if (apiCallback)  {
++                                    apiCallback(btn === 'ok');
++                                }
++                                me.onEditComplete(me.application.getController('DocumentHolder').getView('DocumentHolder'));
++                            }, this)
++                        });
++                        break;
+                     case Asc.c_oAscConfirm.ConfirmReplaceHeaderFooterPicture:
+                         Common.UI.warning({
+                             title: this.notcriticalErrorTitle,
+diff --git a/apps/spreadsheeteditor/main/locale/en.json b/apps/spreadsheeteditor/main/locale/en.json
+index 7d6f239..8d68926 100644
+--- a/apps/spreadsheeteditor/main/locale/en.json
++++ b/apps/spreadsheeteditor/main/locale/en.json
+@@ -1519,6 +1519,8 @@
+   "SSE.Controllers.Main.confirmMoveCellRange": "The destination cell range can contain data. Continue the operation?",
+   "SSE.Controllers.Main.confirmPutMergeRange": "The source data contained merged cells.<br>They had been unmerged before they were pasted into the table.",
+   "SSE.Controllers.Main.confirmReplaceFormulaInTable": "Formulas in the header row will be removed and converted to static text.<br>Do you want to continue?",
++  "SSE.Controllers.Main.confirmTextFileEncoding": "This file uses the encoding {0}. It has no way to write: {1}<br>Saved into the same file, these letters would turn into question marks. Save a copy in UTF-8 under another name instead, the file stays as it is.",
++  "SSE.Controllers.Main.textSaveUtf8Copy": "Save a UTF-8 copy",
+   "SSE.Controllers.Main.confirmReplaceHFPicture": "Only one picture can be inserted in each section of the header.<br>Press \"Replace\" to replace existing picture.<br>Press \"Keep\" to keep existing picture.",
+   "SSE.Controllers.Main.convertationTimeoutText": "Conversion timeout exceeded.",
+   "SSE.Controllers.Main.criticalErrorExtText": "Press \"OK\" to return to document list.",
