@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "samples": {
+    "docx": "de-nghi-thanh-toan.docx",
+    "xlsx": "bang-ke.xlsx",
+    "pptx": "bao-cao.pptx",
+    "pdf": "phieu-thu.pdf"
+  },
+  "methods": ["telex", "vni"],
+  "sentences": 20,
+  "cells": 13,
+  "pdf_matrix": { "windows": ["1024x768", "1920x1080"], "times": 3 },
+  "conversions": {
+    "docx": ["docx", "odt", "rtf", "pdf"],
+    "xlsx": ["xlsx", "ods", "pdf"],
+    "pptx": ["pptx", "odp", "pdf"]
+  }
+}

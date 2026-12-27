@@ -1,0 +1,6 @@
+# Thư viện chỉ dùng để thử, không đi cùng sản phẩm
+openpyxl==3.1.5
+pypdfium2==5.16.1
+pypdf==7.4.2
+pillow==13.0.0
+numpy==2.5.5

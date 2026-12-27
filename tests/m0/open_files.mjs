@@ -11,10 +11,9 @@ const READY = `(() => { const a = window.Asc && (Asc.editor || Asc.spreadsheet_a
   if (!e) return null; const mask = document.querySelector('.asc-loadmask, .loadmask'); const busy = mask && mask.offsetParent !== null;
   return { loaded: !!(e.isDocumentLoadComplete ?? e.wbModel), edit: !!(e.canEdit ? e.canEdit() : true), busy, title: document.title }; })()`;
 
-// Trả về mã trang của tài liệu vừa mở, trạng thái và số giây tới khi soạn được
-export async function openFile(exe, file) {
-  const before = new Set((await targets()).map(t => t.id)), start = Date.now();
-  spawn(exe, [file], { detached: true, stdio: 'ignore' }).unref();
+// Chờ thẻ tài liệu mới hiện ra và soạn được. before: các trang đã có từ trước, start: lúc bắt đầu mở.
+// Trả về mã trang, trạng thái và số giây tới khi soạn được.
+export async function ready(before, start) {
   let target, state, page;
   while (Date.now() - start < 45000) {
     target = (await targets()).find(t => !before.has(t.id) && t.type === 'page');
@@ -32,6 +31,12 @@ export async function openFile(exe, file) {
   }
   page?.close();
   return { id: target.id, state, seconds: (Date.now() - start) / 1000 };
+}
+
+export async function openFile(exe, file) {
+  const before = new Set((await targets()).map(t => t.id)), start = Date.now();
+  spawn(exe, [file], { detached: true, stdio: 'ignore' }).unref();
+  return ready(before, start);
 }
 
 if (process.argv[1]?.endsWith('open_files.mjs')) {
