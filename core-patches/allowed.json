@@ -1,6 +1,6 @@
 {
   "core_commit": "75391c1a78c9b79852710c44f6fbbd6d69fd816f",
-  "tree": "2b8a0808803fc304ef891902896018ed7e2ecca1",
+  "tree": "2c6e35eefe6ccd584a57893fb3d1d49b6f68944d",
   "patches": [
     {
       "file": "0001-text-from-pdf-keeps-columns-and-spaces.patch",
@@ -10,6 +10,16 @@
       ],
       "wasm": false,
       "why": "Xuất PDF sang TXT bỏ hẳn chữ nằm xa trên cùng một dòng (mất cột của bảng) và mất dấu cách khi PDF không ghi ký tự cách. Mã này nằm trong x2t, không có đường nào bên ngoài core sửa được.",
+      "test": "tests/m0/pdf_text.py"
+    },
+    {
+      "file": "0002-exact-character-map-in-exported-pdf.patch",
+      "sha256": "6d2d2d926930e332f29a1d372aa5d2d044b45f2f0ad01f2da5fb6210149eb44a",
+      "paths": [
+        "PdfFile/SrcWriter/"
+      ],
+      "wasm": true,
+      "why": "Bảng mã chữ trong PDF xuất ra ghi sai số dòng khi số mã được cấp và số mã thật dùng khác nhau về số chữ số, thường gặp với chữ có dấu. Bộ đọc của Chrome bỏ cả bảng, nên chữ không tìm và không sao chép được. Mã này nằm trong phần ghi PDF, không có đường nào bên ngoài core sửa được.",
       "test": "tests/m0/pdf_text.py"
     }
   ]

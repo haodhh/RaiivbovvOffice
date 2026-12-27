@@ -1,0 +1,52 @@
+diff --git a/PdfFile/SrcWriter/FontCidTT.cpp b/PdfFile/SrcWriter/FontCidTT.cpp
+index c371f4c..6f7701c 100644
+--- a/PdfFile/SrcWriter/FontCidTT.cpp
++++ b/PdfFile/SrcWriter/FontCidTT.cpp
+@@ -397,14 +397,26 @@ namespace PdfWriter
+ 		pS->WriteStr(c_sToUnicodeHeader);
+ 		pS->WriteStr(c_sToUnicodeInfo);
+ 
+-		int pCodesCount = pS->Tell();
+-		int nCodesCount = 0;
+-		pS->WriteInt(m_ushCodesCount);
+-		pS->WriteStr(" beginbfchar\n");
++		// Parts of composite glyphs have codes that are not written, so count the entries first: readers such as PDFium
++		// ignore the whole map when the number is wrong. A block can hold 100 of them at most.
++		const size_t c_nMaxEntries = 100;
++		std::vector<unsigned short> vCodes;
+ 		for (unsigned short ushCode = 0; ushCode < m_ushCodesCount; ushCode++)
+ 		{
+-			if (!m_mGlyphs[m_vCodeToGid[ushCode]])
+-				continue;
++			if (m_mGlyphs[m_vCodeToGid[ushCode]])
++				vCodes.push_back(ushCode);
++		}
++
++		for (size_t nIndex = 0; nIndex < vCodes.size(); nIndex++)
++		{
++			if (0 == nIndex % c_nMaxEntries)
++			{
++				const size_t nLeft = vCodes.size() - nIndex;
++				pS->WriteInt((int)(nLeft < c_nMaxEntries ? nLeft : c_nMaxEntries));
++				pS->WriteStr(" beginbfchar\n");
++			}
++
++			const unsigned short ushCode = vCodes[nIndex];
+ 			pS->WriteChar('<');
+ 			pS->WriteHex(ushCode, 4);
+ 			pS->WriteStr("> <");
+@@ -428,12 +440,10 @@ namespace PdfWriter
+ 			}
+ 
+ 			pS->WriteStr(">\n");
+-			nCodesCount++;
++			if (0 == (nIndex + 1) % c_nMaxEntries || nIndex + 1 == vCodes.size())
++				pS->WriteStr("endbfchar\n");
+ 		}
+-		pS->WriteStr("endbfchar\n");
+ 		pS->WriteStr(c_sToUnicodeFooter);
+-		pS->Seek(pCodesCount, SeekSet);
+-		pS->WriteInt(nCodesCount);
+ 	}
+ 	void CFontCidTrueType::CloseFontFace()
+ 	{

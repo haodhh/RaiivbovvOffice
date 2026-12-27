@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Chữ xuất từ PDF sang TXT có đủ không: không mất cột của bảng, không dính từ, không lặp chữ vẽ hai lần để làm đậm.
+"""Chữ có còn nguyên khi đi vào và đi ra khỏi PDF không. Đây là bài thử của các bản vá trong core-patches.
 
     python tests/m0/pdf_text.py <thư mục cài> <thư mục kết quả> [tệp.pdf ...]
 
-Tạo một PDF khó có đáp án (từ đặt theo vị trí mà không ghi ký tự cách, ba cột vẽ không theo thứ tự, chữ đậm vẽ chồng), rồi
-nhờ bộ chuyển của bản cài đổi sang TXT. Các tệp PDF nêu thêm được so với chữ mà PDFium đọc ra. Mã thoát 1 khi có mất mát.
+Đi ra (PDF sang TXT): không mất cột của bảng, không dính từ, không lặp chữ vẽ hai lần để làm đậm. Thử trên một PDF khó có đáp
+án: từ đặt theo vị trí mà không ghi ký tự cách, ba cột vẽ không theo thứ tự, chữ đậm vẽ chồng.
+Đi vào (DOCX sang PDF): chữ phải tìm và sao chép được bằng PDFium, bộ đọc của Chrome, dù mỗi phông trong tài liệu dùng ít hay
+nhiều chữ cái. Bảng mã chữ của từng phông phải ghi đúng số dòng và mỗi khối không quá 100 dòng.
+Các tệp PDF nêu thêm được so với chữ mà PDFium đọc ra. Mã thoát 1 khi có mất mát.
 """
 import re
 import sys
+import unicodedata
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -68,13 +73,70 @@ def missing(wanted, got):
     return out
 
 
-def export(app, src, out):
-    dst = Path(out) / (Path(src).stem + ".txt")
+def convert(app, src, out, kind):
+    dst = Path(out) / f"{Path(src).stem}.{kind}"
     dst.unlink(missing_ok=True)
     code, _, why = convert_smoke.convert(Path(app).resolve(), Path(src).resolve(), dst.resolve(), Path(out).resolve())
     if code != 0 or not dst.is_file():
         raise SystemExit(f"{Path(src).name}: x2t trả mã {code} {why}")
-    return dst.read_text(encoding="utf-8-sig", errors="replace")
+    return dst
+
+
+def export(app, src, out):
+    return convert(app, src, out, "txt").read_text(encoding="utf-8-sig", errors="replace")
+
+
+# Mỗi kiểu chữ là một phông riêng trong PDF, nên mỗi đoạn dưới đây có một bảng mã riêng với đúng ngần ấy chữ cái
+FACES = [(font, bold, italic) for font in ("Times New Roman", "Arial") for bold in (0, 1) for italic in (0, 1)]
+USED = (1, 2, 5, 7, 8, 9, 10, 11, 60, 90, 94, 97, 99, 100, 101, 130)
+LETTERS = ("ộaểbịcậdừđếeảghềiỹklữmầnổoợpụqởrẫsẽtứuăvỗxằyâêôơưàáãạắẳẵặấẩèéẻẹễệìíỉĩòóỏõọồốờớỡùúủũửựỳýỷỵ"
+           "ABCDĐEÊGHIKLMNOÔƠPQRSTUƯVXYẠẢẤẦẨẪẬẮẰỆỘỢ0123456789")
+
+
+def docx(path, paragraphs):
+    """DOCX nhỏ nhất: mỗi đoạn (chữ, phông, đậm, nghiêng) nằm riêng một trang."""
+    w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    rels = "http://schemas.openxmlformats.org/package/2006/relationships"
+    body = "".join(f'<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="{f}" w:hAnsi="{f}" w:cs="{f}"/>{"<w:b/>" * b}{"<w:i/>" * i}<w:sz w:val="24"/></w:rPr><w:t xml:space="preserve">{t}</w:t></w:r></w:p>' for t, f, b, i in paragraphs)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+        z.writestr("_rels/.rels", f'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="{rels}"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+        z.writestr("word/document.xml", f'<?xml version="1.0" encoding="UTF-8"?><w:document {w}><w:body>{body}</w:body></w:document>')
+
+
+def tables(pdf):
+    """Các khối bảng mã chữ ghi sai số dòng hoặc quá dài: [(số ghi, số thật)]."""
+    from pypdf import PdfReader
+    wrong, fonts = [], {}
+    for page in PdfReader(str(pdf)).pages:
+        for name, f in (page["/Resources"].get("/Font") or {}).items():
+            fonts[(name, f.get_object().get("/BaseFont"))] = f.get_object()
+    for f in fonts.values():
+        if "/ToUnicode" in f:
+            for m in re.finditer(r"(\d+) beginbfchar\s(.*?)endbfchar", f["/ToUnicode"].get_object().get_data().decode("latin-1"), re.S):
+                said, real = int(m[1]), len(re.findall(r"(?m)^\s*<", m[2]))
+                if said != real or real > 100:
+                    wrong.append((said, real))
+    return wrong, len(fonts)
+
+
+def copyable(app, out):
+    """[(tên, lý do sai hoặc None)] cho từng số chữ cái."""
+    done = []
+    for part in range(0, len(USED), len(FACES)):
+        group = [(n, "".join(LETTERS[:n]), *face) for n, face in zip(USED[part:part + len(FACES)], FACES)]
+        src = Path(out) / f"bang-ma-{part // len(FACES) + 1}.docx"
+        docx(src, [(" ".join(text[i:i + 6] for i in range(0, len(text), 6)), f, b, i) for _, text, f, b, i in group])
+        pdf = convert(app, src, out, "pdf")
+        # So từng trang, vì chữ của đoạn ngắn cũng có trong đoạn dài
+        pages = [re.sub(r"\s", "", unicodedata.normalize("NFC", "".join(p["lines"]))) for p in content.read(pdf)["pages"]]
+        pages = [x for x in pages if x] if len(pages) != len(group) else pages
+        wrong, fonts = tables(pdf)
+        for k, (n, text, f, b, i) in enumerate(group):
+            got = pages[k] if k < len(pages) else ""
+            done.append((f"{n} chữ cái, {f}{' đậm' * b}{' nghiêng' * i}", None if got == text else f"PDFium đọc thành {got[:12]!r}"))
+        done.append((f"{fonts} bảng mã trong {pdf.name} ghi đúng số dòng", "; ".join(f"ghi {a}, thật {b}" for a, b in wrong) or None))
+    return done
 
 
 def main(argv):
@@ -97,6 +159,9 @@ def main(argv):
     ok = [["Cà phê sữa đá", "12", "453.600"]] == cells
     bad += not ok
     print(f"{'ĐẠT' if ok else 'SAI'}  các cột cách nhau bằng dấu tab{'' if ok else f': {cells}'}")
+    for name, why in copyable(app, out):
+        bad += bool(why)
+        print(f"{'SAI' if why else 'ĐẠT'}  xuất PDF: {name}{f': {why}' if why else ''}")
     for pdf in argv[2:]:
         want = [x for p in content.read(pdf)["pages"] for x in map(content.flat, p["lines"]) if x]
         lost = missing(want, lines(export(app, pdf, out)))
