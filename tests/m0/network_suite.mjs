@@ -20,7 +20,7 @@ export async function runNetwork(o, t) {
   const phases = [], undone = {}, printed = {}, name = `doi-chung-${process.pid}.invalid`;
   const during = async (phase, work, allow = []) => { const from = t.now(); try { return await work(); } finally { phases.push({ name: phase, from, to: t.now(), allow }); } };
   const step = async (phase, what, work) => { try { await work(); return true; } catch (e) { (undone[phase] ??= []).push(`${what}: ${e.message}`); return false; } };
-  let saved = false, tracing = false, blocked = false, open = false, error = null, closed = [];
+  let saved = false, tracing = false, blocked = false, open = false, error = null, closed = [], online = null;
   const close = async () => { const r = await t.close(); open = false; closed.push(r); return r; };
   const start = async log => { const r = await t.start(log); open = true; return r; };
   try {
@@ -38,7 +38,7 @@ export async function runNetwork(o, t) {
     const port = await during('control', async () => {
       const local = await t.control();
       await t.request(`http://${name}/`);
-      await t.request(`http://${OUTSIDE}/connecttest.txt`);
+      online = await t.request(`http://${OUTSIDE}/connecttest.txt`);
       await t.sleep(3000);
       return local.split('/')[0];
     });
@@ -78,7 +78,7 @@ export async function runNetwork(o, t) {
     book.add('network.browser', n.status, { reason: n.reason, actual: n.events && { events: n.events, outside: n.outside?.length, names: Object.keys(n.names || {}).length, wpad: n.wpad } });
 
     // 3. Không có mạng: chặn mọi chương trình của ứng dụng ở tường lửa, rồi tạo, lưu, mở lại đủ bốn loại
-    const refused = t.block('-On');
+    const refused = t.block('-On'), from = t.now();
     blocked = !refused;
     const opened = await start('netlog-chan.json').then(r => r, e => ({ problem: e.message }));
     book.add('network.offline.start', opened.problem ? 'FAIL' : refused ? 'BLOCKED' : 'PASS', { reason: opened.problem || refused || undefined, actual: opened.seconds && +opened.seconds.toFixed(1) });
@@ -100,6 +100,8 @@ export async function runNetwork(o, t) {
       } catch (e) { book.add(id, 'FAIL', { reason: e.message, artifacts: [`khong-mang-${kind}.png`] }); }
     }
     await close();
+    // Chromium chỉ dò thiết bị trong mạng nội bộ khi tường lửa đã có quy tắc cho ứng dụng, nên phải xem riêng lúc này
+    phases.push({ name: 'blocked', from, to: t.now(), allow: [] });
   } catch (e) { error = e; }
   finally {
     if (open) await close().catch(() => {});
@@ -120,9 +122,11 @@ export async function runNetwork(o, t) {
       // Chromium hỏi tên máy qua dịch vụ của Windows, hoặc tự gửi gói tới máy chủ DNS (cổng 53). Cả hai đều phải thấy được
       const sent = c ? Object.entries(c.sent) : [], raw = sent.filter(([k]) => /:53$/.test(k)), data = sent.filter(([k]) => !/:53$/.test(k));
       const named = !!c && (Object.keys(c.names).includes(OUTSIDE) || raw.length > 0), seen = heard && data.length > 0 && named;
+      const last = of('blocked'), lan = last ? Object.keys(last.sent).filter(k => / udp (224\.|239\.|ff\d\d:)/i.test(k)) : [];
       const add = (id, status, detail) => { if (!book.has(id)) book.add(id, status, detail); };
       add('network.trace', heard ? 'PASS' : 'BLOCKED', { reason: heard ? undefined : why || `chỉ thấy: ${c?.controls.join(', ') || 'không gì cả'}`, actual: found && { events: found.events, processes: found.processes } });
-      add('network.outside', seen ? 'PASS' : 'BLOCKED', { reason: seen ? undefined : why || `không thấy yêu cầu đã cố ý gửi ra ngoài. Dữ liệu: ${data.map(([k]) => k).join(', ') || 'không'}. Hỏi tên: ${named ? 'có' : 'không'}`, actual: sent.slice(0, 4).map(([k, v]) => `${k}: ${v} byte`) });
+      add('network.outside', seen ? 'PASS' : 'BLOCKED', { reason: seen ? undefined : why || `${online === false ? 'máy thử không có mạng' : 'không thấy yêu cầu đã cố ý gửi ra ngoài'}. Dữ liệu: ${data.map(([k]) => k).join(', ') || 'không'}. Hỏi tên: ${named ? 'có' : 'không'}`, actual: sent.slice(0, 4).map(([k, v]) => `${k}: ${v} byte`) });
+      add('network.lan', !heard || !last ? 'BLOCKED' : lan.length ? 'FAIL' : 'PASS', { reason: !heard || !last ? why || 'chưa đo được lúc đang chặn' : lan.length ? lan.join('; ') : undefined });
       for (const key of ['new.start', 'new.tour', 'new.work', 'new.idle', 'old.start']) {
         const p = of(key), id = `network.${key}`;
         if (!heard || !p) { add(id, 'BLOCKED', { reason: why || (heard ? 'giai đoạn này chưa chạy' : 'nguồn đo không thấy yêu cầu đối chứng') }); continue; }

@@ -127,6 +127,7 @@ def plan(suite, profile, only=(), method=None):
         add("network.browser", "nhật ký của Chromium ở lượt hồ sơ cũ cũng không có gì ra ngoài")
         for kind in KINDS:
             add(f"network.print.{kind}", f"in {kind} ra PDF bằng máy in có sẵn của Windows", need="must" if profile == "qualification" else "if-present", kind=kind)
+        add("network.lan", "không dò thiết bị trong mạng nội bộ, kể cả khi tường lửa có quy tắc cho ứng dụng")
         add("network.block", "chặn mạng của ứng dụng có tác dụng")
         add("network.offline.start", "không có mạng: ứng dụng mở bình thường")
         for kind in KINDS:

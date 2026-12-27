@@ -70,6 +70,14 @@ test('gói hỏi tên gửi thẳng tới máy chủ DNS ở giai đoạn phải
   assert.equal(r.code, 1);
 });
 
+test('dò thiết bị trong mạng nội bộ khi tường lửa có quy tắc cho ứng dụng: không đạt', async () => {
+  const r = await go({ events: (name, t, at, asked, row) => name === 'control' ? [row(t, 'tcp-noi', '127.0.0.1', 5000), row(t, 'dns', asked), row(t, 'dns', OUTSIDE), row(t, 'tcp-gui', '2.3.4.5', 80, 99)] : name === 'blocked' ? [row(t, 'udp-gui', '224.0.0.251', 5353, 40), row(t, 'udp-gui', '168.63.129.16', 53, 41)] : [] });
+  assert.equal(r.of('lan').status, 'FAIL');
+  assert.match(r.of('lan').reason, /224\.0\.0\.251/);
+  assert.doesNotMatch(r.of('lan').reason, /168\./);
+  assert.equal((await go()).of('lan').status, 'PASS');
+});
+
 test('nguồn đo không thấy đối chứng: không giai đoạn nào được coi là yên', async () => {
   const r = await go({ events: () => [] });
   assert.equal(r.code, 3);

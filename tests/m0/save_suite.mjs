@@ -8,6 +8,9 @@ import { answer } from './app_suite.mjs';
 import { Book } from './book.mjs';
 
 const KINDS = ['docx', 'xlsx', 'pptx', 'pdf'];
+// Chữ thêm vào để bản mới lớn hơn bản cũ. Vừa phải thôi: ô bảng tính và khung chữ dàn lại sau từng chữ, chèn một lèo 6.000 chữ mất 30 giây
+const MORE = { docx: 20000, xlsx: 600, pptx: 300, pdf: 1000 };
+export const filling = kind => ' ' + crypto.randomBytes(MORE[kind]).toString('base64').replace(/[^A-Za-z0-9]/g, 'x').slice(0, MORE[kind]).replace(/.{8}/g, '$& ').trim();
 const hash = file => { try { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); } catch { return ''; } };
 
 // Lỗi của một lượt, chuỗi rỗng khi đúng. disk: old, new, broken, missing; said: saved, unsaved; must: kết cục bắt buộc
@@ -51,7 +54,7 @@ export async function runSave(o, t) {
         await ready(file, n);
         const m = mark(), before = hash(file);
         marks.push(m);
-        await doc.type(m + (big ? crypto.randomBytes(21000).toString('base64').replace(/[^A-Za-z0-9]/g, 'x') : ''));
+        await doc.type(m + (big ? filling(kind) : ''));
         await arm(file, n);
         await doc.save();
         const s = await doc.settled();

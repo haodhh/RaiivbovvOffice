@@ -160,7 +160,7 @@ export function realTools(o) {
       await new Promise(ok => server.listen(0, '127.0.0.1', ok));
       const address = `127.0.0.1:${server.address().port}/doi-chung`;
       const page = await Page.open((await targets()).find(t => t.type === 'page').id, true);
-      await page.eval(`fetch('http://${address}', { mode: 'no-cors' }).then(() => 1, () => 0)`).catch(() => 0);
+      await page.eval(`await fetch('http://${address}', { mode: 'no-cors' }).then(() => 1, () => 0)`).catch(() => 0);
       for (let i = 0; !seen && i < 50; i++) await sleep(100);
       page.close();
       server.close();
@@ -274,7 +274,10 @@ export function realTools(o) {
     // Gửi một yêu cầu từ trang của chính ứng dụng. Trả về true khi nó tới nơi.
     async request(url) {
       const home = await homePage();
-      try { return await home.eval(`fetch(${JSON.stringify(url)}, { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false)`); } finally { home.close(); }
+      // Phải có await trong biểu thức: không có thì CDP trả về lời hứa còn dở, và lúc nào cũng thành "đi được"
+      const went = await home.eval(`await fetch(${JSON.stringify(url)}, { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false)`).finally(() => home.close());
+      if (typeof went !== 'boolean') throw new Error('không biết yêu cầu có đi được không');
+      return went;
     },
     settle: () => sleep(Math.max(0, 90000 - (Date.now() - opened))),  // bộ cập nhật của Chromium gọi lần hai sau đúng một phút
     async close() {
