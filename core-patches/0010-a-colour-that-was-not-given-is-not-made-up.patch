@@ -1,0 +1,43 @@
+diff --git a/OOXML/Common/SimpleTypes_Shared.cpp b/OOXML/Common/SimpleTypes_Shared.cpp
+index b423884..1b44543 100644
+--- a/OOXML/Common/SimpleTypes_Shared.cpp
++++ b/OOXML/Common/SimpleTypes_Shared.cpp
+@@ -940,6 +940,8 @@ namespace SimpleTypes
+ 
+ 	CColorType::CColorType()
+ 	{
++		// Unset, this was whatever the memory held, and it went into the file: 010000 one time, 000000 the next
++		m_eValue = colortypeNone;
+ 		SetRGB();
+ 
+ 		std::wstringstream sstream;
+diff --git a/OOXML/Common/SimpleTypes_Shared.h b/OOXML/Common/SimpleTypes_Shared.h
+index 02afc01..9029935 100644
+--- a/OOXML/Common/SimpleTypes_Shared.h
++++ b/OOXML/Common/SimpleTypes_Shared.h
+@@ -408,9 +408,9 @@ namespace SimpleTypes
+ 
+ 		std::wstring m_sValue;
+ 
+-		unsigned char m_unR;
+-		unsigned char m_unG;
+-		unsigned char m_unB;
++		unsigned char m_unR = 0;
++		unsigned char m_unG = 0;
++		unsigned char m_unB = 0;
+ 	};
+ 
+ 	//--------------------------------------------------------------------------------
+diff --git a/OOXML/DocxFormat/Logic/Vml.h b/OOXML/DocxFormat/Logic/Vml.h
+index 4e33853..ebbe562 100644
+--- a/OOXML/DocxFormat/Logic/Vml.h
++++ b/OOXML/DocxFormat/Logic/Vml.h
+@@ -995,7 +995,7 @@ namespace OOX
+ 			nullable<SimpleTypes::CColorType>						m_oFillColor;
+ 			SimpleTypes::CDecimalNumber								m_oSpIdMax;
+ 			SimpleTypes::CTrueFalse									m_oStroke = SimpleTypes::booleanTrue;
+-			SimpleTypes::CColorType									m_oStrokeColor;
++			SimpleTypes::CColorType									m_oStrokeColor = SimpleTypes::colortypeBlack;	// not written unless it was read
+ 			nullable<SimpleTypes::Vml::CCssStyle>					m_oStyle;
+ 
+ 			nullable<OOX::Vml::CFill>								m_oVmlFill;

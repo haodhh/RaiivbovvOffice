@@ -1,6 +1,6 @@
 {
   "core_commit": "75391c1a78c9b79852710c44f6fbbd6d69fd816f",
-  "tree": "516ee7ee163ad920cc3201fc29ba7e6db128dd3f",
+  "tree": "e325dc4d6e03c64c40e3faf08813ce2349ca0284",
   "patches": [
     {
       "file": "0001-text-from-pdf-keeps-columns-and-spaces.patch",
@@ -101,6 +101,18 @@
       "wasm": true,
       "why": "DOCX có đối tượng liên kết tới \\\\máy\\thư-mục vẫn làm Windows gửi tên đăng nhập và mã băm mật khẩu: bộ dò loại tệp mở tệp OLE bằng hai thư viện riêng, không qua lớp mở tệp chung đã được chặn ở bản vá 0007. Chặn ở đúng hai chỗ mà hai thư viện đó mở tệp.",
       "test": "tests/m0/untrusted.mjs"
+    },
+    {
+      "file": "0010-a-colour-that-was-not-given-is-not-made-up.patch",
+      "sha256": "cbb06557f60007040d049e62d3f170d8b8f3880f5491c9badf28f3ca7472f38f",
+      "paths": [
+        "OOXML/Common/SimpleTypes_Shared.cpp",
+        "OOXML/Common/SimpleTypes_Shared.h",
+        "OOXML/DocxFormat/Logic/Vml.h"
+      ],
+      "wasm": false,
+      "why": "Mỗi lần lưu DOCX, bộ ghi thêm màu nét mặc định cho hình cũ dù tài liệu không có, và lấy màu đó từ vùng nhớ chưa đặt giá trị: lần này 000000, lần khác 010000. Tệp của người dùng vì thế bị thêm một giá trị ngẫu nhiên. Kiểu màu nằm trong lõi.",
+      "test": "tests/m0/save_faults.mjs"
     }
   ]
 }
