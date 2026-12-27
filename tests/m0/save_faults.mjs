@@ -2,6 +2,9 @@
 // Lưu khi có sự cố, trên ứng dụng thật: lệnh ghi thất bại giữa chừng, bộ chuyển bị tắt, thư mục không cho tạo tệp, ổ đầy, ổ bị
 // rút, tắt ngang. Phần ổ đĩa cần quyền quản trị. Chỉ đụng tới bản sao trong thư mục kết quả.
 //   node tests/m0/save_faults.mjs <thư mục cài> <thư mục tệp mẫu> <thư mục kết quả> [--profile smoke|qualification] [--package <zip|exe>] [--hidden]
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { backToPdfText, closeFile, positions, realTools, run } from './app_tools.mjs';
 import { Page, targets } from './cdp.mjs';
 import { Desk } from './desk.mjs';
@@ -21,7 +24,16 @@ process.exitCode = await runSave(o, {
   faults: async () => { faults = await Desk.script('faults.ps1', ['-Folder', o.app]); },
   fault: command => faults.ask(command, 60000),
   endFaults: () => faults?.end(),
-  deny: (folder, on) => run('icacls', on ? [folder, '/deny', `${user}:(WD,AD)`] : [folder, '/remove:d', user], { ms: 30000 }),
+  temp: os.tmpdir(),
+  room: volume => { const s = fs.statfsSync(volume); return s.bavail * s.bsize; },
+  // Cấm hoặc cho lại việc tạo tệp. Cấm thì trả về lý do nếu chưa cấm được thật: phải tự tạo thử một tệp và bị từ chối
+  deny: (folder, on) => {
+    const r = run('icacls', on ? [folder, '/deny', `${user}:(WD,AD)`] : [folder, '/remove:d', user], { ms: 30000 }), probe = path.join(folder, 'thu-quyen.tmp');
+    if (r.status) { if (on) return `icacls trả về ${r.status}: ${(r.out + r.err).trim().slice(0, 160)}`; throw new Error(`không trả lại được quyền của ${folder}`); }
+    if (!on) return '';
+    try { fs.writeFileSync(probe, 'x'); fs.rmSync(probe, { force: true }); return 'đã cấm mà vẫn tạo được tệp trong thư mục'; }
+    catch (e) { return ['EPERM', 'EACCES'].includes(e.code) ? '' : `thử tạo tệp thì gặp lỗi khác: ${e.code}`; }
+  },
   gone: async () => { for (let i = 0; await targets().then(() => true, () => false); i++) { if (i > 50) throw new Error('ứng dụng còn chạy sau khi tắt ngang'); await sleep(100); } await sleep(300); t.leave(); },
   async edit(file, kind) {
     const { id, state } = await t.open(file);

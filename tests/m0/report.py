@@ -118,8 +118,10 @@ def plan(suite, profile, only=(), method=None):
             for kind in KINDS:
                 # Ổ đĩa thử cần quyền quản trị, nên chỉ hồ sơ nghiệm thu mới bắt buộc
                 add(f"save.{fault}.{kind}", f"{what}, {kind}, {times} lượt: còn trọn bản cũ hoặc bản mới, ứng dụng nói đúng", need="if-present" if rare and profile != "qualification" else "must", kind=kind, fault=fault, total=times)
-        add("save.closing", "lưu hỏng khi đang đóng: tài liệu ở lại và còn báo chưa lưu")
+        for kind in KINDS:
+            add(f"save.closing.{kind}", f"lưu hỏng khi đang đóng, {kind}, 3 lượt: tài liệu ở lại, còn báo chưa lưu, hết sự cố thì lưu được", kind=kind, total=3)
         add("save.changed", "tệp bị nơi khác sửa trong lúc ổ vắng mặt: báo trước, giữ cả hai bản", need="must" if profile == "qualification" else "if-present")
+        add("save.temporary", "không để lại tệp tạm nào trong thư mục tạm của Windows")
         add("save.close", "đóng bằng nút X, không sót tiến trình")
         return out
 

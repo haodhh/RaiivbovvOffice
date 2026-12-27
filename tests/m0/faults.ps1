@@ -6,11 +6,15 @@ Gây sự cố có kiểm soát lúc ứng dụng đang lưu, chỉ trên tệp 
 .DESCRIPTION
 Đọc từng lệnh JSON trên một dòng, trả lời một dòng JSON.
     {"do":"hold","file":"...","lock":"read"}    giữ tệp, không cho đổi tên; lock khóa thêm 64 byte ở giữa để lệnh ghi thất bại,
-                                                "all" không cho cả đọc lẫn ghi, "read" vẫn cho đọc
+                                                "all" không cho cả đọc lẫn ghi, "read" vẫn cho đọc. Báo lỗi nếu tệp vẫn đổi tên
+                                                hoặc ghi được: khi đó không có sự cố nào cả
     {"do":"free"}                                nhả mọi tệp đang giữ
-    {"do":"converter","ms":8000}                tắt bộ chuyển x2t ngay khi nó chạy, trong ngần ấy mili giây
+    {"do":"converter","ms":8000,"after":20}     tắt bộ chuyển x2t khi nó đã chạy được 20 mili giây; chờ nó trong 8000 mili giây
     {"do":"crash","ms":120}                     tắt ngang mọi tiến trình của ứng dụng sau ngần ấy mili giây, như mất điện
-    {"do":"wait"}                                chờ lệnh converter hoặc crash xong, trả về số tiến trình đã tắt
+    {"do":"crash","when":"temp","file":"..."}   như trên, vào đúng lúc tệp tạm vừa hiện ra cạnh tài liệu: bản mới chưa vào chỗ
+    {"do":"crash","when":"swap","file":"..."}   vào đúng lúc tệp tạm vừa biến mất: bản mới vừa vào chỗ
+    {"do":"wait"}                                chờ lệnh converter hoặc crash xong: killed là số tiến trình đã thật sự bị tắt, at là lúc
+                                                tắt tính bằng mili giây (từ khi bộ chuyển chạy, hoặc từ khi ra lệnh), seen là đã thấy điều đang chờ
     {"do":"disk","image":"...","mount":"...","mb":24}    tạo và gắn một ổ đĩa ảo vào thư mục mount (cần quyền quản trị)
     {"do":"detach","image":"..."}               rút ổ đó ra ngay
     {"do":"attach","image":"..."}               cắm lại
@@ -25,6 +29,13 @@ using System.Threading;
 public static class Fault {
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct Overlapped { public IntPtr a, b; public uint low, high; public IntPtr e; }
     [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] static extern bool LockFileEx(IntPtr file, uint flags, uint reserved, uint low, uint high, ref Overlapped at);
+    // Tệp đang giữ mà vẫn đổi tên hay ghi đè được thì lượt thử này không có sự cố nào
+    public static string Slack(string path) {
+        try { System.IO.File.Move(path, path + ".thu"); System.IO.File.Move(path + ".thu", path); return "vẫn đổi tên được tệp đang giữ"; } catch (System.IO.IOException) { } catch (UnauthorizedAccessException) { }
+        try { using (var f = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete)) {
+            f.Position = f.Length / 2; int b; try { b = f.ReadByte(); } catch (System.IO.IOException) { b = 0; } f.Position = f.Length / 2; f.WriteByte((byte)b); f.Flush(true); return "vẫn ghi được vào đoạn đang khóa"; } } catch (System.IO.IOException) { } catch (UnauthorizedAccessException) { }
+        return "";
+    }
     public static bool Lock(System.IO.FileStream f, bool all) { var at = new Overlapped { low = (uint)(f.Length / 2) }; return LockFileEx(f.SafeFileHandle.DangerousGetHandle(), all ? 3u : 1u, 0, 64, 0, ref at); }
     // Rút và cắm ổ đĩa thử thẳng qua Windows: diskpart có lần làm xong việc rồi mới tự hỏng, và mỗi lần gọi mất cả giây
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct DiskType { public uint device; public Guid vendor; }
@@ -40,21 +51,42 @@ public static class Fault {
         CloseHandle(disk);
         return error;
     }
-    static Thread worker; static int killed;
+    static Thread worker; static int killed; static double at; static bool seen;
+    public static double At { get { return Math.Round(at, 1); } } public static bool Seen { get { return seen; } }
     static bool Ours(Process p, string root) { try { return p.MainModule.FileName.StartsWith(root, StringComparison.OrdinalIgnoreCase); } catch { return false; } }
-    public static void Converter(string root, int ms) {
-        killed = 0;
-        worker = new Thread(() => { var w = Stopwatch.StartNew(); while (killed == 0 && w.ElapsedMilliseconds < ms) { foreach (var p in Process.GetProcessesByName("x2t")) if (Ours(p, root)) { try { p.Kill(); killed++; } catch { } } Thread.Sleep(1); } });
+    // Tiến trình tự xong trước khi bị tắt thì không phải là sự cố, dù lệnh tắt không báo lỗi
+    static bool Stop(Process p) { try { if (p.HasExited) return false; p.Kill(); p.WaitForExit(3000); return p.HasExited && p.ExitCode != 0; } catch { return false; } }
+    public static void Converter(string root, int ms, int after) {
+        killed = 0; at = 0; seen = false;
+        worker = new Thread(() => {
+            var w = Stopwatch.StartNew(); var tried = new System.Collections.Generic.HashSet<int>();
+            while (killed == 0 && w.ElapsedMilliseconds < ms) {
+                foreach (var p in Process.GetProcessesByName("x2t")) if (!tried.Contains(p.Id) && Ours(p, root)) {
+                    tried.Add(p.Id); seen = true; DateTime begun; try { begun = p.StartTime; } catch { continue; }
+                    while ((DateTime.Now - begun).TotalMilliseconds < after) { try { if (p.HasExited) break; } catch { break; } Thread.Sleep(1); }
+                    var age = (DateTime.Now - begun).TotalMilliseconds; if (Stop(p)) { killed++; at = age; }
+                }
+                Thread.Sleep(1);
+            }
+        });
         worker.Priority = ThreadPriority.Highest; worker.Start();
     }
-    public static void Crash(string root, int ms) {
-        killed = 0;
+    public static void Crash(string root, int ms, string when, string file) {
+        killed = 0; at = 0; seen = false;
         worker = new Thread(() => {
             var all = new System.Collections.Generic.List<Process>();
             foreach (var name in new[] { "editors", "editors_helper", "DesktopEditors" }) foreach (var p in Process.GetProcessesByName(name)) if (Ours(p, root)) all.Add(p);
-            var w = Stopwatch.StartNew(); while (w.ElapsedMilliseconds < ms) Thread.Sleep(1);
-            foreach (var p in Process.GetProcessesByName("x2t")) if (Ours(p, root)) all.Add(p);
-            foreach (var p in all) { try { p.Kill(); killed++; } catch { } }
+            var w = Stopwatch.StartNew();
+            if (string.IsNullOrEmpty(when)) { while (w.ElapsedMilliseconds < ms) Thread.Sleep(1); seen = true; }
+            else {
+                var folder = System.IO.Path.GetDirectoryName(file); Func<bool> temp = () => System.IO.Directory.GetFiles(folder, "~rbv*.tmp").Length > 0;
+                while (w.ElapsedMilliseconds < 15000 && !temp()) { }
+                seen = w.ElapsedMilliseconds < 15000;
+                if (when == "swap") while (w.ElapsedMilliseconds < 15000 && temp()) { }
+            }
+            at = w.Elapsed.TotalMilliseconds;
+            foreach (var p in all) if (Stop(p)) killed++;
+            foreach (var p in Process.GetProcessesByName("x2t")) if (Ours(p, root)) Stop(p);
         });
         worker.Priority = ThreadPriority.Highest; worker.Start();
     }
@@ -80,11 +112,11 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         $c = $line | ConvertFrom-Json
         $answer = @{ ok = $true }
         switch ($c.do) {
-            'hold' { $f = [IO.File]::Open($c.file, 'Open', 'Read', 'ReadWrite'); [void]$held.Add($f); if ($c.lock -and -not [Fault]::Lock($f, $c.lock -eq 'all')) { throw 'không khóa được đoạn giữa tệp' } }
+            'hold' { $f = [IO.File]::Open($c.file, 'Open', 'Read', 'ReadWrite'); [void]$held.Add($f); if ($c.lock -and -not [Fault]::Lock($f, $c.lock -eq 'all')) { throw 'không khóa được đoạn giữa tệp' }; if ($why = [Fault]::Slack($c.file)) { throw $why } }
             'free' { foreach ($f in $held) { $f.Dispose() }; $held.Clear() }
-            'converter' { [Fault]::Converter($root, [int]$c.ms) }
-            'crash' { [Fault]::Crash($root, [int]$c.ms) }
-            'wait' { $answer = @{ killed = [Fault]::Wait() } }
+            'converter' { [Fault]::Converter($root, [int]$c.ms, [int]$c.after) }
+            'crash' { [Fault]::Crash($root, [int]$c.ms, [string]$c.when, [string]$c.file) }
+            'wait' { $n = [Fault]::Wait(); $answer = @{ killed = $n; at = [Fault]::At; seen = [Fault]::Seen } }
             'disk' { [void](New-Item -ItemType Directory -Force $c.mount); Invoke-Disk "create vdisk file=`"$($c.image)`" maximum=$([int]$c.mb) type=fixed", "select vdisk file=`"$($c.image)`"", 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', "assign mount=`"$($c.mount)`"" }
             'detach' { if ($e = [Fault]::Plug($c.image, $false)) { throw "không rút được ổ đĩa thử, lỗi $e" } }
             'attach' { if ($e = [Fault]::Plug($c.image, $true)) { throw "không cắm được ổ đĩa thử, lỗi $e" } }
