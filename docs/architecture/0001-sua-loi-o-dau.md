@@ -6,7 +6,7 @@ Ngày 27/12/2026. Tình trạng: đang áp dụng.
 
 RaiivbovvOffice không giữ mã của Euro-Office trong kho này. Mỗi lần dựng lấy mã gốc đúng commit đã ghim rồi áp phần khác biệt lên.
 Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một giờ, còn gói dựng sẵn thì tải vài phút. Trước nay công cụ cấm sửa
-`core` hoàn toàn. Trong những lỗi đã gặp, hai lỗi chỉ sửa được trong `core`.
+`core` hoàn toàn. Trong những lỗi đã gặp, ba lỗi chỉ sửa được trong `core`.
 
 | Lỗi | Sửa ở đâu |
 |---|---|
@@ -19,8 +19,11 @@ Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một
 | Bản dịch thiếu và sai | `i18n/`, ghép vào lúc dựng bằng `tools/brand/translations.py` |
 | Mẫu trống trỏ tới phần không có trong tệp | `brand/files/document-templates` |
 | Đổi XLSX chưa có giá trị tính sẵn sang ODS thì ô công thức không có giá trị | Chưa sửa. Trong giao diện, tệp được tính lại trước khi lưu; dòng lệnh sẽ tính lại trước khi đổi |
+| Lưu bảng tính làm mất hàng tiêu đề lặp khi in, trang ẩn sâu, dòng mới của mảng động; số trong biểu đồ bị cũ | `patches/sdkjs` |
+| Trình chiếu có SmartArt thiếu dữ liệu trình bày không mở được | `patches/sdkjs` |
 | **Xuất PDF sang TXT mất cột của bảng và mất dấu cách** | **Chỉ có thể ở `core`** (`TxtFile/Source/TxtRenderer.cpp`) |
 | **Chữ trong PDF xuất ra không tìm và không sao chép được trong Chrome** | **Chỉ có thể ở `core`** (`PdfFile/SrcWriter/FontCidTT.cpp`) |
+| **Sửa rồi lưu PDF có bảng tra hỏng thì mất nội dung cũ** | **Chỉ có thể ở `core`** (`PdfFile/PdfEditor.cpp`) |
 
 ## Quyết định
 

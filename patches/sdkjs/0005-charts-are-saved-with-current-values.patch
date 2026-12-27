@@ -1,0 +1,18 @@
+diff --git a/cell/api.js b/cell/api.js
+index 2ea1109..acaff77 100644
+--- a/cell/api.js
++++ b/cell/api.js
+@@ -7182,6 +7182,13 @@ var editor;
+   spreadsheet_api.prototype.asc_nativeGetFileData = function() {
+ 	  //calc to fix case where file has formulas with no cache values and no changes
+ 	  this.wbModel.dependencyFormulas.calcTree();
++	  // A chart keeps the values it drew last. They are not part of the changes that saving starts from,
++	  // so take them from the cells again
++	  this.wbModel.handleDrawings(function(oDrawing) {
++		  if (oDrawing.recalculateReferences) {
++			  oDrawing.recalculateReferences();
++		  }
++	  });
+ 	  if (this.isOpenOOXInBrowser && this["asc_isSupportFeature"]("ooxml")) {
+ 		  let res;
+ 		  this.saveLogicDocumentToZip(undefined, undefined, function(data) {

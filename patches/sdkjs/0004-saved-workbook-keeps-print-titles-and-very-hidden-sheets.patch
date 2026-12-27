@@ -1,0 +1,47 @@
+diff --git a/cell/model/Serialize.js b/cell/model/Serialize.js
+index 33ae872..88ecfdc 100644
+--- a/cell/model/Serialize.js
++++ b/cell/model/Serialize.js
+@@ -5832,7 +5832,7 @@
+                 this.memory.WriteByte(c_oSerWorksheetPropTypes.State);
+                 this.memory.WriteByte(c_oSerPropLenType.Byte);
+                 if(true == ws.bHidden)
+-                    this.memory.WriteByte(EVisibleType.visibleHidden);
++                    this.memory.WriteByte(ws.bVeryHidden ? EVisibleType.visibleVeryHidden : EVisibleType.visibleHidden);
+                 else
+                     this.memory.WriteByte(EVisibleType.visibleVisible);
+             }
+@@ -12023,7 +12023,7 @@
+                 switch(this.stream.GetUChar())
+                 {
+                     case EVisibleType.visibleHidden: oWorksheet.bHidden = true;break;
+-                    case EVisibleType.visibleVeryHidden: oWorksheet.bHidden = true;break;
++                    case EVisibleType.visibleVeryHidden: oWorksheet.bHidden = true; oWorksheet.bVeryHidden = true;break;
+                     case EVisibleType.visibleVisible: oWorksheet.bHidden = false;break;
+                 }
+             }
+@@ -15696,7 +15696,8 @@
+                         tempMap[defNameList[i].LocalSheetId] = 1;
+                     }
+                     //на запись добавляем к области печати префикс
+-                    if(printAreaDefName === defNameList[i].Name && null != defNameList[i].LocalSheetId && true === defNameList[i].isXLNM) {
++                    // Rows and columns to repeat need it too: without it Excel and WPS see an ordinary name and print no titles
++                    if((printAreaDefName === defNameList[i].Name || "Print_Titles" === defNameList[i].Name) && null != defNameList[i].LocalSheetId && true === defNameList[i].isXLNM) {
+                         defNameList[i].Name = prefix + defNameList[i].Name;
+                     }
+                 }
+diff --git a/cell/model/Workbook.js b/cell/model/Workbook.js
+index fb17714..d9562c8 100644
+--- a/cell/model/Workbook.js
++++ b/cell/model/Workbook.js
+@@ -8067,6 +8067,10 @@
+ 	Worksheet.prototype.setHidden = function (hidden) {
+ 		var bOldHidden = this.bHidden, wb = this.workbook, wsActive = wb.getActiveWs(), oVisibleWs = null;
+ 		this.bHidden = hidden;
++		// Only a sheet that the file itself hides this way stays "very hidden"
++		if (hidden && !bOldHidden) {
++			this.bVeryHidden = false;
++		}
+ 		if (bOldHidden != hidden) {
+ 			if (true == this.bHidden && this.getIndex() == wsActive.getIndex()) {
+ 				oVisibleWs = wb.findSheetNoHidden(this.getIndex());

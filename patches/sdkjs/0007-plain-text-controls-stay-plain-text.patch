@@ -1,0 +1,38 @@
+diff --git a/word/Editor/StructuredDocumentTags/SdtBase.js b/word/Editor/StructuredDocumentTags/SdtBase.js
+index 1200173..5493332 100644
+--- a/word/Editor/StructuredDocumentTags/SdtBase.js
++++ b/word/Editor/StructuredDocumentTags/SdtBase.js
+@@ -146,10 +146,29 @@ CSdtBase.prototype.SetContentControlText = function(isText)
+  */
+ CSdtBase.prototype.IsContentControlText = function()
+ {
+-	// Временно отключаем запись этого флага, т.к. мы пока его не обрабатываем в редакторе вообще
+-	// и можем создать некорректный файл для других редакторов. См. баг #51589
+-	return false;
+-	return this.Pr.Text;
++	// The editor doesn't restrict what goes into such a control, and other editors reject a plain text control that holds
++	// anything but text (bug #51589). So the flag is saved only while the content still is plain text
++	if (!this.Pr.Text)
++		return false;
++
++	let arrContent = this.Content;
++	if (!Array.isArray(arrContent))
++	{
++		// Block-level control: a single paragraph
++		arrContent = arrContent.Content;
++		if (1 !== arrContent.length || !arrContent[0].IsParagraph())
++			return false;
++
++		arrContent = arrContent[0].Content;
++	}
++
++	return arrContent.every(function(oElement)
++	{
++		return (para_Run === oElement.Type && oElement.Content.every(function(oItem)
++		{
++			return (para_Text === oItem.Type || para_Space === oItem.Type || para_Tab === oItem.Type || para_NewLine === oItem.Type || para_End === oItem.Type);
++		}));
++	});
+ };
+ /**
+  * Выставляем параметр, что данный контрол специальный для вставки формул

@@ -1,0 +1,24 @@
+diff --git a/common/SmartArts/SmartArtTree.js b/common/SmartArts/SmartArtTree.js
+index d7c9f34..41be6d0 100644
+--- a/common/SmartArts/SmartArtTree.js
++++ b/common/SmartArts/SmartArtTree.js
+@@ -856,7 +856,7 @@
+ 					ptLst.addToLst(ptLst.list.length, node.point);
+ 				}
+ 				let cxn;
+-				if (cxnMap[parentModelId][childModelId]) {
++				if (cxnMap[parentModelId] && cxnMap[parentModelId][childModelId]) {
+ 					cxn = cxnMap[parentModelId][childModelId];
+ 					delete cxnMap[parentModelId][childModelId];
+ 					if (cxn.srcOrd !== parentIndex) {
+@@ -901,7 +901,9 @@
+ 	SmartArtAlgorithm.prototype.checkPresOfCxn = function(presOfNode, contentNodeId, cxnMap, cxnLst) {
+ 		const presPoint = presOfNode.presPoint;
+ 		const modelId = presPoint.getModelId();
+-		if (cxnMap[contentNodeId][modelId]) {
++		// Files not written by Office may lack the presentation points: add what is missing
++		// instead of failing to open the whole document
++		if (cxnMap[contentNodeId] && cxnMap[contentNodeId][modelId]) {
+ 			delete cxnMap[contentNodeId][modelId];
+ 		} else {
+ 			const newCxn = new AscFormat.Cxn();

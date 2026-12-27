@@ -36,5 +36,12 @@ The modifications made by the @name@ contributors, with their dates:
             A save that fails leaves the document as it was, and the app says so.
 2026-12-27  The Vietnamese and Czech translations are complete, and many Vietnamese terms are
             corrected.
+2026-12-27  The embedded browser doesn't look for Cast devices on the local network.
+2026-12-27  Saved workbooks keep the rows repeated on every printed page, sheets that the file marks
+            as very hidden, and all cells of a dynamic array that got longer. Their charts are
+            saved with the current values.
+2026-12-27  A plain text content control stays one when the document is saved.
+2026-12-27  A presentation whose SmartArt lacks presentation data opens.
+2026-12-27  Editing a PDF with a damaged cross-reference table keeps the content that wasn't edited.
 
 Full history: @repo@/commits

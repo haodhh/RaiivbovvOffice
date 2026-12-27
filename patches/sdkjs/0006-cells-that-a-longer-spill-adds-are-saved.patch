@@ -1,0 +1,14 @@
+diff --git a/cell/model/Workbook.js b/cell/model/Workbook.js
+index fb17714..125cb34 100644
+--- a/cell/model/Workbook.js
++++ b/cell/model/Workbook.js
+@@ -15864,7 +15864,8 @@
+ 			}
+ 			let newFormulaRef = (formulaRef.isOneCell() || (caProps && caProps.vm)) ? new Asc.Range(this.nCol, this.nRow, this.nCol, this.nRow) : formulaRef;
+ 			parser.setArrayFormulaRef(newFormulaRef);
+-			this.ws.getRange3(newFormulaRef.r1, newFormulaRef.c1, newFormulaRef.r2, newFormulaRef.c2)._foreach2(function(cell){
++			// Not _foreach2: it skips cells that don't exist yet, and a result that got longer lost its last rows in the saved file
++			this.ws.getRange3(newFormulaRef.r1, newFormulaRef.c1, newFormulaRef.r2, newFormulaRef.c2)._foreach(function(cell){
+ 				cell && cell.setFormulaParsed(parser, bHistoryUndo);
+ 			});
+ 		} else {
