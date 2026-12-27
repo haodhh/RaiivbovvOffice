@@ -1,0 +1,20 @@
+# Từ thêm vào từ điển chính tả tiếng Việt, mỗi dòng một nhóm, cách nhau bằng dấu cách. Từ điển gốc (dictionaries/vi_VN) chỉ có âm tiết thuần Việt.
+# Kiểu đặt dấu "hóa, xóa, khóa, hủy, tùy" được tạo tự động từ "hoá, xoá, khoá, huỷ, tuỳ" (tools/brand/words.py), không ghi ở đây.
+# Đo lường, khoa học
+mét kilômét kilomet kilôgam kilogam gam gram miligam miligram xăngtimét centimet milimét milimet đêximét hécta hecta lít mililít mililit ampe vôn oát kilôoát kilôvôn calo kilôcalo
+lôgarit logarit lôgic logic vectơ vector nơtron nơron electron êlectron proton prôtôn axit axít ôxy oxy hiđrô hydro nitơ clo natri kali canxi magiê magie cacbon carbon bazơ enzim enzym prôtêin protein vitamin glucô glucozơ
+virut virus kháng vắcxin vắc xin vaccine gen ADN ARN môđun mođun modun êlíp elip parabol hyperbol ôm héc niutơn pascal jun entropi
+# Âm tiết hiếm mà từ điển gốc bỏ sót
+lúy luý khuỷu ngoằn ngoèo quàng quạng khúm núm xoèn xoẹt loằng ngoằng
+# Đời thường
+ôtô môtô rađiô radio tivi micrô micro karaoke karaokê taxi buýt gara ga-ra xăng dầu bưu kiốt ki-ốt sôcôla sô-cô-la bơ-gơ hamburger pizza sandwich buffet menu cocktail soda sirô ximăng bêtông zíc zắc dích dắc ban-công bancông
+xêmina xemina seminar nilông nilon nylon silicon silicone inox composite laser led LED sofa ghi-đông mô-tơ môtơ ampli album catalô catalog catalogue áp-phích poster banner
+# Văn phòng, máy tính, thương mại
+email Email e-mail website web internet Internet intranet online offline fax Fax telex wifi Wi-Fi Bluetooth USB PDF Excel Word PowerPoint Windows Google Facebook Zalo Viber Messenger YouTube TikTok
+video audio logo slogan photo photocopy phôtô phôtôcopy scan scanner file folder click font slide server máy-chủ blog forum chat link hotline username password PIN OTP QR barcode
+marketing showroom shop shopping ship shipper COD voucher coupon combo sale size style deal order feedback review rating top hot livestream event team leader manager sếp startup startups fintech logistics
+container pallet kho-bãi incoterms invoice VAT GTGT TNCN TNDN BHXH BHYT BHTN MST CMND CCCD STT SL ĐVT TNHH CP DNTN UBND HĐND HĐQT KTT GĐ PGĐ TP TT QĐ NĐ BC TB CV HĐ BB PC VNĐ VND USD EUR CZK
+# Địa danh trong nước không ghép từ âm tiết thường gặp
+Đắk Lắk Đăk Lăk Nông Kon Tum Pleiku Pờ Tó Krông Pắc Pắk Păk Búk Ea H'leo Đray Drây Sáp M'Đrắk Đồng Văn Mèo Vạc Sa Pa Sapa Mù Cang Chải Pác Bó Bắc Hà Mường La Tẻ Tuần Giáo Rịa Bà Phan Rang Xuyên Rạch
+# Séc và châu Âu
+Praha Brno Ostrava Plzeň Olomouc Liberec Pardubice Séc Slovakia Ba Lan Đức Áo Hungary Nga Ukraina Ukraine Anh Pháp Italia Ý korun koruna euro

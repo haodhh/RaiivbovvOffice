@@ -34,7 +34,7 @@ retry git fetch -q --depth 1 origin "$commit"
 git checkout -q FETCH_HEAD
 [ "$(git rev-parse HEAD)" = "$commit" ] || { echo "sai commit" >&2; exit 1; }
 if [ "${2:-}" = "--light" ]; then
-    retry git -c core.longpaths=true submodule update --init --depth 1 --jobs 4 -- desktop-apps desktop-sdk document-templates sdkjs web-apps
+    retry git -c core.longpaths=true submodule update --init --depth 1 --jobs 4 -- desktop-apps desktop-sdk dictionaries document-templates sdkjs web-apps
 else
     retry git -c core.longpaths=true submodule update --init --recursive --depth 1 --jobs 8
 fi

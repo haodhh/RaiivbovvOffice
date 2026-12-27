@@ -104,6 +104,11 @@ def check(pkg, windows, commit=None):
         f = f"converter/empty/{ours.parent.name}/{ours.name}"
         need(f in pkg.names and pkg.read(f) == ours.read_bytes(), f"{f} không phải mẫu trống của {name}")
 
+    # Trình kiểm chính tả phải biết cả hai cách đặt dấu, nếu không hóa đơn nào cũng bị gạch đỏ
+    known = set(text("dictionaries/vi_VN/vi_VN.dic").split())
+    lack = [w for w in "hóa hoá xóa xoá khóa hủy tùy ủy thủy thỏa quý toán".split() if w not in known]
+    need(not lack, f"từ điển tiếng Việt thiếu: {', '.join(lack)}")
+
     if windows:
         core, want = json.loads(text("converter/core.json") or "{}"), json.loads((ROOT / "core-patches" / "allowed.json").read_text(encoding="utf-8"))
         need(core.get("commit") == want["core_commit"], f"lõi trong gói dựng từ {str(core.get('commit'))[:12]}, cần {want['core_commit'][:12]}")

@@ -28,6 +28,7 @@ def build(folder):
         **{f"editors/web-apps/apps/{e}/main/app.js": NAME for e in C.EDITORS},
         **{f"editors/sdkjs/{e}/sdk-all.js": NAME for e in ("word", "cell", "slide")},
         "converter/templates/EN/a.docx": "x",
+        "dictionaries/vi_VN/vi_VN.dic": "12\nhóa\nhoá\nxóa\nxoá\nkhóa\nhủy\ntùy\nủy\nthủy\nthỏa\nquý\ntoán\n",
         "converter/core.json": json.dumps({"tree": CORE["tree"], "commit": CORE["core_commit"], "patches": [{"file": p["file"], "sha256": p["sha256"]} for p in CORE["patches"]]}),
     }
     for name in [*C.COMMON, *C.WINDOWS, *text, *(f"fonts/{i}.ttf" for i in range(2000))]:
@@ -81,6 +82,9 @@ class Package(unittest.TestCase):
             self.assertIn("bản vá", self.changed("converter/core.json", json.dumps({"commit": CORE["core_commit"], "tree": "0" * 40, "patches": []})))
         self.assertIn("lõi trong gói", self.changed("converter/core.json", json.dumps({"commit": "0" * 40})))
         self.assertIn("lõi trong gói", self.changed("converter/core.json"))
+
+    def test_vietnamese_dictionary_knows_both_spellings(self):
+        self.assertIn("thiếu: hóa, xóa", self.changed("dictionaries/vi_VN/vi_VN.dic", "10\nhoá\nxoá\nkhóa\nhủy\ntùy\nủy\nthủy\nthỏa\nquý\ntoán\n"))
 
     def test_upstream_names_and_templates(self):
         self.assertIn("tiêu đề", self.changed("editors/web-apps/apps/pdfeditor/main/index.html", "<title>Euro-Office</title>"))

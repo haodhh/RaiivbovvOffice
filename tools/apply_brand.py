@@ -21,8 +21,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "brand"))
 import rules as R  # noqa: E402
 import translations  # noqa: E402
+import words  # noqa: E402
 
-COMPONENTS = ("desktop-apps", "desktop-sdk", "document-templates", "sdkjs", "web-apps")
+COMPONENTS = ("desktop-apps", "desktop-sdk", "dictionaries", "document-templates", "sdkjs", "web-apps")
 TEXT = {".json", ".iss", ".less", ".txt"}
 
 
@@ -221,7 +222,8 @@ def run(root, check=False, any_commit=False, log=print):
     try:
         translations.fill(tree, log)
         translations.fill_native(tree, log)
-    except translations.Missing as e:
+        words.fill(tree, log)
+    except (translations.Missing, words.Unknown) as e:
         raise Failure(str(e))
     add_modifications(tree, expand)
     left = leftovers(tree)
