@@ -1,0 +1,37 @@
+diff --git a/OOXML/XlsxFormat/Worksheets/DataValidation.cpp b/OOXML/XlsxFormat/Worksheets/DataValidation.cpp
+index a9aa062..6f24e4b 100644
+--- a/OOXML/XlsxFormat/Worksheets/DataValidation.cpp
++++ b/OOXML/XlsxFormat/Worksheets/DataValidation.cpp
+@@ -201,28 +201,12 @@ xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\">");
+ 		}
+ 		bool CDataValidation::IsExtended()
+ 		{
++			// Excel, LibreOffice, Google Sheets and phone viewers all read a plain dataValidation, also one that looks at another sheet. This
++			// used to write every list and limit of the own sheet as an extension of Excel 2010, and the programs that don't know it dropped them.
++			// Only a list typed into the dialog can be too long: the plain form holds 255 characters and the quotes
+ 			if (m_oList.IsInit()) return false;
+ 
+-			bool result1 = true, result2 = true;
+-			if (m_oFormula1.IsInit())
+-			{
+-				if (m_oFormula1->m_sText.find(L"!") != std::wstring::npos && m_oFormula1->m_sText != L"#REF!")
+-					result1 = false;
+-
+-				//if ((m_oFormula1->m_sText.size() > 2) && (m_oFormula1->m_sText[0] == L'\"' && m_oFormula1->m_sText.back() == L'\"'))
+-				//	result1 = false;
+-			}else result1 = false;
+-
+-			if (m_oFormula2.IsInit())
+-			{
+-				if (m_oFormula2->m_sText.find(L"!") != std::wstring::npos && m_oFormula2->m_sText != L"#REF!")
+-					result2 = false;
+-
+-				//if ((m_oFormula2->m_sText.size() > 2) && (m_oFormula2->m_sText[0] == L'\"' && m_oFormula2->m_sText.back() == L'\"'))
+-				//	result2 = false;
+-			}else result2 = false;
+-
+-			return result1 || result2;
++			return (m_oFormula1.IsInit() && m_oFormula1->m_sText.size() > 257 && L'\"' == m_oFormula1->m_sText[0]);
+ 		}
+ 		XLS::BaseObjectPtr CDataValidation::toBin()
+ 		{

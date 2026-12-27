@@ -1,6 +1,6 @@
 {
   "core_commit": "75391c1a78c9b79852710c44f6fbbd6d69fd816f",
-  "tree": "f03ef3851ecb13eef1eef30a975dd28c8ccb8190",
+  "tree": "3234b0ba74ebb77f242228a82772a0b289ec5446",
   "patches": [
     {
       "file": "0001-text-from-pdf-keeps-columns-and-spaces.patch",
@@ -80,6 +80,16 @@
       "wasm": true,
       "why": "Chỉ cần mở một tệp DOCX, XLSX, PPTX, ODT hay HTML có ảnh, đối tượng hoặc phần nội dung trỏ tới \\\\máy\\thư-mục là Windows gửi tên đăng nhập và mã băm mật khẩu cho máy đó. Có rất nhiều chỗ đọc tệp, nhưng mọi chỗ đều đi qua lớp mở tệp dùng chung của lõi, nên chặn ở đó.",
       "test": "tests/m0/untrusted.mjs"
+    },
+    {
+      "file": "0008-pick-lists-are-written-where-every-program-looks.patch",
+      "sha256": "25f6a52a8cf7e7a7e45bbf9a707a3ee6f05cc66b642ee1f79c3475af52891d83",
+      "paths": [
+        "OOXML/XlsxFormat/Worksheets/DataValidation.cpp"
+      ],
+      "wasm": true,
+      "why": "Danh sách chọn và giới hạn nhập của ô được ghi ở phần mở rộng của Excel 2010, vì phép kiểm bị viết ngược. Trình bảng tính khác, Google Sheets và trình xem trên điện thoại không thấy chúng. Quyết định này nằm ở chỗ ghi tệp của lõi, trình soạn thảo không can thiệp được.",
+      "test": "tests/compat/table_ops.mjs"
     }
   ]
 }
