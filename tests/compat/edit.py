@@ -189,7 +189,7 @@ def xlsx(parts, step):
                     changes.append((cell.start, cell.stop, f'<c r="{ref}"{style(cell)}/>'))
                 continue
             kind, shown = ("b", int(value)) if isinstance(value, bool) else ("", repr(value) if isinstance(value, float) and not value.is_integer() else int(value)) if isinstance(value, (int, float)) else ("e", value) if re.fullmatch(r"#[A-Z/0!?]+", value) else ("str", value)
-            keep = "" if cell is None or key == f"{step['sheet']}!{step['cell']}" else "".join(longer(raw[k.start:k.stop].decode("utf-8"), sheet, values) for k in cell.kids if k.name == "f")
+            keep = "" if cell is None or key == f"{step['sheet']}!{step['cell']}" else "".join(raw[k.start:k.stop].decode("utf-8") for k in cell.kids if k.name == "f")
             new = f'<c r="{ref}"{style(cell)}{f" t={chr(34)}{kind}{chr(34)}" if kind else ""}{moved(cell) if keep else ""}>{keep}<v>{escape(str(shown))}</v></c>'
             if cell is not None:
                 changes.append((cell.start, cell.stop, new))
@@ -206,7 +206,7 @@ def xlsx(parts, step):
             above = [r for k, r in rows.items() if k < n]
             at = max(above, key=lambda r: int(r.attrs["r"])).stop if above else top.first("sheetData").inner
             changes.append((at, at, f'<row r="{n}">{"".join(c for _, c in sorted(cells))}</row>'))
-        parts[name] = put(raw, *changes)
+        parts[name] = re.sub(r'<f [^>]*t="array"[^>]*>', lambda m: longer(m[0], sheet, values), put(raw, *changes).decode("utf-8")).encode("utf-8")
     show(parts, where, step["sheet"])
     charts(parts, where)
 
@@ -214,7 +214,7 @@ def xlsx(parts, step):
 def longer(formula, sheet, values):
     """Mảng tràn thêm dòng thì vùng ghi trong công thức cũng dài thêm."""
     m = re.search(r' ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"', formula)
-    if 't="array"' not in formula or not m:
+    if not m:
         return formula
     last = int(m[4])
     while f"{sheet}!{m[1]}{last + 1}" in values:

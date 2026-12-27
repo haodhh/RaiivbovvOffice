@@ -6,7 +6,8 @@
     python tests/m0/report.py judge <thư mục kết quả>
 
 Bộ thử: app (run_app.mjs), convert (convert_smoke.py), pdf (pdf_matrix.mjs), new (new_documents.mjs),
-readers (libreoffice_check.py), start (start_places.mjs), network (network.mjs), save (save_faults.mjs).
+readers (libreoffice_check.py), start (start_places.mjs), network (network.mjs), save (save_faults.mjs),
+recover (recover.mjs), untrusted (untrusted.mjs).
 Hồ sơ:
     smoke          chạy được trên máy CI không có WPS, không dùng để nghiệm thu
     qualification  nghiệm thu, thiếu một mục cũng không đạt
@@ -26,7 +27,7 @@ from pathlib import Path
 CATALOG = json.loads((Path(__file__).with_name("catalog.json")).read_text(encoding="utf-8"))
 STATUS = {"PASS": "ĐẠT", "FAIL": "SAI", "SKIP": "BỎ", "BLOCKED": "VƯỚNG", "N/A": "KHÔNG ÁP DỤNG"}
 PROFILES = ("smoke", "qualification", "selection", "real-keys")
-SUITES = ("app", "convert", "pdf", "new", "readers", "start", "network", "save")
+SUITES = ("app", "convert", "pdf", "new", "readers", "start", "network", "save", "recover", "untrusted")
 KINDS = tuple(CATALOG["samples"])
 
 
@@ -117,6 +118,38 @@ def plan(suite, profile, only=(), method=None):
         add("save.closing", "lưu hỏng khi đang đóng: tài liệu ở lại và còn báo chưa lưu")
         add("save.changed", "tệp bị nơi khác sửa trong lúc ổ vắng mặt: báo trước, giữ cả hai bản", need="must" if profile == "qualification" else "if-present")
         add("save.close", "đóng bằng nút X, không sót tiến trình")
+        return out
+
+    if suite == "untrusted":
+        strange = CATALOG["untrusted"]
+        add("untrusted.control", "máy chủ thử thấy yêu cầu đối chứng do chính ứng dụng gửi")
+        for f in strange["remote"]:
+            add(f"untrusted.{f}", f"mở {f}: không tự lấy gì từ nơi khác, không tự chạy gì", file=f)
+        for f in strange["macro"]:
+            add(f"untrusted.{f}", f"mở {f}: macro không tự chạy khi chưa được phép", file=f)
+        for f in strange["broken"]:
+            add(f"untrusted.{f}", f"mở {f}: mở được hoặc báo lỗi trong {strange['seconds']} giây, bộ chuyển không quá {strange['memory_mb']} MB, tài liệu khác vẫn soạn được", file=f)
+        add("untrusted.wrong", "sai mật khẩu ba lần rồi thôi: tệp nguồn nguyên vẹn, không lộ nội dung")
+        add("untrusted.keep", "sửa và lưu tệp có mật khẩu: vẫn cần đúng mật khẩu đó để mở")
+        add("untrusted.close", "đóng bằng nút X, không sót tiến trình")
+        return out
+
+    if suite == "recover":
+        most = CATALOG["recover_seconds"]
+        add("recover.list", "tắt ngang với năm tài liệu đang mở: danh sách khôi phục có đủ năm")
+        for kind in KINDS:
+            add(f"recover.{kind}", f"khôi phục {kind} đang sửa dở: mất không quá {most} giây", kind=kind, total=most)
+        add("recover.new", f"khôi phục tài liệu mới chưa đặt tên: mất không quá {most} giây", total=most)
+        add("recover.long", f"gõ liền {most + 15} giây không nghỉ rồi tắt ngang: mất không quá {most} giây", total=most)
+        steady = CATALOG["recover_steady"]
+        for kind in KINDS[1:]:
+            add(f"recover.steady.{kind}", f"gõ liền {steady['typing']} giây vào {kind} rồi tắt ngang: mất không quá {steady['lost']} giây", kind=kind, total=steady["lost"])
+        add("recover.original", "tệp gốc giữ nguyên từng byte cho tới khi người dùng lưu")
+        add("recover.done", "tài liệu đã khôi phục và lưu thì rời danh sách")
+        add("recover.own", "mở tài liệu khi còn bản nháp cũ của tài liệu khác: không bao giờ nhận nhầm bản nháp đó")
+        add("recover.secret", "tài liệu có mật khẩu bị tắt ngang: thư mục khôi phục không giữ chữ đọc được")
+        add("recover.unlock", "khôi phục tài liệu có mật khẩu: hỏi mật khẩu, sai thì không mở, đúng thì đủ chữ và lưu ra vẫn có mật khẩu")
+        add("recover.close", "đóng bằng nút X, không sót tiến trình")
         return out
 
     if suite == "network":

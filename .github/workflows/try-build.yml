@@ -83,6 +83,8 @@ jobs:
           - { key: zip, form: zip, name: Bản ZIP, app: 'C:\Bộ văn phòng 2026\RaiivbovvOffice' }
           - { key: network, form: installer, name: Mạng và mất mạng, app: 'C:\Program Files\RaiivbovvOffice\DesktopEditors' }
           - { key: save, form: installer, name: Lưu khi có sự cố, app: 'C:\Program Files\RaiivbovvOffice\DesktopEditors' }
+          - { key: recover, form: zip, name: Khôi phục khi tắt ngang, app: 'C:\Bộ văn phòng 2026\RaiivbovvOffice' }
+          - { key: cycle, form: installer, name: Vòng đời bộ cài, app: 'C:\Program Files\RaiivbovvOffice\DesktopEditors' }
           - { key: compat, form: zip, name: Giữ nguyên tệp mẫu, app: 'C:\Bộ văn phòng 2026\RaiivbovvOffice' }
     runs-on: windows-2022
     timeout-minutes: 50
@@ -181,7 +183,16 @@ jobs:
           # tar.exe của Windows không nhận đường dẫn có chữ ngoài bảng mã của máy
           [IO.Compression.ZipFile]::ExtractToDirectory($env:PACKAGE, $env:APP)
 
+      - name: Chọn một loại tệp, cài đè, gỡ, chọn mọi loại, hủy
+        if: matrix.key == 'cycle'
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/installer_cycle.ps1 -Setup $env:PACKAGE -Out out/vong-doi
+          $code = $LASTEXITCODE
+          & "$env:RUNNER_TEMP\bao.ps1" 'Vòng đời bộ cài' out/vong-doi/ket-qua.txt
+          if ($code) { throw "installer_cycle: $code" }
+
       - name: Kiểm nội dung và commit của bản đang thử
+        if: matrix.key != 'cycle'
         run: |
           python tools/check_package.py $env:APP --commit $env:COMMIT
           if ($LASTEXITCODE) { throw 'check_package' }
@@ -189,6 +200,7 @@ jobs:
           python tests/m0/make_samples.py out/mau
           if ($LASTEXITCODE) { throw 'thiếu tệp mẫu' }
       - name: Chạy các bộ thử
+        if: matrix.key != 'cycle'
         run: |
           # Bộ nào hỏng thì các bộ sau vẫn chạy, để một lượt cho biết hết. Mỗi bộ có thời hạn riêng.
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -202,6 +214,7 @@ jobs:
           if ('${{ matrix.key }}' -eq 'zip') { $suites.Remove('Chèn chữ vào PDF') }
           # Hai bộ này cần quyền quản trị (ghi sự kiện mạng, tạo ổ đĩa thử) và chạy lâu, nên mỗi bộ một máy
           if ('${{ matrix.key }}' -eq 'save') { $suites = [ordered]@{ 'Lưu khi có sự cố' = { node tests/m0/save_faults.mjs $env:APP out/mau out/luu --package $env:PACKAGE --profile qualification } } }
+          if ('${{ matrix.key }}' -eq 'recover') { $suites = [ordered]@{ 'Khôi phục khi tắt ngang' = { node tests/m0/recover.mjs $env:APP out/mau out/khoi-phuc --package $env:PACKAGE --profile qualification } } }
           if ('${{ matrix.key }}' -eq 'compat') {
             $suites = [ordered]@{
               'Mở, sửa, lưu hai vòng' = {

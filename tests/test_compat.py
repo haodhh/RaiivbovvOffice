@@ -27,7 +27,7 @@ LISTED = {e["id"]: e for e in json.loads(make.MANIFEST.read_text(encoding="utf-8
 class Corpus(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.folder = tempfile.TemporaryDirectory()
+        cls.folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         cls.addClassCleanup(cls.folder.cleanup)
         cls.dir, cls.made = Path(cls.folder.name), {}
         for info, data, text in make.build():
@@ -153,7 +153,7 @@ class Pages(unittest.TestCase):
         return path
 
     def setUp(self):
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.folder.cleanup)
         self.good = self.make("goc")
 
@@ -208,7 +208,7 @@ class Tools(unittest.TestCase):
 
     def test_manifest_problems_stop_the_run(self):
         real = make.MANIFEST
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
             data = json.loads(real.read_text(encoding="utf-8"))
             for e in data["files"]:
                 if e["id"] == "DOCX-19":
