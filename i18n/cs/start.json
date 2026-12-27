@@ -22,5 +22,14 @@
  "tplUseTemplate": "Použít tuto šablonu",
  "tplFileSize": "Velikost souboru",
  "tplFileType": "Typ souboru",
- "settKeepRecents": "Pamatovat si otevřené soubory"
+ "settKeepRecents": "Pamatovat si otevřené soubory",
+ "settKeepDrafts": "Uchovávat obnovené koncepty",
+ "settKeepDays": "$1 dní",
+ "settKeepForever": "Dokud je neodstraním",
+ "colDraftWritten": "Poslední změna",
+ "draftNeverSaved": "Dosud neuloženo",
+ "draftsKeptDays": "Neuložená práce, která zůstala po nečekaném ukončení programu. Každý koncept se uchová $1 dní, změnit to můžete v Nastavení.",
+ "draftsKeptForever": "Neuložená práce, která zůstala po nečekaném ukončení programu. Každý koncept se uchová, dokud jej neodstraníte.",
+ "menuDraftRemove": "Přesunout tento koncept do koše",
+ "menuDraftsClear": "Přesunout všechny koncepty do koše"
 }

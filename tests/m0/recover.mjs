@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Khôi phục sau khi ứng dụng bị tắt ngang như mất điện: năm tài liệu đang mở cùng lúc, tài liệu chưa đặt tên, gõ liền không nghỉ, tài liệu có mật khẩu.
 //   node tests/m0/recover.mjs <thư mục cài> <thư mục tệp mẫu> <thư mục kết quả> [--profile smoke|qualification] [--package <zip|exe>] [--hidden]
-// Mỗi giây gõ một dấu riêng. Số giây mất là khoảng từ dấu cuối cùng còn lại tới lúc tắt. Hồ sơ đang có được cất đi rồi trả lại (fresh_profile.ps1).
+// Mỗi giây gõ một dấu riêng. Bộ gây sự cố báo lúc tắt thật, một mốc cho mọi tài liệu; recovered.mjs tính mất gì. Hồ sơ đang có được cất đi rồi trả lại
+// (fresh_profile.ps1). Bỏ một bản nháp khỏi danh sách là đưa nó vào Thùng rác của Windows, nên mục đó chỉ chạy trên máy thử (biến CI).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { answer, known } from './app_suite.mjs';
 import { closeFile, homePage, positions, powershell, realTools } from './app_tools.mjs';
@@ -11,9 +13,11 @@ import { Book } from './book.mjs';
 import { Page, targets } from './cdp.mjs';
 import { Desk } from './desk.mjs';
 import { ready } from './open_files.mjs';
+import { measure, told } from './recovered.mjs';
 import { options } from './run_app.mjs';
 
-const KINDS = ['docx', 'xlsx', 'pptx', 'pdf'], SECRET = 'Mật khẩu thử 1', PLAIN = 'Chỉ người có mật khẩu mới đọc';
+// Hai chữ bịa, không có trong từ điển hay giao diện nào: một chữ nằm sẵn trong tài liệu, một chữ gõ thêm
+const KINDS = ['docx', 'xlsx', 'pptx', 'pdf'], SECRET = 'Mật khẩu thử 1', INSIDE = 'Sẵnmậtỷlệquằn', PLAIN = 'Gõthêmkínxoẹtử', DAY = 86400000;
 const sleep = ms => new Promise(r => setTimeout(r, ms)), hash = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 
 async function suite(o, t) {
@@ -26,9 +30,9 @@ async function suite(o, t) {
   const start = async () => { await t.start(); running = true; };
   const mark = () => `k${String(++count).padStart(3, '0')}z`;
   const crash = async () => {
-    const at = Date.now();
     await faults.ask({ do: 'crash', ms: 0 }, 60000);
-    await faults.ask({ do: 'wait' }, 60000);
+    const { killed, time: at } = await faults.ask({ do: 'wait' }, 60000);
+    if (!killed) throw new Error('không tắt ngang được ứng dụng');
     running = false;
     for (let i = 0; await targets().then(() => true, () => false); i++) { if (i > 50) throw new Error('ứng dụng còn chạy sau khi tắt ngang'); await sleep(100); }
     await sleep(300);
@@ -53,7 +57,9 @@ async function suite(o, t) {
     home.close();
     return ready(before, begin);
   }
-  const listed = async () => { const home = await homePage(); try { return await home.eval(`[...document.querySelectorAll('#box-recovery .file-list-body .row:not(.lost)')].map(e => e.querySelector('.name').textContent.replace(/\\s+/g, ' ').trim().replace(/ (?=\\.\\w+$)/, ''))`); } finally { home.close(); } };
+  // Từng dòng của danh sách khôi phục: tên, thư mục gốc, lúc đổi cuối
+  const lines = async () => { const home = await homePage(); try { return await home.eval(`[...document.querySelectorAll('#box-recovery .file-list-body .row:not(.lost)')].map(e => ({ name: e.querySelector('.name').textContent.replace(/\\s+/g, ' ').trim().replace(/ (?=\\.\\w+$)/, ''), folder: e.querySelector('.col-location').textContent.trim(), date: e.querySelector('.col-date').textContent.trim() }))`); } finally { home.close(); } };
+  const listed = async () => (await lines()).map(x => x.name);
   // Bấm vào mục trong danh sách khôi phục, lưu thành tệp khác rồi đọc lại từ đĩa
   async function restore(name, file, marks, at, limit = most) {
     const home = await homePage(), before = new Set((await targets()).map(x => x.id)), begin = Date.now();
@@ -71,11 +77,9 @@ async function suite(o, t) {
     } finally { page.close(); }
     const r = has(file, marks.map(m => m[0]));
     if (!r.readable) return { why: `tệp lưu ra không đọc được: ${r.reason}` };
-    const last = marks.filter(m => !r.missing.includes(m[0])).at(-1), holes = marks.filter(m => last && r.missing.includes(m[0]) && m[1] < last[1]);
-    const lost = (at - (last ? last[1] : marks[0][1])) / 1000;
-    return { lost: Math.round(lost * 10) / 10, why: !last ? 'không còn dấu nào đã gõ' : holes.length ? `mất ${holes.length} dấu ở giữa` : lost > limit ? `mất ${lost.toFixed(0)} giây` : '' };
+    return measure(marks, r.missing, at, limit);
   }
-  const judgeOne = (id, r) => book.add(id, r.why ? 'FAIL' : 'PASS', { text: `${plan[id].title.split(':')[0]}${r.lost === undefined ? '' : `: mất ${r.lost} giây cuối`}`, expected: plan[id].most, actual: r.lost, reason: r.why || undefined });
+  const judgeOne = (id, r) => book.add(id, r.why ? 'FAIL' : 'PASS', { text: `${plan[id].title.split(':')[0]}${told(r) && `: ${told(r)}`}`, expected: plan[id].most, actual: r.lost, outcome: r.typed === undefined ? undefined : { typed: r.typed, gone: r.gone, age: r.age }, reason: r.why || undefined });
 
   try {
     if (await t.isRunning()) throw new Error('RaiivbovvOffice đang mở, hãy đóng rồi chạy lại');
@@ -102,6 +106,7 @@ async function suite(o, t) {
     const name = (await fresh.eval('document.title', 'main/index')).replace(/^\*\s*/, '').split(' - ')[0];
     fresh.close();
     let at = await crash();
+    const together = at;                                     // năm tài liệu và mọi bản sao của bản nháp DOCX đều theo mốc này
     const changed = KINDS.filter(k => hash(files[k]) !== before[k]);
     // Giữ riêng bản nháp của tệp DOCX cho bài thử nhận nhầm ở dưới
     const spare = path.join(o.out, 'nhap'), draft = fs.readdirSync(bin).map(d => path.join(bin, d)).find(d => fs.existsSync(path.join(d, 'asc_name.info')) && fs.readFileSync(path.join(d, 'asc_name.info'), 'utf8').includes(t.catalog.samples.docx));
@@ -110,8 +115,16 @@ async function suite(o, t) {
     await start();
     const names = await listed(), want = [...KINDS.map(k => t.catalog.samples[k]), name], flat = s => s.replace(/\s/g, '');
     const absent = want.filter(n => !names.some(x => flat(x) === flat(n)));
-    book.add('recover.list', absent.length || names.length !== want.length ? 'FAIL' : 'PASS', { actual: names.length, expected: want.length, reason: absent.length ? `thiếu ${absent.join(', ')}` : names.length !== want.length ? `có ${names.length} mục: ${names.join(', ')}` : undefined });
-    for (const kind of KINDS) judgeOne(`recover.${kind}`, await restore(t.catalog.samples[kind], path.join(back, t.catalog.samples[kind]), typed[kind], typed[kind].at(-1)[1] + 1000).catch(e => ({ why: e.message })));
+    const order = names.length === want.length && flat(names[0]) !== flat(name) ? `bản mới nhất là ${name} mà đứng đầu là ${names[0]}` : '';
+    book.add('recover.list', absent.length || names.length !== want.length || order ? 'FAIL' : 'PASS', { actual: names.length, expected: want.length, reason: absent.length ? `thiếu ${absent.join(', ')}` : names.length !== want.length ? `có ${names.length} mục: ${names.join(', ')}` : order || undefined });
+    // Mỗi dòng nói đúng thư mục của tài liệu, giờ đổi cuối gần lúc tắt, và trang nói bản nháp được giữ bao lâu
+    const rows = await lines(), home = await homePage(), note = await home.eval(`document.querySelector('#recovery-note')?.textContent || ''`);
+    await home.shot(path.join(o.out, 'danh-sach.png'));
+    home.close();
+    const minutes = text => { const m = text.match(/^(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d)$/); return m ? (at - new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5])) / 60000 : NaN; };
+    const vague = rows.filter(r => !(Math.abs(minutes(r.date)) < 5) || (flat(r.name) === flat(name) ? !/^(Chưa lưu lần nào|Never saved|Dosud neuloženo)$/.test(r.folder) : path.resolve(r.folder) !== path.resolve(open)));
+    book.add('recover.told', vague.length || !/30/.test(note) ? 'FAIL' : 'PASS', { reason: vague.length ? `${vague[0].name}: thư mục "${vague[0].folder}", ngày "${vague[0].date}"` : !/30/.test(note) ? `lời ghi chú: "${note}"` : undefined });
+    for (const kind of KINDS) judgeOne(`recover.${kind}`, await restore(t.catalog.samples[kind], path.join(back, t.catalog.samples[kind]), typed[kind], at).catch(e => ({ why: e.message })));
     judgeOne('recover.new', await restore(name, path.join(back, 'chưa đặt tên.docx'), typed.new, at).catch(e => ({ why: e.message })));
     changed.push(...KINDS.filter(k => !changed.includes(k) && hash(files[k]) !== before[k]));
     book.add('recover.original', changed.length ? 'FAIL' : 'PASS', { reason: changed.length ? `${changed.join(', ')} đã bị đổi` : undefined });
@@ -141,6 +154,85 @@ async function suite(o, t) {
       for (const f of taken) fs.rmSync(f, { force: true });
       fs.rmSync(left, { recursive: true, force: true });
       book.add('recover.own', why ? 'FAIL' : 'PASS', { reason: why || undefined });
+    }
+
+    // Bản nháp giả làm từ bản nháp thật ở trên: tên riêng, lần ghi cuối và lần đầu được hiện ra cách đây bao nhiêu ngày
+    const inside = d => fs.readdirSync(d, { recursive: true }).filter(f => fs.statSync(path.join(d, f)).isFile() && path.basename(f) !== 'listed.info').sort(), print = d => fs.existsSync(d) ? inside(d).map(f => `${f} ${hash(path.join(d, f))}`).join() : 'mất';
+    const plant = (name, code, written, seen) => {
+      const to = path.join(bin, `DE_${code}`), info = path.join(to, 'asc_name.info'), day = n => new Date(Date.now() - n * DAY);
+      fs.cpSync(spare, to, { recursive: true });
+      fs.rmSync(path.join(to, 'listed.info'), { force: true });
+      fs.renameSync(path.join(to, t.catalog.samples.docx), path.join(to, name));
+      fs.writeFileSync(info, fs.readFileSync(info, 'utf8').replace(t.catalog.samples.docx, name));
+      for (const f of inside(to)) fs.utimesSync(path.join(to, f), day(written), day(written));
+      if (seen !== undefined) { fs.writeFileSync(path.join(to, 'listed.info'), ''); fs.utimesSync(path.join(to, 'listed.info'), day(seen), day(seen)); }
+      return { name, to, was: print(to) };
+    };
+    const without = (names, ...drafts) => drafts.filter(d => !names.some(n => flat(n) === flat(d.name))).map(d => d.name);
+    if (!draft) for (const id of ['recover.old', 'recover.keep', 'recover.remove']) book.add(id, 'BLOCKED', { reason: 'không có bản nháp nào để thử' });
+    else {
+      await t.close();
+      running = false;
+      const over = plant('đã hiện 31 ngày.docx', '0A01', 45, 31), unseen = plant('chưa hiện lần nào.docx', '0A02', 400), fresh = plant('đã hiện 29 ngày.docx', '0A03', 45, 29), again = plant('mới gõ thêm.docx', '0A04', 2, 40);
+      await start();
+      const now = await listed(), missing = without(now, unseen, fresh, again), changed = [unseen, fresh, again].filter(d => print(d.to) !== d.was).map(d => d.name);
+      let why = fs.existsSync(over.to) || !without(now, over).length ? 'bản đã hiện 31 ngày vẫn còn' : missing.length ? `mất ${missing.join(', ')}` : changed.length ? `đã đổi ${changed.join(', ')}` : '';
+      book.add('recover.old', why ? 'FAIL' : 'PASS', { reason: why || undefined });
+
+      // Chọn "Cho tới khi tôi xóa" trong Thiết lập, rồi một bản cũ hơn một năm vẫn phải còn ở lần mở sau
+      why = '';
+      try {
+        const page = await homePage(), at = sel => page.eval(`(() => { const e = ${sel}; if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return r.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; })()`), press = async (what, sel) => { const spot = await at(sel); if (!spot) throw new Error(`không thấy ${what}`); await page.click(...spot); await sleep(700); };
+        await press('mục Thiết lập', `document.querySelector('.tool-menu a[action="settings"]')`);
+        await press('ô chọn số ngày giữ bản khôi phục', `document.querySelector('#opts-keep-drafts .dropdown-toggle')`);
+        await page.shot(path.join(o.out, 'thiet-lap-ban-nhap.png'));
+        await press('mục Cho tới khi tôi xóa', `[...document.querySelectorAll('#opts-keep-drafts .dropdown-menu li a')].at(-1)`);
+        await press('nút Áp dụng', `[...document.querySelectorAll('.action-panel.settings button')].find(b => b.getClientRects().length && /áp dụng/i.test(b.textContent))`);
+        page.close();
+        await t.close();
+        running = false;
+        const old = plant('đã hiện hơn một năm.docx', '0A05', 420, 400);
+        await start();
+        const names = await listed();
+        why = without(names, old).length || print(old.to) !== old.was ? 'bản cũ bị dọn dù đã chọn giữ' : without(names, unseen, fresh, again).length ? 'mất bản khác' : '';
+        fs.rmSync(old.to, { recursive: true, force: true });
+      } catch (e) { why = e.message; }
+      book.add('recover.keep', why ? 'FAIL' : 'PASS', { reason: why || undefined });
+
+      // Bỏ một bản bằng bảng chọn của nó. Rồi đang khôi phục một bản thì bỏ mọi bản còn lại: bản đang mở không được mất gì
+      if (!process.env.CI) book.add('recover.remove', 'BLOCKED', { reason: 'mục này đưa bản nháp thử vào Thùng rác của Windows, chỉ chạy trên máy thử' });
+      else {
+        why = '';
+        try {
+          const page = await homePage(), where = (name, inner = '') => page.eval(`(() => { const e = [...document.querySelectorAll('#box-recovery .file-list-body .row')].find(e => e.querySelector('.name').textContent.replace(/\\s/g, '') === ${JSON.stringify(name.replace(/\s/g, ''))}); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = (${JSON.stringify(inner)} ? e.querySelector(${JSON.stringify(inner)}) : e).getBoundingClientRect(); return ${JSON.stringify(inner)} ? [r.x + r.width / 2, r.y + r.height / 2] : [r.x + 120, r.y + r.height / 2]; })()`);
+          await sleep(900);
+          await page.click(...await where(again.name, '.col-more button'));
+          await sleep(700);
+          await page.shot(path.join(o.out, 'bo-ban-nhap.png'));
+          const item = await page.eval(`(() => { const e = [...document.querySelectorAll('#pp-menu-files a')].find(a => a.getClientRects().length && /Thùng rác|Recycle|koše/.test(a.textContent)); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+          if (!item) throw new Error('bảng chọn của bản nháp không nói tới Thùng rác');
+          await page.click(...item);
+          await sleep(1500);
+          let names = await listed();
+          why = fs.existsSync(again.to) || !without(names, again).length ? 'bản bị bỏ vẫn còn' : without(names, unseen, fresh).length || print(fresh.to) !== fresh.was ? 'bản khác bị mất theo' : '';
+          const before = new Set((await targets()).map(x => x.id)), begin = Date.now();
+          await page.click(...await where(unseen.name));
+          const doc = await show(await ready(before, begin)), file = path.join(back, 'khôi phục khi đang bỏ bản khác.docx');
+          await page.eval('window.sdk.LocalFileRemoveAllRecovers(); 1');
+          await sleep(1500);
+          names = await listed();
+          page.close();
+          why ||= names.length || fs.existsSync(fresh.to) ? `còn ${names.join(', ') || fresh.name}` : !fs.existsSync(unseen.to) ? 'bản đang mở bị mất thư mục làm việc' : '';
+          await doc.key('s', 'KeyS', 83, 2);
+          await t.pickFile(file, 'hộp Lưu');
+          await closeFile(doc);
+          doc.close();
+          const rest = has(file, typed.docx.map(m => m[0]));
+          why ||= !rest.readable ? `tệp lưu ra không đọc được: ${rest.reason}` : measure(typed.docx, rest.missing, together, most).why;
+        } catch (e) { why = e.message; }
+        book.add('recover.remove', why ? 'FAIL' : 'PASS', { reason: why || undefined });
+      }
+      for (const d of [over, unseen, fresh, again]) fs.rmSync(d.to, { recursive: true, force: true });
     }
 
     // Gõ liền tay, không lúc nào nghỉ quá một phần tư giây: chương trình chờ lúc rảnh mới ghi thì sẽ không bao giờ ghi
@@ -173,7 +265,14 @@ async function suite(o, t) {
     }
 
     // Tài liệu có mật khẩu: mở, gõ, tắt ngang, rồi tìm chữ của nó trong mọi tệp mà ứng dụng để lại
-    const secret = path.join(open, 'mật.docx'), locked = t.python('protect.py', 'lock', o.app, path.join(o.samples, t.catalog.samples.docx), secret, SECRET);
+    const secret = path.join(open, 'mật.docx'), clear = path.join(o.out, 'chua-khoa.docx'), marked = t.python('protect.py', 'mark', path.join(o.samples, t.catalog.samples.docx), clear, INSIDE);
+    const locked = marked.status ? marked : t.python('protect.py', 'lock', o.app, clear, secret, SECRET);
+    // Công cụ tìm phải thấy mọi mẫu đối chứng do chính nó viết ra, thì "không thấy gì" ở dưới mới có nghĩa
+    const search = places => { const ask = path.join(o.out, 'tim-chu.json'); fs.writeFileSync(ask, JSON.stringify({ words: { 'chữ có sẵn': INSIDE, 'chữ gõ thêm': PLAIN }, places })); return answer(t.python('traces.py', ask), 'traces.py'); };
+    const example = path.join(o.out, 'doi-chung'), made = answer(t.python('traces.py', '--control', example, PLAIN), 'traces.py').value?.files || [], caught = new Set((search([{ name: 'đối chứng', folder: example }]).value?.found || []).map(f => f.file)), unseenByTool = made.filter(f => !caught.has(f));
+    book.add('recover.traces', !made.length || unseenByTool.length ? 'FAIL' : 'PASS', { actual: caught.size, expected: made.length || undefined, reason: !made.length ? 'không viết được mẫu đối chứng' : unseenByTool.length ? `không thấy ${unseenByTool.join(', ')}` : undefined });
+    fs.rmSync(example, { recursive: true, force: true });
+    fs.rmSync(clear, { force: true });
     if (locked.status !== 0) for (const id of ['recover.secret', 'recover.unlock']) book.add(id, 'BLOCKED', { reason: `không tạo được tệp có mật khẩu: ${locked.out.trim()}` });
     else {
       // Chờ thẻ mới và ô nhập mật khẩu của nó. Trả về null khi tài liệu mở ra mà không hỏi gì
@@ -187,7 +286,7 @@ async function suite(o, t) {
       };
       const enter = async (p, text) => { await p.key('a', 'KeyA', 65, 2); await p.send('Input.insertText', { text }); await p.key('Enter', 'Enter', 13); await sleep(1500); };
       let known = new Set((await targets()).map(x => x.id));
-      const others = new Set(fs.existsSync(bin) ? fs.readdirSync(bin) : []);              // bản nháp của những tài liệu khác, nếu bài trước để lại
+      const since = Math.floor(Date.now() / 1000) - 2;
       await t.desk().run(path.join(o.app, 'editors.exe'), [secret], open);
       let p = await locker(known);
       if (!p) throw new Error('tệp có mật khẩu mà ứng dụng không hỏi');
@@ -199,10 +298,12 @@ async function suite(o, t) {
       await doc.shot(path.join(o.out, 'mat.png'));
       doc.close();
       await crash();
-      const found = [], needles = [PLAIN, 'thanh toán'].flatMap(x => [Buffer.from(x, 'utf8'), Buffer.from(x, 'utf16le')]);
-      const look = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) look(f); else { const b = fs.readFileSync(f); if (needles.some(n => b.includes(n))) found.push(path.relative(bin, f)); } } };
-      for (const d of fs.existsSync(bin) ? fs.readdirSync(bin) : []) if (!others.has(d)) look(path.join(bin, d));
-      book.add('recover.secret', found.length ? 'FAIL' : 'PASS', { reason: found.length ? `đọc được chữ trong ${found.slice(0, 3).join(', ')}` : undefined, actual: found.length });
+      // Dữ liệu của ứng dụng thì xem hết, kể cả bộ nhớ đệm và bản nháp cũ. Thư mục dùng chung thì chỉ xem tệp vừa đổi, trừ chỗ của chính bài thử
+      const folders = [['dữ liệu ứng dụng', path.join(process.env.LOCALAPPDATA, 'RaiivbovvOffice')], ['dữ liệu ứng dụng (Roaming)', path.join(process.env.APPDATA, 'RaiivbovvOffice')], ['cạnh tài liệu', open], ['thư mục cài', o.app, since], ['thư mục tạm', os.tmpdir(), since]];
+      const { value: seen, problem: broken } = search(folders.map(([name, folder, from]) => ({ name, folder, since: from, skip: path.resolve(folder).startsWith(path.resolve(o.out)) ? [] : [o.out] })));
+      const shut = (seen?.unread || []).filter(u => u.place.startsWith('dữ liệu')), found = seen?.found || [];
+      book.add('recover.secret', broken || shut.length ? 'BLOCKED' : found.length ? 'FAIL' : 'PASS', { actual: seen ? seen.looked : undefined, outcome: seen ? { looked: seen.looked, bytes: seen.bytes, found: found.slice(0, 20) } : undefined,
+        reason: broken || (shut.length ? `không đọc được ${shut.slice(0, 3).map(u => u.file).join(', ')}` : found.length ? `đọc được ${found[0].word} trong ${found.slice(0, 3).map(f => `${f.place}: ${f.file} (${f.how})`).join('; ')}` : undefined) });
       await start();
       let why = '';
       try {
@@ -228,7 +329,8 @@ async function suite(o, t) {
         await closeFile(page);
         page.close();
         const opened = t.python('protect.py', 'open', o.app, file, plain, SECRET);
-        why = opened.status !== 0 ? `tệp lưu ra: ${opened.out.trim()}` : has(plain, [PLAIN]).missing.length ? 'mất chữ đã gõ trước khi tắt ngang' : '';
+        why = opened.status !== 0 ? `tệp lưu ra: ${opened.out.trim()}` : has(plain, [PLAIN, INSIDE]).missing.length ? 'mất chữ đã gõ trước khi tắt ngang' : '';
+        fs.rmSync(plain, { force: true });
       } catch (e) { why = e.message; }
       book.add('recover.unlock', why ? 'FAIL' : 'PASS', { reason: why || undefined });
     }

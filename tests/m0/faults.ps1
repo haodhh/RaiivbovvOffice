@@ -14,7 +14,8 @@ Gây sự cố có kiểm soát lúc ứng dụng đang lưu, chỉ trên tệp 
     {"do":"crash","when":"temp","file":"..."}   như trên, vào đúng lúc tệp tạm vừa hiện ra cạnh tài liệu: bản mới chưa vào chỗ
     {"do":"crash","when":"swap","file":"..."}   vào đúng lúc tệp tạm vừa biến mất: bản mới vừa vào chỗ
     {"do":"wait"}                                chờ lệnh converter hoặc crash xong: killed là số tiến trình đã thật sự bị tắt, at là lúc
-                                                tắt tính bằng mili giây (từ khi bộ chuyển chạy, hoặc từ khi ra lệnh), seen là đã thấy điều đang chờ
+                                                tắt tính bằng mili giây (từ khi bộ chuyển chạy, hoặc từ khi ra lệnh), seen là đã thấy điều đang chờ,
+                                                time là lúc tắt theo đồng hồ máy, mili giây từ 1970, cùng thước với Date.now() của trình thử
     {"do":"disk","image":"...","mount":"...","mb":24}    tạo và gắn một ổ đĩa ảo vào thư mục mount (cần quyền quản trị)
     {"do":"detach","image":"..."}               rút ổ đó ra ngay
     {"do":"attach","image":"..."}               cắm lại
@@ -51,8 +52,9 @@ public static class Fault {
         CloseHandle(disk);
         return error;
     }
-    static Thread worker; static int killed; static double at; static bool seen;
-    public static double At { get { return Math.Round(at, 1); } } public static bool Seen { get { return seen; } }
+    static Thread worker; static int killed; static double at; static bool seen; static long time;
+    public static double At { get { return Math.Round(at, 1); } } public static bool Seen { get { return seen; } } public static long Time { get { return time; } }
+    static long Clock() { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds; }
     static bool Ours(Process p, string root) { try { return p.MainModule.FileName.StartsWith(root, StringComparison.OrdinalIgnoreCase); } catch { return false; } }
     [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int id);
     [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] static extern bool TerminateProcess(IntPtr process, uint code);
@@ -74,7 +76,7 @@ public static class Fault {
                 foreach (var p in Process.GetProcessesByName("x2t")) if (!tried.Contains(p.Id) && Ours(p, root)) {
                     tried.Add(p.Id); seen = true; DateTime begun; try { begun = p.StartTime; } catch { continue; }
                     while ((DateTime.Now - begun).TotalMilliseconds < after) { try { if (p.HasExited) break; } catch { break; } Thread.Sleep(1); }
-                    var age = (DateTime.Now - begun).TotalMilliseconds; if (Stop(p.Id)) { killed++; at = age; }
+                    var age = (DateTime.Now - begun).TotalMilliseconds; time = Clock(); if (Stop(p.Id)) { killed++; at = age; }
                 }
                 Thread.Sleep(1);
             }
@@ -94,7 +96,7 @@ public static class Fault {
                 seen = w.ElapsedMilliseconds < 15000;
                 if (when == "swap") while (w.ElapsedMilliseconds < 15000 && temp()) { }
             }
-            at = w.Elapsed.TotalMilliseconds;
+            at = w.Elapsed.TotalMilliseconds; time = Clock();
             foreach (var p in all) if (Stop(p.Id)) killed++;
             foreach (var p in Process.GetProcessesByName("x2t")) if (Ours(p, root)) Stop(p.Id);
         });
@@ -126,7 +128,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             'free' { foreach ($f in $held) { $f.Dispose() }; $held.Clear() }
             'converter' { [Fault]::Converter($root, [int]$c.ms, [int]$c.after) }
             'crash' { [Fault]::Crash($root, [int]$c.ms, [string]$c.when, [string]$c.file) }
-            'wait' { $n = [Fault]::Wait(); $answer = @{ killed = $n; at = [Fault]::At; seen = [Fault]::Seen } }
+            'wait' { $n = [Fault]::Wait(); $answer = @{ killed = $n; at = [Fault]::At; seen = [Fault]::Seen; time = [Fault]::Time } }
             'disk' { [void](New-Item -ItemType Directory -Force $c.mount); Invoke-Disk "create vdisk file=`"$($c.image)`" maximum=$([int]$c.mb) type=fixed", "select vdisk file=`"$($c.image)`"", 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', "assign mount=`"$($c.mount)`"" }
             'detach' { if ($e = [Fault]::Plug($c.image, $false)) { throw "không rút được ổ đĩa thử, lỗi $e" } }
             'attach' { if ($e = [Fault]::Plug($c.image, $true)) { throw "không cắm được ổ đĩa thử, lỗi $e" } }

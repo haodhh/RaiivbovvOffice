@@ -64,5 +64,14 @@
  "emptySlide1Text": "Cùng soạn thảo nhanh hoặc theo từng lần lưu, trò chuyện ngay trong tài liệu, thêm nhận xét hoặc chia sẻ để người khác xem lại.",
  "portalEmptyDescr": "Lưu tài liệu lên đám mây để mở ở mọi nơi, mọi lúc. Chia sẻ và cùng soạn thảo, trò chuyện trong tài liệu, thêm nhận xét hoặc gửi để người khác xem lại.",
  "emptySlide3Text": "Lưu tài liệu trên đám mây __COMPANY_NAME__ để mở ở mọi nơi, mọi lúc.",
- "settKeepRecents": "Ghi nhớ các tệp tôi đã mở"
+ "settKeepRecents": "Ghi nhớ các tệp tôi đã mở",
+ "settKeepDrafts": "Giữ bản khôi phục trong",
+ "settKeepDays": "$1 ngày",
+ "settKeepForever": "Cho tới khi tôi xóa",
+ "colDraftWritten": "Thay đổi cuối",
+ "draftNeverSaved": "Chưa lưu lần nào",
+ "draftsKeptDays": "Phần chưa lưu còn lại sau khi ứng dụng dừng đột ngột. Mỗi bản được giữ $1 ngày, bạn đổi được trong Thiết lập.",
+ "draftsKeptForever": "Phần chưa lưu còn lại sau khi ứng dụng dừng đột ngột. Mỗi bản được giữ cho tới khi bạn xóa.",
+ "menuDraftRemove": "Đưa bản này vào Thùng rác",
+ "menuDraftsClear": "Đưa mọi bản vào Thùng rác"
 }

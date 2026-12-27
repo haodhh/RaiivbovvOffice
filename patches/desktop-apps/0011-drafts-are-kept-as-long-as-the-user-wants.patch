@@ -1,0 +1,226 @@
+diff --git a/common/loginpage/src/locale.js b/common/loginpage/src/locale.js
+index 29f32bf..527268b 100644
+--- a/common/loginpage/src/locale.js
++++ b/common/loginpage/src/locale.js
+@@ -189,6 +189,15 @@ l10n.en = {
+     labelSelectFile: 'Select file',
+     settUseAI: 'Use AI functions',
+     settKeepRecents: 'Remember the files I open',
++    settKeepDrafts: 'Keep recovered drafts',
++    settKeepDays: '$1 days',
++    settKeepForever: 'Until I remove them',
++    colDraftWritten: 'Last change',
++    draftNeverSaved: 'Never saved',
++    draftsKeptDays: 'Unsaved work that was left when the program stopped unexpectedly. Each draft is kept for $1 days, which you can change in Settings.',
++    draftsKeptForever: 'Unsaved work that was left when the program stopped unexpectedly. Each draft is kept until you remove it.',
++    menuDraftRemove: 'Move this draft to the Recycle Bin',
++    menuDraftsClear: 'Move all drafts to the Recycle Bin',
+ }
+ 
+ 
+diff --git a/common/loginpage/src/panelrecent.js b/common/loginpage/src/panelrecent.js
+index 7a7c048..a05ffc0 100644
+--- a/common/loginpage/src/panelrecent.js
++++ b/common/loginpage/src/panelrecent.js
+@@ -88,11 +88,12 @@
+                         <div id="box-recovery">
+                             <div class="file-list-title">
+                                 <h3 l10n>${_lang.listRecoveryTitle}</h3>
++                                <p class="text-normal" id="recovery-note" style="margin:4px 0 0;opacity:.75;"></p>
+                             </div>
+                             <div class="file-list-head text-normal">
+                                 <div class="col-name" l10n>${_lang.colFileName}</div>
+                                 <div class="col-location" l10n>${_lang.colLocation}</div>
+-                                <div class="col-date" l10n>${_lang.colLastOpened}</div>
++                                <div class="col-date" l10n>${_lang.colDraftWritten}</div>
+                             </div>
+                             <div class="file-list-body scrollable"></div>
+                         </div>
+@@ -354,6 +355,12 @@
+             }, 10)
+         };
+ 
++        // How long drafts are kept, in the words of the user
++        const _tell_drafts = function() {
++            const lang = utils.Lang, days = this.draftDays;
++            this.view.$boxRecovery.find('#recovery-note').text(days === undefined ? '' : days > 0 ? lang.draftsKeptDays.replace('$1', days) : lang.draftsKeptForever);
++        };
++
+         var _on_recovers = function(params) {
+             if ( false )
+                 window.sdk.command("recovery:update", JSON.stringify(params));
+@@ -362,8 +369,14 @@
+ 
+                 var files = utils.fn.parseRecent(params);
+                 for (let item of files) {
++                    // The folder of the document, not the one that the draft is kept in
++                    const draft = params.find(p => p.id === item.fileid);
++                    if (draft && draft.folder !== undefined)
++                        item.descr = draft.folder || utils.Lang.draftNeverSaved;
+                     collectionRecovers.add( new FileModel(item) );
+                 }
++                this.draftDays = params.length ? params[0].keep : undefined;
++                _tell_drafts.call(this);
+ 
+                 this.view.$boxRecovery.css('display', collectionRecovers.size() > 0 ? 'flex' : 'none');
+                 // requestAnimationFrame(() => this.view.updateListSize());
+@@ -374,6 +387,13 @@
+             }
+         };
+ 
++        // A draft can be the only copy of some work, so the menu says what happens to it
++        const _show_items_for = function(list) {
++            const drafts = list === 'recovery';
++            for (let action of ['drafts:forget', 'drafts:clear']) ppmenu.hideItem(action, !drafts);
++            for (let action of ['files:forget', 'files:clear']) ppmenu.hideItem(action, drafts);
++        };
++
+         function addContextMenuEventListener(collection, model, view, actionList) {
+             $(`#${model.uid}-pin-btn`, view).click((e) => {
+                 e.stopPropagation();
+@@ -390,6 +410,7 @@
+                         Menu.closeAll();
+                 }
+                 ppmenu.actionlist = actionList;
++                _show_items_for(actionList);
+                 if (actionList === 'recovery') {
+                     ppmenu.hideItem('files:explore', true);
+                     ppmenu.hideItem('files:pin', true);
+@@ -490,6 +511,7 @@
+ 
+             collectionRecents.events.contextmenu.attach(function (collection, model, e) {
+                 ppmenu.actionlist = 'recent';
++                _show_items_for('recent');
+                 ppmenu.hideItem('files:explore', (!model.islocal && !model.dir) || !model.exist);
+                 ppmenu.hideItem(model.pinned ? 'files:pin' : 'files:unpin', true);
+                 ppmenu.hideItem(model.pinned ? 'files:unpin' : 'files:pin', false);
+@@ -528,6 +550,7 @@
+             });
+             collectionRecovers.events.contextmenu.attach((collection, model, e) => {
+                 ppmenu.actionlist = 'recovery';
++                _show_items_for('recovery');
+                 ppmenu.hideItem('files:explore', true);
+                 ppmenu.hideItem('files:pin', true);
+                 ppmenu.hideItem('files:unpin', true);
+@@ -552,8 +575,10 @@
+                     {caption: utils.Lang.menuFileUnpin, action: 'files:unpin', icon: '#unpin20'},
+                     {caption: utils.Lang.menuFileExplore, action: 'files:explore', icon: '#gofolder'},
+                     {caption: utils.Lang.menuRemoveModel, action: 'files:forget', icon: '#remove'},
++                    {caption: utils.Lang.menuDraftRemove, action: 'drafts:forget', icon: '#remove'},
+                     {caption: '--'},
+-                    {caption: utils.Lang.menuClear, action: 'files:clear', variant: 'negative'}
++                    {caption: utils.Lang.menuClear, action: 'files:clear', variant: 'negative'},
++                    {caption: utils.Lang.menuDraftsClear, action: 'drafts:clear', variant: 'negative'}
+                 ]
+             });
+ 
+@@ -745,6 +770,7 @@
+                 });
+ 
+                 CommonEvents.on('lang:changed', _init_ppmenu.bind(this));
++                CommonEvents.on('lang:changed', _tell_drafts.bind(this));
+ 
+                 docGrid.render(this.view.$panel.find("#area-document-creation-grid"));
+ 
+diff --git a/common/loginpage/src/panelsettings.js b/common/loginpage/src/panelsettings.js
+index 7a03cd2..f022b0c 100644
+--- a/common/loginpage/src/panelsettings.js
++++ b/common/loginpage/src/panelsettings.js
+@@ -280,6 +280,19 @@
+                                                 <label for="sett-use-ai" class='sett__caption' l10n>${_lang.settUseAI} *</label>
+                                             </section>
+                                         </div>
++                                        <div class='settings-field' id="opts-keep-drafts" style='display:none;'>
++                                            <label class='sett__caption' l10n>${_lang.settKeepDrafts}</label>
++                                            <div class='sett--label-lift-top hbox'>
++                                                <section class='box-cmp-select'>
++                                                    <select class='combobox'>
++                                                        <option value='7'>${_lang.settKeepDays.replace('$1', 7)}</option>
++                                                        <option value='30'>${_lang.settKeepDays.replace('$1', 30)}</option>
++                                                        <option value='90'>${_lang.settKeepDays.replace('$1', 90)}</option>
++                                                        <option value='0' l10n>${_lang.settKeepForever}</option>
++                                                    </select>
++                                                </section>
++                                            </div>
++                                        </div>
+                                         <div class='settings-field' style='display:none;'>
+                                             <section class='switch-labeled hbox' id='sett-box-keep-recents'>
+                                                 <input type="checkbox" class="checkbox" id="sett-keep-recents">
+@@ -334,7 +347,8 @@
+             $optsUITheme,
+             $optsSpellcheckMode,
+             $optsLaunchMode,
+-            $optsAutoupdateMode;
++            $optsAutoupdateMode,
++            $optsKeepDrafts;
+         let $chGpu,
+             $chUseAI,
+             $chKeepRecents;
+@@ -494,6 +508,11 @@
+                 if ( $chKeepRecents )
+                     _new_settings.keeprecents = $chKeepRecents.prop("checked");
+ 
++                if ( $optsKeepDrafts ) {
++                    _new_settings.keepdrafts = $optsKeepDrafts.val();
++                    $optsKeepDrafts.selectpicker('refresh');
++                }
++
+                 sdk.command("settings:apply", JSON.stringify(_new_settings));
+                 $btnApply.disable(true);
+ 
+@@ -719,6 +738,14 @@
+                                 });
+                         }
+ 
++                        if ( appSettings.keepdrafts !== undefined && !$optsKeepDrafts ) {
++                            ($optsKeepDrafts = ($('#opts-keep-drafts', $panel).show().find('select')))
++                                .val(appSettings.keepdrafts)
++                                .selectpicker().on('change', e => {
++                                    $btnApply.isdisabled() && $btnApply.disable(false);
++                                });
++                        }
++
+                         if ( appSettings.keeprecents !== undefined ) {
+                             $chKeepRecents = $('#sett-box-keep-recents', $panel).parent().show().find('#sett-keep-recents');
+                             $chKeepRecents.prop('checked', !!appSettings.keeprecents)
+@@ -856,6 +883,10 @@
+             $('option[value=silent]', this.view.$panel).attr('data-subtext', utils.Lang.settOptDescAUpdateSilent);
+             $('option[value=ask]', this.view.$panel).attr('data-subtext', utils.Lang.settOptDescAUpdateAsk);
+             $('option[value=disabled]', this.view.$panel).attr('data-subtext', utils.Lang.settOptDescDisabled);
++            for (const days of [7, 30, 90])
++                $(`#opts-keep-drafts option[value=${days}]`, this.view.$panel).text(utils.Lang.settKeepDays.replace('$1', days));
++            if ( $optsKeepDrafts )
++                $optsKeepDrafts.selectpicker('refresh');
+ 
+             const l10n = {
+                 'theme-system': {
+diff --git a/win-linux/src/cascapplicationmanagerwrapper.cpp b/win-linux/src/cascapplicationmanagerwrapper.cpp
+index d5d94be..b084f4b 100644
+--- a/win-linux/src/cascapplicationmanagerwrapper.cpp
++++ b/win-linux/src/cascapplicationmanagerwrapper.cpp
+@@ -2110,6 +2110,12 @@ bool CAscApplicationManagerWrapper::applySettings(const wstring& wstrjson)
+             setUserSettings(L"no-recents", objRoot["keeprecents"].toBool(true) ? L"0" : L"1");
+         }
+ 
++        if ( objRoot.contains("keepdrafts") ) {
++            const QString days = objRoot["keepdrafts"].toString();
++            if ( QStringList({"0", "7", "30", "90"}).contains(days) )
++                setUserSettings(L"keep-drafts", days.toStdWString());
++        }
++
+ #ifdef _UPDMODULE
+         if ( objRoot.contains("autoupdatemode") ) {
+             if (m_pUpdateManager)
+diff --git a/win-linux/src/prop/cmainwindowimpl.cpp b/win-linux/src/prop/cmainwindowimpl.cpp
+index 8fbab6c..1d03816 100644
+--- a/win-linux/src/prop/cmainwindowimpl.cpp
++++ b/win-linux/src/prop/cmainwindowimpl.cpp
+@@ -170,6 +170,8 @@ void CMainWindowImpl::refreshAboutVersion()
+     _json_obj["usegpu"] = !(AscAppManager::userSettings(L"disable-gpu") == L"1");
+     _json_obj["useai"] = !(AscAppManager::userSettings(L"disable-ai") == L"1");
+     _json_obj["keeprecents"] = !(AscAppManager::userSettings(L"no-recents") == L"1");
++    const std::wstring keep_drafts = AscAppManager::userSettings(L"keep-drafts");
++    _json_obj["keepdrafts"] = keep_drafts.empty() ? QString("30") : QString::fromStdWString(keep_drafts);
+ 
+ #ifndef __OS_WIN_XP
+     _json_obj["rtl"] = AscAppManager::isRtlEnabled();

@@ -1,0 +1,183 @@
+diff --git a/ChromiumBasedEditors/lib/src/applicationmanager_p.h b/ChromiumBasedEditors/lib/src/applicationmanager_p.h
+index 890b39e..886408a 100644
+--- a/ChromiumBasedEditors/lib/src/applicationmanager_p.h
++++ b/ChromiumBasedEditors/lib/src/applicationmanager_p.h
+@@ -71,6 +71,7 @@
+ #include "filelocker.h"
+ #include "safesave.h"
+ #include "secretfile.h"
++#include "drafts.h"
+ #include "portalauthorization.h"
+ 
+ #include "utils.h"
+@@ -2732,14 +2733,30 @@ public:
+ 		return oBuilder.GetData();
+ 	}
+ 
++	// How many days a draft is kept after the start page listed it. 0: until the user removes it
++	int Recovers_KeepDays()
++	{
++#ifdef _WIN32
++		std::map<std::string, std::string>::iterator pairKeep = m_mapSettings.find("keep-drafts");
++		return NSDrafts::GetDays(pairKeep != m_mapSettings.end() ? pairKeep->second : "");
++#else
++		return 0;
++#endif
++	}
+ 	void Recovers_Load()
+ 	{
+ 		CTemporaryCS oCS(&m_oCS_LocalFiles);
+ 
++		m_arRecovers.clear();
++
+ 		std::vector<std::wstring> arDirectories = NSDirectory::GetDirectories(m_pMain->m_oSettings.recover_path);
+ 		int nCount = (int)arDirectories.size();
+ 
+ 		int nId = 0;
++#ifdef _WIN32
++		const int nKeepDays = Recovers_KeepDays();
++		std::vector<NSDrafts::Time> arWritten;
++#endif
+ 
+ 		for (int i = 0; i < nCount; ++i)
+ 		{
+@@ -2756,6 +2773,12 @@ public:
+ 
+ 			bool bIsSealedWithChanges = false;
+ #ifdef _WIN32
++			if (NSDrafts::IsOver(arDirectories[i], nKeepDays, NSDrafts::Now()))
++			{
++				NSDirectory::DeleteDirectory(arDirectories[i]);
++				continue;
++			}
++
+ 			// A converter that was stopped halfway leaves readable files, and its settings with the password
+ 			if (NSSecretFile::IsSealed(arDirectories[i]))
+ 				NSSecretFile::WipePlain(arDirectories[i]);
+@@ -2815,10 +2838,34 @@ public:
+ 				oInfo.m_nFileType = oNode.ReadAttributeInt(L"type");
+ 				oInfo.m_nId = nId++;
+ 				oInfo.m_sPath = arDirectories[i] + L"/" + oNode.GetAttribute(L"name");
++				oInfo.m_sParentUrl = oNode.GetAttribute(L"folder");
+ 				oInfo.m_bIsViewer = bIsViewer;
++#ifdef _WIN32
++				// The latest one comes first
++				const NSDrafts::Time nWritten = NSDrafts::GetWritten(arDirectories[i]);
++				oInfo.m_sDate = NSDrafts::GetDate(nWritten);
++				size_t nPlace = 0;
++				while (nPlace < arWritten.size() && arWritten[nPlace] >= nWritten)
++					++nPlace;
++				arWritten.insert(arWritten.begin() + nPlace, nWritten);
++				m_arRecovers.insert(m_arRecovers.begin() + nPlace, oInfo);
++#else
+ 				m_arRecovers.push_back(oInfo);
++#endif
+ 			}
+ 		}
++
++		for (size_t i = 0; i < m_arRecovers.size(); ++i)
++			m_arRecovers[i].m_nId = (int)i;
++	}
++	// The user takes a draft off the list. It can be the only copy of some work, so on Windows it goes to the Recycle Bin
++	void Recovers_Drop(const std::wstring& sDirectory)
++	{
++#ifdef _WIN32
++		if (NSDrafts::Recycle(sDirectory))
++			return;
++#endif
++		NSDirectory::DeleteDirectory(sDirectory);
+ 	}
+ 	void Recovers_Remove(const int& nId, bool bIsAttack = false)
+ 	{
+@@ -2830,7 +2877,7 @@ public:
+ 			{
+ 				if (bIsAttack)
+ 				{
+-					NSDirectory::DeleteDirectory(NSFile::GetDirectoryName(i->m_sPath));
++					Recovers_Drop(NSFile::GetDirectoryName(i->m_sPath));
+ 				}
+ 
+ 				m_arRecovers.erase(i);
+@@ -2852,7 +2899,7 @@ public:
+ 
+ 		for (std::vector<CAscEditorFileInfo>::iterator i = m_arRecovers.begin(); i != m_arRecovers.end(); i++)
+ 		{
+-			NSDirectory::DeleteDirectory(NSFile::GetDirectoryName(i->m_sPath));
++			Recovers_Drop(NSFile::GetDirectoryName(i->m_sPath));
+ 		}
+ 
+ 		m_arRecovers.clear();
+@@ -2877,11 +2924,20 @@ public:
+ 			std::wstring sPath = i->m_sPath;
+ #ifdef WIN32
+ 			NSStringUtils::string_replace(sPath, L"/", L"\\");
++			std::wstring sFolder = i->m_sParentUrl;
++			NSStringUtils::string_replace(sFolder, L"/", L"\\");
++			NSDrafts::Listed(NSFile::GetDirectoryName(i->m_sPath), NSDrafts::Now());
++#else
++			std::wstring sFolder = i->m_sParentUrl;
+ #endif
+ 			oBuilder.WriteEncodeXmlString(sPath);
+ 			oBuilder.WriteString(L"\",modifyed:\"");
+ 			oBuilder.WriteEncodeXmlString(i->m_sDate);
+-			oBuilder.WriteString(L"\"}");
++			oBuilder.WriteString(L"\",folder:\"");
++			oBuilder.WriteEncodeXmlString(sFolder);
++			oBuilder.WriteString(L"\",keep:");
++			oBuilder.AddInt(Recovers_KeepDays());
++			oBuilder.WriteString(L"}");
+ 		}
+ 		oBuilder.WriteString(L"]");
+ 		std::wstring sJSON = oBuilder.GetData();
+diff --git a/ChromiumBasedEditors/lib/src/cefview.cpp b/ChromiumBasedEditors/lib/src/cefview.cpp
+index 531234e..7f05807 100644
+--- a/ChromiumBasedEditors/lib/src/cefview.cpp
++++ b/ChromiumBasedEditors/lib/src/cefview.cpp
+@@ -3503,6 +3503,10 @@ public:
+ 		}
+ 		else if (message_name == "onlocaldocument_openrecovers")
+ 		{
++			// A second click, when the first one has emptied the list
++			if (args->GetInt(0) < 0 || args->GetInt(0) >= (int)pManager->m_pInternal->m_arRecovers.size())
++				return true;
++
+ 			NSEditorApi::CAscLocalOpenFileRecent_Recover* pData = new NSEditorApi::CAscLocalOpenFileRecent_Recover();
+ 			pData->put_Id(args->GetInt(0));
+ 			pData->put_IsRecover(true);
+@@ -6559,6 +6563,8 @@ void CCefView_Private::LocalFile_SaveEnd(int nError, const std::wstring& sPass)
+ 			NSStringUtils::CStringBuilder oBuilderInfo;
+ 			oBuilderInfo.WriteString(L"<?xml version=\"1.0\" encoding=\"utf-8\"?><info type=\"" + std::to_wstring(m_oLocalInfo.m_oInfo.m_nCurrentFileFormat) + L"\" name=\"");
+ 			oBuilderInfo.WriteEncodeXmlString(NSFile::GetFileName(m_oLocalInfo.m_oInfo.m_sFileSrc));
++			oBuilderInfo.WriteString(L"\" folder=\"");
++			oBuilderInfo.WriteEncodeXmlString(NSFile::GetDirectoryName(m_oLocalInfo.m_oInfo.m_sFileSrc));
+ 			oBuilderInfo.WriteString(L"\" />");
+ 			NSFile::CFileBinary::SaveToFile(sNameInfo, oBuilderInfo.GetData(), true);
+ 
+@@ -9165,6 +9171,10 @@ bool CCefViewEditor::OpenRecoverFile(const int& nId)
+ 		NSFile::CFileBinary::Remove(m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir);
+ 
+ 	NSStringUtils::string_replace(m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir, L"\\", L"/");
++#ifdef _WIN32
++	// It is in use again. When it comes back to the list, its days are counted from the start
++	NSFile::CFileBinary::Remove(NSDrafts::MarkFile(m_pInternal->m_oLocalInfo.m_oInfo.m_sRecoveryDir));
++#endif
+ 
+ 	m_pInternal->LocalFile_Start();
+ 
+diff --git a/ChromiumBasedEditors/lib/src/fileconverter.h b/ChromiumBasedEditors/lib/src/fileconverter.h
+index a133961..8036b35 100644
+--- a/ChromiumBasedEditors/lib/src/fileconverter.h
++++ b/ChromiumBasedEditors/lib/src/fileconverter.h
+@@ -676,6 +676,12 @@ public:
+ 		NSStringUtils::CStringBuilder oBuilderInfo;
+ 		oBuilderInfo.WriteString(L"<?xml version=\"1.0\" encoding=\"utf-8\"?><info type=\"" + std::to_wstring(m_oInfo.m_nCurrentFileFormat) + L"\" name=\"");
+ 		oBuilderInfo.WriteEncodeXmlString(NSFile::GetFileName(sDestinationPath));
++		if (m_oInfo.m_bIsSaved)
++		{
++			// Where the document is, for the list of drafts after a crash
++			oBuilderInfo.WriteString(L"\" folder=\"");
++			oBuilderInfo.WriteEncodeXmlString(NSFile::GetDirectoryName(m_oInfo.m_sFileSrc));
++		}
+ 		oBuilderInfo.WriteString(L"\" />");
+ 		NSFile::CFileBinary::SaveToFile(sNameInfo, oBuilderInfo.GetData(), true);
+ 

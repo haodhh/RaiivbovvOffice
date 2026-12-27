@@ -144,18 +144,24 @@ def plan(suite, profile, only=(), method=None):
 
     if suite == "recover":
         most = CATALOG["recover_seconds"]
-        add("recover.list", "tắt ngang với năm tài liệu đang mở: danh sách khôi phục có đủ năm")
+        # Số giây là tuổi của thay đổi cũ nhất bị mất, tính tới lúc tắt thật. Không mất gì thì là 0, dù tài liệu để yên bao lâu. recovered.mjs
+        add("recover.list", "tắt ngang với năm tài liệu đang mở: danh sách khôi phục có đủ năm, bản mới nhất đứng đầu")
+        add("recover.told", "danh sách khôi phục nói mỗi bản là của tài liệu ở thư mục nào, đổi lần cuối lúc nào, và giữ bao lâu")
         for kind in KINDS:
-            add(f"recover.{kind}", f"khôi phục {kind} đang sửa dở: mất không quá {most} giây", kind=kind, most=most)
-        add("recover.new", f"khôi phục tài liệu mới chưa đặt tên: mất không quá {most} giây", most=most)
-        add("recover.long", f"gõ liền {most + 15} giây không nghỉ rồi tắt ngang: mất không quá {most} giây", most=most)
+            add(f"recover.{kind}", f"khôi phục {kind} đang sửa dở: không mất thay đổi nào cũ hơn {most} giây, không mất gì ở giữa", kind=kind, most=most)
+        add("recover.new", f"khôi phục tài liệu mới chưa đặt tên: không mất thay đổi nào cũ hơn {most} giây, không mất gì ở giữa", most=most)
+        add("recover.long", f"gõ liền {most + 15} giây không nghỉ rồi tắt ngang: không mất thay đổi nào cũ hơn {most} giây", most=most)
         steady = CATALOG["recover_steady"]
         for kind in KINDS[1:]:
-            add(f"recover.steady.{kind}", f"gõ liền {steady['typing']} giây vào {kind} rồi tắt ngang: mất không quá {steady['lost']} giây", kind=kind, most=steady["lost"])
+            add(f"recover.steady.{kind}", f"gõ liền {steady['typing']} giây vào {kind} rồi tắt ngang: không mất thay đổi nào cũ hơn {steady['lost']} giây", kind=kind, most=steady["lost"])
         add("recover.original", "tệp gốc giữ nguyên từng byte cho tới khi người dùng lưu")
         add("recover.done", "tài liệu đã khôi phục và lưu thì rời danh sách")
         add("recover.own", "mở tài liệu khi còn bản nháp cũ của tài liệu khác: không bao giờ nhận nhầm bản nháp đó")
-        add("recover.secret", "tài liệu có mật khẩu bị tắt ngang: thư mục khôi phục không giữ chữ đọc được")
+        add("recover.old", "dọn bản nháp: chỉ bản đã hiện ra quá số ngày người dùng chọn bị xóa; bản chưa hiện lần nào và bản còn hạn giữ nguyên từng byte")
+        add("recover.keep", "chọn giữ bản nháp cho tới khi tự xóa: bản cũ đến mấy cũng còn")
+        add("recover.remove", "bỏ một bản nháp khỏi danh sách trong lúc đang khôi phục bản khác: chỉ bản đó đi, bản đang mở lưu ra còn đủ chữ")
+        add("recover.traces", "công cụ tìm chữ rõ thấy đủ mẫu đối chứng, kể cả trong gói nén")
+        add("recover.secret", "tài liệu có mật khẩu bị tắt ngang: không còn chữ đọc được nào của nó trong thư mục khôi phục, dữ liệu ứng dụng, thư mục tạm, cạnh tài liệu")
         add("recover.unlock", "khôi phục tài liệu có mật khẩu: hỏi mật khẩu, sai thì không mở, đúng thì đủ chữ và lưu ra vẫn có mật khẩu")
         add("recover.close", "đóng bằng nút X, không sót tiến trình")
         return out
