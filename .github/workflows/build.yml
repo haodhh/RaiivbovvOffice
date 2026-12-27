@@ -6,7 +6,7 @@ name: Build
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "tests/m0/**", ".github/workflows/try-build.yml"]
+    paths-ignore: ["**.md", "tests/**", ".github/workflows/try-build.yml", ".github/workflows/check.yml"]
   workflow_dispatch:
     inputs:
       core:
@@ -47,7 +47,12 @@ jobs:
           print("editors=" + brand["editors_version"])
           PY
       - name: Chạy bộ thử của công cụ
-        run: python3 -m unittest discover -s tests -v
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install --quiet --disable-pip-version-check -r tests/requirements.txt
+          # Bài thử viết bằng JavaScript cần Node 22 trở lên
+          export PATH="$(ls -d "$RUNNER_TOOL_CACHE"/node/*/x64/bin | sort -V | tail -1):$PATH"
+          "$RUNNER_TEMP/py/bin/python" -m unittest discover -s tests -v
       - name: Lấy phần mã sẽ vá
         run: bash tools/fetch_upstream.sh "$RUNNER_TEMP/up" --light
       - name: Thử áp thương hiệu, không ghi
@@ -155,7 +160,7 @@ jobs:
       - name: Kiểm tra gói
         shell: pwsh
         run: |
-          python tools/check_package.py D:\u\desktopeditors
+          python tools/check_package.py D:\u\desktopeditors --commit $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw 'check_package' }
           foreach ($f in 'editors.exe', 'DesktopEditors.exe') {
             $v = (Get-Item "D:\u\desktopeditors\$f").VersionInfo

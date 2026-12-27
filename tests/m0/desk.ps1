@@ -8,7 +8,11 @@ Mở và điều khiển cửa sổ của bản đang thử, kể cả trên m�
 một desktop riêng của Windows: cửa sổ không hiện ra, không giành bàn phím và không thấy cửa sổ của người dùng.
 Không có -Name thì dùng màn hình bình thường. Chỉ đụng tới cửa sổ của các chương trình nằm trong -Folder.
     {"do":"run","exe":"...","args":["..."],"cwd":"..."}   mở chương trình, trả về pid
+    {"do":"shell","file":"...","class":"..."}             mở tệp như bấm đúp trong Explorer, bằng loại tệp đã đăng ký
     {"do":"windows"}                                        các cửa sổ đang hiện
+    {"do":"dialogs"}                                        chữ trong các hộp thông báo đang chờ trả lời
+    {"do":"answer","text":"..."}                            bấm nút mang chữ này trong hộp thông báo
+    {"do":"shot","handle":123,"file":"..."}                 chụp một cửa sổ Windows ra PNG, kể cả trên màn hình ẩn
     {"do":"size","w":1024,"h":768}                          đổi cỡ cửa sổ chính, w = 0 là phóng to hết màn hình
     {"do":"close"}                                          bấm nút X của mọi cửa sổ chính
     {"do":"count"}                                          số tiến trình còn chạy
@@ -16,7 +20,8 @@ Không có -Name thì dùng màn hình bình thường. Chỉ đụng tới cử
 param([Parameter(Mandatory)][string]$Folder, [string]$Name = '')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Console]::InputEncoding = New-Object Text.UTF8Encoding $false
-Add-Type -TypeDefinition @'
+Add-Type -AssemblyName System.Drawing
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -28,6 +33,8 @@ public static class Desk {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct STARTUPINFO { public int cb; public string reserved, desktop, title; public int x, y, xs, ys, xc, yc, fill, flags; public short show, cb2; public IntPtr r2, i, o, e; }
     [StructLayout(LayoutKind.Sequential)] struct PROCESS_INFORMATION { public IntPtr process, thread; public int pid, tid; }
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct SHELLEXECUTEINFO { public int cb; public uint mask; public IntPtr hwnd; public string verb, file, args, dir; public int show; public IntPtr inst, idList; public string cls; public IntPtr key; public uint hot; public IntPtr icon, process; }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ShellExecuteExW(ref SHELLEXECUTEINFO i);
     delegate bool Visit(IntPtr h, IntPtr p);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateDesktopW(string name, IntPtr dev, IntPtr mode, int flags, uint access, IntPtr sa);
     [DllImport("user32.dll", SetLastError = true)] static extern bool SetThreadDesktop(IntPtr h);
@@ -43,6 +50,8 @@ public static class Desk {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CreateProcessW(string app, StringBuilder cmd, IntPtr pa, IntPtr ta, bool inherit, uint flags, IntPtr env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Visit f, IntPtr p);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr ReadText(IntPtr h, uint m, IntPtr w, StringBuilder l, uint flags, uint ms, out IntPtr r);
     static IntPtr desk = IntPtr.Zero;
     static string name;
 
@@ -79,6 +88,13 @@ public static class Desk {
         CloseHandle(pi.thread); CloseHandle(pi.process);
         return pi.pid;
     }
+    // Explorer chọn chương trình theo loại tệp và đặt thư mục hiện hành là thư mục của tài liệu
+    public static bool Shell(string file, string cls) {
+        var i = new SHELLEXECUTEINFO(); i.cb = Marshal.SizeOf(typeof(SHELLEXECUTEINFO));
+        i.mask = 0x400 | (string.IsNullOrEmpty(cls) ? 0u : 1u); i.verb = "open"; i.file = file; i.dir = System.IO.Path.GetDirectoryName(file); i.show = 1; i.cls = cls;
+        if (!ShellExecuteExW(ref i)) throw new Win32Exception();
+        return true;
+    }
     public static Win[] Windows(int[] pids) {
         return On(() => {
             var found = new List<Win>();
@@ -94,6 +110,23 @@ public static class Desk {
             return found.ToArray();
         });
     }
+    [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
+    public static bool Shot(long h, string file) {
+        return On(() => {
+            RECT r; GetWindowRect((IntPtr)h, out r);
+            using (var b = new System.Drawing.Bitmap(Math.Max(1, r.R - r.L), Math.Max(1, r.B - r.T))) using (var g = System.Drawing.Graphics.FromImage(b)) {
+                IntPtr dc = g.GetHdc(); bool ok = PrintWindow((IntPtr)h, dc, 2); g.ReleaseHdc(dc);
+                b.Save(file, System.Drawing.Imaging.ImageFormat.Png); return ok;
+            }
+        });
+    }
+    static string TextOf(IntPtr h) { var s = new StringBuilder(2048); IntPtr r; ReadText(h, 0x000D, (IntPtr)2000, s, 2, 1000, out r); return s.ToString(); }
+    public static string[] Texts(long h) {
+        return On(() => { var found = new List<string>(); EnumChildWindows((IntPtr)h, (c, p) => { if (IsWindowVisible(c)) { var t = TextOf(c); if (t.Length > 0) found.Add(t); } return true; }, IntPtr.Zero); return found.ToArray(); });
+    }
+    public static bool Press(long h, string text) {
+        return On(() => { bool done = false; EnumChildWindows((IntPtr)h, (c, p) => { if (!done && TextOf(c).Replace("&", "") == text) { PostMessageW(c, 0x00F5, IntPtr.Zero, IntPtr.Zero); done = true; } return !done; }, IntPtr.Zero); return done; });
+    }
     public static bool Close(long h) { return On(() => PostMessageW((IntPtr)h, 0x0010, IntPtr.Zero, IntPtr.Zero)); }
     public static bool Size(long h, int w, int hh) {
         return On(() => { if (w == 0) return ShowWindow((IntPtr)h, 3); ShowWindow((IntPtr)h, 9); return SetWindowPos((IntPtr)h, IntPtr.Zero, 0, 0, w, hh, 0x14); });
@@ -103,6 +136,7 @@ public static class Desk {
 if ($Name) { [Desk]::Open($Name) }
 $root = (Resolve-Path -LiteralPath $Folder).Path.TrimEnd('\') + '\'
 function Get-Ours { @(Get-CimInstance Win32_Process -Property ProcessId, ExecutablePath | Where-Object { "$($_.ExecutablePath)".Replace('/', '\').StartsWith($root, 'OrdinalIgnoreCase') } | ForEach-Object { [int]$_.ProcessId }) }
+function Get-Dialogs { @([Desk]::Windows([int[]]@(Get-Ours)) | Where-Object { $_.Class -eq '#32770' }) }
 function Get-Main { @([Desk]::Windows([int[]]@(Get-Ours)) | Where-Object { -not $_.Owned -and $_.W -gt 300 -and $_.H -gt 200 }) }
 [Console]::Out.WriteLine('{"ready":true}')
 while ($null -ne ($line = [Console]::In.ReadLine())) {
@@ -111,7 +145,11 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         $c = $line | ConvertFrom-Json
         $answer = switch ($c.do) {
             'run' { @{ pid = [Desk]::Run($c.exe, [string[]]@($c.args), "$($c.cwd)") } }
+            'shell' { @{ opened = [Desk]::Shell($c.file, "$($c.class)") } }
             'windows' { @{ windows = @([Desk]::Windows([int[]]@(Get-Ours)) | ForEach-Object { @{ handle = $_.Handle; pid = $_.Pid; class = $_.Class; title = $_.Title; x = $_.X; y = $_.Y; w = $_.W; h = $_.H; owned = $_.Owned } }) } }
+            'dialogs' { @{ dialogs = @(Get-Dialogs | ForEach-Object { @{ handle = $_.Handle; title = $_.Title.Trim(); texts = @([Desk]::Texts($_.Handle)) } }) } }
+            'answer' { @{ pressed = [bool]@(Get-Dialogs | Where-Object { [Desk]::Press($_.Handle, $c.text) }).Count } }
+            'shot' { @{ saved = [Desk]::Shot([long]$c.handle, $c.file) } }
             'size' { $m = @(Get-Main); foreach ($w in $m) { [void][Desk]::Size($w.Handle, [int]$c.w, [int]$c.h) }; @{ sized = $m.Count } }
             'close' { $m = @(Get-Main); foreach ($w in $m) { [void][Desk]::Close($w.Handle) }; @{ asked = $m.Count } }
             'count' { @{ count = @(Get-Ours).Count } }

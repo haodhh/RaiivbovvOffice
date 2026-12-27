@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "brand"))
 import rules as R  # noqa: E402
 
-COMPONENTS = ("desktop-apps", "desktop-sdk", "sdkjs", "web-apps")
+COMPONENTS = ("desktop-apps", "desktop-sdk", "document-templates", "sdkjs", "web-apps")
 TEXT = {".json", ".iss", ".less", ".txt"}
 
 

@@ -5,7 +5,7 @@ Bấm qua các trang của bộ cài như người chỉ chấp nhận giấy ph
 
 .DESCRIPTION
 Chạy cùng lúc với installer_check.ps1, trên máy thử mà PowerShell có quyền quản trị (máy của GitHub). Trên máy
-thường, bộ cài chạy với quyền cao hơn nên không bấm hộ được. Giao diện bộ cài phải là tiếng Anh.
+thường, bộ cài chạy với quyền cao hơn nên không bấm hộ được. Hiểu giao diện bộ cài tiếng Việt, tiếng Séc và tiếng Anh.
 Mỗi trang được chụp lại và ghi vào cac-trang.txt; với danh sách lựa chọn thì ghi thêm mục nào đang được chọn.
 Mã thoát: 0 đã bấm tới Finish, 1 có hộp thông báo lạ, 2 hết giờ.
 #>
@@ -101,9 +101,9 @@ while ((Get-Date) -lt $end) {
     $w = @($windows | Where-Object { $_.Class -in 'TSelectLanguageForm', 'TWizardForm' })[0]
     if (-not $w) { continue }
     $parts = @([Wizard]::Inside($w.Handle))
-    $accept = @($parts | Where-Object { $_.Class -eq 'TNewRadioButton' -and $_.Text -match 'accept' -and $_.Text -notmatch 'not' })[0]
+    $accept = @($parts | Where-Object { $_.Class -eq 'TNewRadioButton' -and $_.Text.Replace('&', '') -match 'I accept|Tôi chấp nhận|^Souhlas' })[0]
     if ($accept -and -not [Wizard]::IsChecked($accept.Handle)) { [Wizard]::Click($w.Handle, $accept.Handle); Write-Note "      chọn: $($accept.Text)"; continue }
-    $next = @($parts | Where-Object { $_.Class -eq 'TNewButton' -and $_.Enabled -and $_.Text -match '^&?(Next|Install|Finish|OK)\b' })[0]
+    $next = @($parts | Where-Object { $_.Class -eq 'TNewButton' -and $_.Enabled -and $_.Text.Replace('&', '') -match '^(Next|Install|Finish|OK|Tiếp theo|Cài đặt|Hoàn thành|Další|Instalovat|Dokončit)\b' })[0]
     if (-not $next) { continue }
     $texts = @($parts | Where-Object { $_.Class -eq 'TNewStaticText' -and $_.Text } | ForEach-Object { ($_.Text -replace '\s+', ' ').Trim() })
     $now = ($texts -join '|') + $next.Text
@@ -112,7 +112,7 @@ while ((Get-Date) -lt $end) {
     Save-Picture $w.Handle (Join-Path $Out ('trang-{0:00}.png' -f $page))
     Write-Note ("Trang {0}: {1}" -f $page, (($texts | Select-Object -First 2) -join ' - '))
     foreach ($list in @($parts | Where-Object { $_.Class -eq 'TNewCheckListBox' })) { [Wizard]::Items($list.Handle) | Select-Object -First 6 | ForEach-Object { Write-Note "      $_" } }
-    if ($next.Text -match 'Finish') { $finished = $true }
+    if ($next.Text.Replace('&', '') -match '^(Finish|Hoàn thành|Dokončit)') { $finished = $true }
     Write-Note "      bấm: $($next.Text.Replace('&', ''))"
     [Wizard]::Click($w.Handle, $next.Handle)
 }

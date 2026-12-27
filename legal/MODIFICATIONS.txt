@@ -16,5 +16,18 @@ The modifications made by the @name@ contributors, with their dates:
             Vietnamese keyboard such as UniKey.
 2026-12-26  Starting the app no longer leaves a debug.log file in the folder of the document.
 2026-12-26  The build script tries again when a download for the installer fails.
+2026-12-27  The build script checks the content of these downloads and never keeps a file that was
+            cut off.
+2026-12-27  The interface and the installer start in Vietnamese unless Windows uses a language
+            other than English.
+2026-12-27  New documents use Times New Roman, A4 and the margins of Vietnamese official documents;
+            the Czech and English ones use A4.
+2026-12-27  Typed hyphens stay hyphens unless the user turns the replacement on.
+2026-12-27  Typed text keeps the language of the document. Taking it from the keyboard layout is a
+            setting, off by default.
+2026-12-27  Command-line options for debugging, such as a remote debugging port or a network log,
+            apply to one run and are no longer stored in the settings.
+2026-12-27  Column, line and area charts whose file places both axes on the left are drawn
+            correctly.
 
 Full history: @repo@/commits

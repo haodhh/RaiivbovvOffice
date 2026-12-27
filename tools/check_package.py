@@ -2,10 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Kiểm tra một bản dựng: đủ tệp, đủ thông báo pháp lý, đúng thương hiệu.
 
-    python tools/check_package.py <thư mục cài>          bản Windows hoàn chỉnh
-    python tools/check_package.py --common <common.tar>   riêng phần soạn thảo
+    python tools/check_package.py <thư mục cài> [--commit <sha>]   bản Windows hoàn chỉnh, đúng commit đã nêu
+    python tools/check_package.py --common <common.tar>            riêng phần soạn thảo
+    python tools/check_package.py --files <thư mục> [--expect zip,exe]
+        các gói tải về: tên đúng quy ước, mỗi tệp khớp đúng dòng mang tên nó trong SHA256SUMS.txt
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -52,7 +55,7 @@ class Tar:
         return self.tar.extractfile(self.members[name]).read()
 
 
-def check(pkg, windows):
+def check(pkg, windows, commit=None):
     brand = json.loads((ROOT / "brand" / "brand.json").read_text(encoding="utf-8"))
     name, repo, bad = brand["name"], brand["repo"], []
 
@@ -69,6 +72,9 @@ def check(pkg, windows):
     notice, changes = text("NOTICE"), text("MODIFICATIONS.txt")
     need(f"{name} is a modified version of Euro-Office" in notice, "NOTICE không nói đây là bản sửa đổi")
     need(f"{repo}/tree/" in notice, "NOTICE không dẫn tới mã nguồn của bản dựng")
+    if commit:
+        built = re.search(re.escape(repo) + r"/tree/([0-9a-f]{40})", notice)
+        need(built and built[1] == commit, f"gói dựng từ commit {built[1][:12] if built else 'không rõ'}, cần {commit[:12]}")
     need("ONLYOFFICE" in notice and "Ascensio System SIA" in notice, "NOTICE thiếu nhà phát triển gốc")
     need(not re.search(r"@[a-z_]+@|M4_[A-Z]|proton\.me", notice), "NOTICE còn chỗ chưa thay")
     need(f"Modifications to {name}" in changes and brand["modified_since"] in changes, "MODIFICATIONS.txt thiếu phần của mình")
@@ -93,6 +99,11 @@ def check(pkg, windows):
         joined = text(f"editors/sdkjs/{e}/sdk-all-min.js") + text(f"editors/sdkjs/{e}/sdk-all.js")
         need(name in joined, f"sdkjs/{e}: tệp lưu ra sẽ không ghi tên {name}")
 
+    # Tài liệu trống của mình phải thay được bản gốc, đúng từng byte
+    for ours in sorted((ROOT / "brand" / "files" / "document-templates" / "new").rglob("new.*")):
+        f = f"converter/empty/{ours.parent.name}/{ours.name}"
+        need(f in pkg.names and pkg.read(f) == ours.read_bytes(), f"{f} không phải mẫu trống của {name}")
+
     langs = {n.split("/")[2] for n in pkg.names if n.startswith("converter/templates/")}
     need(langs == {"EN"}, f"bộ mẫu: {sorted(langs)}")
     longest = max(pkg.names, key=len, default="")
@@ -102,14 +113,62 @@ def check(pkg, windows):
     return bad, size
 
 
+def check_files(folder, expect=("zip", "exe")):
+    """Đối chiếu các gói đã tải với SHA256SUMS.txt. Trả về (lỗi, {đuôi: đường dẫn})."""
+    brand = json.loads((ROOT / "brand" / "brand.json").read_text(encoding="utf-8"))
+    pattern = re.compile(rf"{re.escape(brand['name'])}-\d+\.\d+\.\d+-\d+-windows-x64\.(zip|exe)")
+    bad, found, sums = [], {}, {}
+    lists = sorted(Path(folder).rglob("SHA256SUMS.txt"))
+    if not lists:
+        return ["không có SHA256SUMS.txt"], found
+    for f in lists:
+        for line in f.read_text(encoding="utf-8").splitlines():
+            m = re.fullmatch(r"([0-9a-f]{64})  ([^/\\]+)", line)
+            if not m or sums.get(m[2], m[1]) != m[1]:
+                bad.append(f"{f.name} có dòng không hợp lệ: {line[:100]!r}")
+            else:
+                sums[m[2]] = m[1]
+    for p in sorted(Path(folder).rglob("*")):
+        if not p.is_file() or p.suffix.lower() not in (".zip", ".exe", ".msi"):
+            continue
+        name = pattern.fullmatch(p.name)
+        if not name:
+            bad.append(f"{p.name}: tên không theo quy ước")
+        elif p.name not in sums:
+            bad.append(f"{p.name}: không có dòng nào trong SHA256SUMS.txt mang tên này")
+        elif name[1] in found:
+            bad.append(f"{p.name}: thừa, đã có {found[name[1]].name}")
+        else:
+            h = hashlib.sha256()
+            with open(p, "rb") as f:
+                while block := f.read(1 << 20):
+                    h.update(block)
+            if h.hexdigest() != sums[p.name]:
+                bad.append(f"{p.name}: mã băm {h.hexdigest()[:16]}…, cần {sums[p.name][:16]}…")
+            found[name[1]] = p
+    bad += [f"thiếu gói .{e}" for e in expect if e not in found]
+    return bad, found
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("path", type=Path)
-    ap.add_argument("--common", action="store_true", help="path là common.tar")
+    kind = ap.add_mutually_exclusive_group()
+    kind.add_argument("--common", action="store_true", help="path là common.tar")
+    kind.add_argument("--files", action="store_true", help="path là thư mục chứa gói tải về và SHA256SUMS.txt")
+    ap.add_argument("--expect", default="zip,exe", help="các gói phải có khi dùng --files")
+    ap.add_argument("--commit", help="commit của RaiivbovvOffice mà gói phải được dựng từ đó")
     a = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    bad, size = check(Tar(a.path) if a.common else Folder(a.path), not a.common)
+    if a.files:
+        bad, found = check_files(a.path, [e for e in a.expect.split(",") if e])
+        for b in bad:
+            print("SAI  " + b)
+        for p in found.values():
+            print(p)
+        sys.exit(1 if bad else 0)
+    bad, size = check(Tar(a.path) if a.common else Folder(a.path), not a.common, a.commit)
     for b in bad:
         print("SAI  " + b)
     print(f"{size} tệp, {'đạt' if not bad else str(len(bad)) + ' lỗi'}")

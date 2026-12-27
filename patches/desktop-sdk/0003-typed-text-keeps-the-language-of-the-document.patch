@@ -1,0 +1,26 @@
+diff --git a/ChromiumBasedEditors/lib/src/applicationmanager_p.h b/ChromiumBasedEditors/lib/src/applicationmanager_p.h
+index c10453b..96bba17 100644
+--- a/ChromiumBasedEditors/lib/src/applicationmanager_p.h
++++ b/ChromiumBasedEditors/lib/src/applicationmanager_p.h
+@@ -1828,7 +1828,7 @@ public:
+ 
+ 		m_bIsOnlyEditorWindowMode = false;
+ 
+-		m_bIsUseSpellCheckKeyboardInput = true;
++		m_bIsUseSpellCheckKeyboardInput = false;
+ 
+ 		m_oCS_Scripts.InitializeCriticalSection();
+ 		m_oCS_LocalFiles.InitializeCriticalSection();
+@@ -2050,7 +2050,11 @@ public:
+ 		if (pairSpell != _map->end())
+ 			m_bIsUseSpellCheckKeyboardInput = ("0" == pairSpell->second) ? false : true;
+ 		else
+-			m_bIsUseSpellCheckKeyboardInput = true;
++		{
++			// Off unless the user turns it on. Vietnamese is mostly typed with UniKey on an English keyboard
++			// layout: marking that text as English put a red line under every word
++			m_bIsUseSpellCheckKeyboardInput = false;
++		}
+ 
+ 		std::map<std::string, std::string>::iterator pairDEBUG = _map->find("ascdesktop-support-debug-info-keep");
+ 		if (pairDEBUG != _map->end() && "1" == pairDEBUG->second)

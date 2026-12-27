@@ -11,12 +11,14 @@ const READY = `(() => { const a = window.Asc && (Asc.editor || Asc.spreadsheet_a
   if (!e) return null; const mask = document.querySelector('.asc-loadmask, .loadmask'); const busy = mask && mask.offsetParent !== null;
   return { loaded: !!(e.isDocumentLoadComplete ?? e.wbModel), edit: !!(e.canEdit ? e.canEdit() : true), busy, title: document.title }; })()`;
 
-// Chờ thẻ tài liệu mới hiện ra và soạn được. before: các trang đã có từ trước, start: lúc bắt đầu mở.
+// Chờ thẻ tài liệu mới hiện ra và soạn được. before: các trang đã có từ trước, start: lúc bắt đầu mở. fresh: ứng dụng
+// cũng vừa được mở cùng tài liệu, nên cổng gỡ lỗi có thể chưa sẵn sàng và phải chừa trang chủ ra.
 // Trả về mã trang, trạng thái và số giây tới khi soạn được.
-export async function ready(before, start) {
+export async function ready(before, start, fresh = false) {
   let target, state, page;
   while (Date.now() - start < 45000) {
-    target = (await targets()).find(t => !before.has(t.id) && t.type === 'page');
+    const all = fresh ? await targets().catch(() => []) : await targets();
+    target = all.find(t => !before.has(t.id) && t.type === 'page' && (!fresh || t.url.includes('doctype')));
     if (target) break;
     await sleep(100);
   }

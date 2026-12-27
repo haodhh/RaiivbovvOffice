@@ -30,6 +30,7 @@ export class Desk {
     return answer;
   }
   run(exe, args = [], cwd = '') { return this.ask({ do: 'run', exe, args, cwd }).then(a => a.pid); }
+  shell(file, name = '') { return this.ask({ do: 'shell', file, class: name }); }
   size(w, h) { return this.ask({ do: 'size', w, h }); }
   end() { this.process.stdin.end(); }
 }

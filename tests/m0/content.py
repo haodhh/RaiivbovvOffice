@@ -454,6 +454,12 @@ def package_faults(path):
                     full = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join(folder, target))
                     if full.split("#")[0] not in z.names:
                         out.append(f"{name}: {r.get('Id')} trỏ tới {full} không có")
+        else:
+            folder, base = posixpath.split(name)
+            rels = trees.get(posixpath.join(folder, "_rels", base + ".rels"))
+            known = {r.get("Id") for r in rels.iter(REL + "Relationship")} if rels is not None else set()
+            used = {v for e in tree.iter() for k, v in e.attrib.items() if k.startswith(R) and v}
+            out += [f"{name}: dùng mã {i} không có trong danh sách liên kết" for i in sorted(used - known)]
     return out
 
 

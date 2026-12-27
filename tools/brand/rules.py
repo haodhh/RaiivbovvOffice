@@ -40,6 +40,8 @@ RULES = [
     Rule(SRC + "defines.h", '"Euro-Office Editor"', '"@name@"'),
     Rule(SRC + "defines.h", '#define APP_PROTOCOL "oo-office"', '#define APP_PROTOCOL "@protocol@"'),
     Rule(SRC + "defines.h", '#define FILE_PREFIX "eurooffice_"', '#define FILE_PREFIX "@file_prefix@"'),
+    # Ngôn ngữ khi người dùng, bộ cài và Windows đều không chọn thứ tiếng nào khác tiếng Anh
+    Rule(SRC + "defines.h", '#define APP_DEFAULT_LOCALE "en-US"', '#define APP_DEFAULT_LOCALE "vi-VN"'),
     # --- địa chỉ
     Rule(SRC + "defines.h", '"https://github.com/Euro-Office"', '"@repo@"'),
     Rule(SRC + "defines.h", '"https://onlyoffice.com/registration.aspx?desktop=true"', '"@repo@"'),

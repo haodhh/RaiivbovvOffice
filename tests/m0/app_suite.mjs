@@ -105,7 +105,7 @@ export async function runSuite(o, t) {
     started = false;
     const gone = end.closed && !end.left;
     // Tài liệu gõ dở ở bước hỏng còn chưa lưu, ứng dụng hỏi lại là đúng, nên không kết luận được gì về việc đóng
-    book.add('app.close', gone ? 'PASS' : unsaved ? 'BLOCKED' : 'FAIL', { text: `đóng bằng nút X trong ${end.seconds.toFixed(1)} giây`, reason: gone ? undefined : `còn ${end.left} tiến trình sau ${end.seconds.toFixed(0)} giây${unsaved ? ', vì còn tài liệu chưa lưu do bước trước hỏng' : ''}` });
+    book.add('app.close', gone ? 'PASS' : unsaved ? 'BLOCKED' : 'FAIL', { text: `đóng bằng nút X trong ${end.seconds.toFixed(1)} giây`, reason: gone ? undefined : `còn ${end.left} tiến trình sau ${end.seconds.toFixed(0)} giây${unsaved ? ', vì còn tài liệu chưa lưu do bước trước hỏng' : ''}${end.asks ? `, có hộp thông báo đang chờ (${end.asks})` : ''}`, artifacts: end.asks ? [end.asks] : undefined });
     const stray = t.strays();
     book.add('app.stray', stray.length ? 'FAIL' : 'PASS', { reason: stray.length ? stray.join(', ') : undefined });
     if (control) {

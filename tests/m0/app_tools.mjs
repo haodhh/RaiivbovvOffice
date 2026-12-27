@@ -155,6 +155,7 @@ export function realTools(o) {
       return ready(before, start);
     },
     size: (w, h) => desk.size(w, h).then(() => sleep(1200)),
+    closePage: closeFile,
     async edit({ page: id, kind, method, file, keys, place, picture, folded = false }) {
       const page = await Page.open(id, true);
       const type = (lines, options) => o.method ? realKeys(lines, options) : typeAll(page, lines, method, options);
@@ -176,15 +177,17 @@ export function realTools(o) {
     settle: () => sleep(Math.max(0, 90000 - (Date.now() - opened))),  // bộ cập nhật của Chromium gọi lần hai sau đúng một phút
     async close() {
       const start = Date.now();
-      let left = 0;
+      let left = 0, asks;
       if (desk) {
         await desk.ask({ do: 'close' }).catch(() => {});       // như người dùng bấm nút X, để Chromium ghi nốt nhật ký
         do { await sleep(300); left = (await desk.ask({ do: 'count' }).catch(() => ({ count: -1 }))).count; } while (left && Date.now() - start < 20000);
+        // Còn hộp thông báo đang chờ thì chụp lại, để biết vì sao ứng dụng chưa đóng
+        if (left) for (const d of (await desk.ask({ do: 'dialogs' }).catch(() => ({ dialogs: [] }))).dialogs) { asks = 'hop-thong-bao.png'; await desk.ask({ do: 'shot', handle: d.handle, file: path.join(o.out, asks) }).catch(() => {}); }
         desk.end();
       }
       const seconds = (Date.now() - start) / 1000;
       if (left) powershell('stop_app.ps1', ['-Folder', o.app], 60000);
-      return { closed: left === 0, left, seconds };
+      return { closed: left === 0, left, seconds, asks };
     },
     strays: () => [...fs.readdirSync(home), ...fs.readdirSync(o.app).filter(f => f.endsWith('.log') && fs.statSync(path.join(o.app, f)).mtimeMs > opened)],
     async wps(files, method) {

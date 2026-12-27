@@ -1,0 +1,29 @@
+diff --git a/win-linux/src/cascapplicationmanagerwrapper.cpp b/win-linux/src/cascapplicationmanagerwrapper.cpp
+index 047e127..8c2ce77 100644
+--- a/win-linux/src/cascapplicationmanagerwrapper.cpp
++++ b/win-linux/src/cascapplicationmanagerwrapper.cpp
+@@ -2072,7 +2072,8 @@ bool CAscApplicationManagerWrapper::applySettings(const wstring& wstrjson)
+         }
+ 
+         if ( objRoot.contains("spellcheckdetect") ) {
+-            setUserSettings(L"spell-check-input-mode", objRoot["spellcheckdetect"].toString() == "off" ? L"0" : L"default");
++            // "default" removes the setting, and without it the detection is off
++            setUserSettings(L"spell-check-input-mode", objRoot["spellcheckdetect"].toString() == "off" ? L"0" : L"1");
+         }
+ 
+         wstring params = QString("lang=%1&username=%3&location=%2")
+diff --git a/win-linux/src/prop/cmainwindowimpl.cpp b/win-linux/src/prop/cmainwindowimpl.cpp
+index a851314..31edf8a 100644
+--- a/win-linux/src/prop/cmainwindowimpl.cpp
++++ b/win-linux/src/prop/cmainwindowimpl.cpp
+@@ -161,7 +161,9 @@ void CMainWindowImpl::refreshAboutVersion()
+     _json_obj["uitheme"] = QString::fromStdWString(GetCurrentTheme().id());
+ #endif
+ 
+-    _json_obj["spellcheckdetect"] = AscAppManager::userSettings(L"spell-check-input-mode") != L"0" ? "auto" : "off";
++    // Off when nothing is stored, as in desktop-sdk
++    const std::wstring _spell_input = AscAppManager::userSettings(L"spell-check-input-mode");
++    _json_obj["spellcheckdetect"] = _spell_input.empty() || _spell_input == L"0" ? "off" : "auto";
+ 
+     GET_REGISTRY_USER(reg_user);
+     _json_obj["editorwindowmode"] = reg_user.value("editorWindowMode",false).toBool();

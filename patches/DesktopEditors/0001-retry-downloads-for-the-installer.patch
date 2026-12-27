@@ -1,13 +1,14 @@
 diff --git a/build/windows/packaging-helpers.ps1 b/build/windows/packaging-helpers.ps1
-index b64bd0b..14286aa 100644
+index b64bd0b..5f41353 100644
 --- a/build/windows/packaging-helpers.ps1
 +++ b/build/windows/packaging-helpers.ps1
-@@ -36,6 +36,19 @@ function Assert-LastExit([string]$What) {
+@@ -36,6 +36,44 @@ function Assert-LastExit([string]$What) {
      if ($LASTEXITCODE -ne 0) { throw "$What failed (exit $LASTEXITCODE)." }
  }
  
 +# Try a download again when it fails: a server that is busy for a minute (GitHub
-+# answered 503 here) must not cost a build of half an hour.
++# answered 503 here) must not cost a build of half an hour. Eight tries, then the
++# last error stops the build.
 +function Invoke-WithRetry([string]$What, [scriptblock]$Download) {
 +    for ($attempt = 1; ; $attempt++) {
 +        try { return & $Download }
@@ -19,10 +20,34 @@ index b64bd0b..14286aa 100644
 +    }
 +}
 +
++# The name git gives to a file with this content, as listed by GitHub's API.
++function Get-GitBlobId([string]$Path) {
++    $data = [IO.File]::ReadAllBytes($Path)
++    $head = [Text.Encoding]::ASCII.GetBytes("blob $($data.Length)`0")
++    $sha = [Security.Cryptography.SHA1]::Create()
++    try { return -join ($sha.ComputeHash([byte[]]($head + $data)) | ForEach-Object { $_.ToString('x2') }) }
++    finally { $sha.Dispose() }
++}
++
++# Download to a temporary name and check the content before the file gets its real
++# name: a file that was cut off must never be taken for a complete one later.
++function Save-GitBlob([string]$Uri, [string]$Path, [string]$BlobId) {
++    $part = "$Path.part"
++    try {
++        Invoke-WithRetry (Split-Path -Leaf $Path) {
++            Invoke-WebRequest -Uri $Uri -OutFile $part -UseBasicParsing
++            $got = Get-GitBlobId $part
++            if ($got -ne $BlobId) { throw "the content is not the listed one ($got instead of $BlobId)" }
++        }
++        Move-Item -Force -LiteralPath $part -Destination $Path
++    }
++    finally { if (Test-Path -LiteralPath $part) { Remove-Item -Force -LiteralPath $part } }
++}
++
  # Windows' own bsdtar. Always by full path: on the build PATH, Cygwin's GNU tar
  # comes first (and Git's can shadow it elsewhere), and GNU tar parses "D:\..."
  # as a remote host:path archive ("Cannot connect to D: resolve failed").
-@@ -84,11 +97,11 @@ function Sync-InnoLanguages([string]$LanguagesDir) {
+@@ -84,11 +122,11 @@ function Sync-InnoLanguages([string]$LanguagesDir) {
      # anonymous limit on shared IPs.
      $token = if ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } else { $env:GH_TOKEN }
      if ($token) { $headers['Authorization'] = "Bearer $token" }
@@ -32,7 +57,7 @@ index b64bd0b..14286aa 100644
          $langDest = Join-Path $LanguagesDir $f.name
          if (-not (Test-Path $langDest)) {
 -            Invoke-WebRequest -Uri $f.download_url -OutFile $langDest
-+            Invoke-WithRetry $f.name { Invoke-WebRequest -Uri $f.download_url -OutFile $langDest }
++            Save-GitBlob $f.download_url $langDest $f.sha
              Write-Host "Staged unofficial language: $($f.name)"
          }
      }

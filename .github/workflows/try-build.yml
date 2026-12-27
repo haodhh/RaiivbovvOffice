@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Sau mỗi lần dựng: cài lên một máy Windows sạch, bấm theo mặc định như người dùng, xem bộ cài có giành
-# loại tệp nào không, rồi chạy cả bộ thử M0 trên bản đã cài. Tự bấm Next thay người vì máy này có quyền quản trị.
+# Thử bản vừa dựng trên máy Windows sạch, theo hai cách người dùng nhận nó: bộ cài bấm theo mặc định, và ZIP giải nén vào
+# một thư mục tên tiếng Việt. Chạy sau mỗi lần dựng thành công. Khi chỉ bài thử thay đổi thì chạy bài thử mới trên gói
+# thành công gần nhất. Gói luôn được kiểm nguồn trước khi cài; mã của bài thử và của gói được ghi riêng.
 name: Try
 
 on:
@@ -14,73 +15,123 @@ on:
         description: "Mã lượt dựng cần thử, để trống thì lấy lượt thành công mới nhất"
         default: ""
   push:
-    branches: [try]
+    branches: [main, try]
+    paths: ["tests/**", "tools/check_package.py", ".github/workflows/try-build.yml"]
+  pull_request:
+    paths: ["tests/m0/**", ".github/workflows/try-build.yml"]
 
 permissions:
   actions: read
   contents: read
 
 concurrency:
-  group: try-${{ github.ref }}
+  group: try-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
 
 jobs:
-  installed:
-    name: Cài và thử
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+  pick:
+    name: Chọn gói đúng nguồn
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.pick.outputs.run }}
+      commit: ${{ steps.pick.outputs.commit }}
+    steps:
+      - name: Kiểm lượt dựng
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id || inputs.run }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          api() { gh api "repos/$GITHUB_REPOSITORY/$1"; }
+          # Đẩy lên main mà có cả mã sản phẩm thì Build sẽ chạy, và lượt thử đi sau nó
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+            other=$(api "compare/$BEFORE...$GITHUB_SHA" | python3 -c 'import json,re,sys; print(sum(not re.match(r"tests/|\.github/workflows/(try-build|check)\.yml$|.*\.md$", f["filename"]) for f in json.load(sys.stdin).get("files", [])))')
+            if [ "$other" != 0 ]; then echo "Có $other tệp của sản phẩm, để Build gọi lượt thử" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          fi
+          [ -n "$RUN" ] || RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          case "$RUN" in ''|*[!0-9]*) echo "::error::không tìm thấy lượt dựng: $RUN"; exit 1;; esac
+          api "actions/runs/$RUN" > run.json
+          python3 - <<'PY'
+          import json, os, sys
+          run, repo = json.load(open("run.json")), os.environ["GITHUB_REPOSITORY"]
+          want = {"path": ".github/workflows/build.yml", "head_branch": "main", "status": "completed", "conclusion": "success"}
+          wrong = [f"{k} là {run.get(k)!r}, cần {v!r}" for k, v in want.items() if str(run.get(k)).split("@")[0] != v]
+          if (run.get("head_repository") or {}).get("full_name") != repo: wrong.append("mã đến từ kho khác")
+          if run.get("event") not in ("push", "workflow_dispatch"): wrong.append(f"lượt dựng do {run.get('event')} gọi")
+          if wrong:
+              print("::error::không thử gói này: " + "; ".join(wrong)); sys.exit(1)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f: f.write(f"run={run['id']}\ncommit={run['head_sha']}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f: f.write(f"Gói của Build {run['run_number']} (lượt {run['id']}), commit `{run['head_sha']}`\n\nBài thử tại `{os.environ['GITHUB_SHA']}`\n")
+          PY
+
+  windows:
+    name: ${{ matrix.name }}
+    needs: pick
+    if: needs.pick.outputs.run != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { form: installer, name: Bản cài, app: 'C:\Program Files\RaiivbovvOffice\DesktopEditors' }
+          - { form: zip, name: Bản ZIP, app: 'C:\Bộ văn phòng 2026\RaiivbovvOffice' }
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
     env:
-      PYTHONUTF8: "1"
-      APP: C:\Program Files\RaiivbovvOffice\DesktopEditors
+      APP: ${{ matrix.app }}
+      COMMIT: ${{ needs.pick.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
-      - name: Chọn lượt dựng
-        id: pick
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN: ${{ github.event.workflow_run.id || inputs.run }}
-        run: |
-          $run = $env:RUN
-          if (-not $run) { $run = gh run list --repo $env:GITHUB_REPOSITORY --workflow build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId' }
-          if ($run -notmatch '^\d+$') { throw "không tìm thấy lượt dựng: $run" }
-          "run=$run" >> $env:GITHUB_OUTPUT
-          "Thử lượt dựng $run" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: RaiivbovvOffice-windows-x64-installer
-          path: setup
-          run-id: ${{ steps.pick.outputs.run }}
+          name: RaiivbovvOffice-windows-x64-${{ matrix.form }}
+          path: goi
+          run-id: ${{ needs.pick.outputs.run }}
           github-token: ${{ github.token }}
-      - name: Đối chiếu mã kiểm tra
-        shell: pwsh
+      - name: Kiểm tên và mã băm của gói
         run: |
-          $setup = @(Get-ChildItem -Recurse setup -Filter *.exe)
-          $sums = Get-Content (Get-ChildItem -Recurse setup -Filter SHA256SUMS.txt).FullName -Raw
-          if ($setup.Count -ne 1 -or $sums -notmatch (Get-FileHash $setup[0].FullName).Hash.ToLower()) { throw 'bộ cài không khớp mã kiểm tra' }
-          "SETUP=$($setup[0].FullName)" >> $env:GITHUB_ENV
-      - name: Màn hình như máy thường
-        shell: pwsh
+          $file = python tools/check_package.py --files goi --expect ${{ matrix.form == 'zip' && 'zip' || 'exe' }}
+          $file | Write-Host
+          if ($LASTEXITCODE) { throw 'gói không đúng' }
+          "PACKAGE=$($file | Select-Object -Last 1)" >> $env:GITHUB_ENV
+      - name: Chuẩn bị máy và công cụ
         run: |
-          # Máy của GitHub chỉ rộng 1024 điểm, thanh công cụ phải giấu bớt nút
+          # Máy của GitHub chỉ rộng 1024 điểm; cỡ hẹp có bài thử riêng ở pdf_matrix.mjs
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          Add-Type -AssemblyName System.Windows.Forms
-          "màn hình: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+          python -m venv "$env:RUNNER_TEMP\py"
+          & "$env:RUNNER_TEMP\py\Scripts\python.exe" -m pip install --quiet --disable-pip-version-check -r tests/requirements.txt
+          if ($LASTEXITCODE) { throw 'pip' }
+          "PYTHON=$env:RUNNER_TEMP\py\Scripts\python.exe" >> $env:GITHUB_ENV
+          "$env:RUNNER_TEMP\py\Scripts" >> $env:GITHUB_PATH
+          # Bộ thử cần WebSocket có sẵn trong Node 22 trở lên
+          $node = Get-ChildItem "$env:RUNNER_TOOL_CACHE\node" -Directory | Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          "$($node.FullName)\x64" >> $env:GITHUB_PATH
+          New-Item -ItemType Directory -Force out | Out-Null
           # Kết quả hiện ngay ở trang của lượt chạy, đọc được mà không cần đăng nhập
           @'
           param([string]$Title, [string[]]$Path)
-          $text = (Get-Content $Path -Encoding utf8) -join "`n"
+          $text = (Get-Content -LiteralPath $Path -Encoding utf8 -ErrorAction SilentlyContinue) -join "`n"
+          if (-not $text) { $text = 'không có kết quả nào được ghi' }
           '```', $text, '```' >> $env:GITHUB_STEP_SUMMARY
           Write-Host $text
-          Write-Host "::notice title=$Title::$($text.Replace('%', '%25').Replace("`n", '%0A'))"
+          Write-Host "::notice title=$Title::$($text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
           '@ | Set-Content "$env:RUNNER_TEMP\bao.ps1" -Encoding utf8
+
       - name: Giả một bộ văn phòng đã có sẵn
-        shell: pwsh
+        if: matrix.form == 'installer'
         run: |
-          New-Item -ItemType Directory -Force out | Out-Null
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/assoc_snapshot.ps1 -Out out/may-sach.json
           $classes = 'HKEY_LOCAL_MACHINE\SOFTWARE\Classes'
           foreach ($e in (Get-Content out/may-sach.json -Raw | ConvertFrom-Json).PSObject.Properties.Name) {
@@ -88,16 +139,16 @@ jobs:
             [Microsoft.Win32.Registry]::SetValue("$classes\OtherOffice.$e\shell\open\command", '', "$env:SystemRoot\System32\notepad.exe `"%1`"")
           }
       - name: Cài với mọi lựa chọn mặc định
-        shell: pwsh
+        if: matrix.form == 'installer'
         run: |
-          $clicker = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'tests/m0/click_installer.ps1', '-Setup', "`"$env:SETUP`"", '-Out', 'out/bo-cai'
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/installer_check.ps1 -Setup $env:SETUP -Out out/lien-ket
+          $clicker = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'tests/m0/click_installer.ps1', '-Setup', "`"$env:PACKAGE`"", '-Out', 'out/bo-cai'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/installer_check.ps1 -Setup $env:PACKAGE -Out out/lien-ket
           $code = $LASTEXITCODE
           $clicker.WaitForExit(30000) | Out-Null
           & "$env:RUNNER_TEMP\bao.ps1" 'Bộ cài bấm theo mặc định' out/bo-cai/cac-trang.txt, out/lien-ket/ket-qua.txt
           if ($code -ne 0) { throw "installer_check: $code" }
       - name: Đóng ứng dụng bộ cài vừa mở, so lại liên kết tệp
-        shell: pwsh
+        if: matrix.form == 'installer'
         run: |
           Start-Sleep 12
           $open = @(Get-Process editors -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 })
@@ -112,25 +163,98 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/stop_app.ps1 -Folder $env:APP
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/installer_check.ps1 -CheckOnly -Out out/lien-ket
           if ($LASTEXITCODE -ne 0) { throw 'liên kết tệp đổi sau khi mở ứng dụng' }
-      - name: Kiểm tra gói đã cài
-        shell: pwsh
-        run: python tools/check_package.py $env:APP
-      - name: Mở, gõ, lưu, đo mạng trên bản đã cài
-        shell: pwsh
+      - name: Giải nén ZIP vào thư mục tên tiếng Việt
+        if: matrix.form == 'zip'
         run: |
-          pip install --quiet openpyxl==3.1.5
+          New-Item -ItemType Directory -Force $env:APP | Out-Null
+          & "$env:SystemRoot\System32\tar.exe" -xf $env:PACKAGE -C $env:APP
+          if ($LASTEXITCODE) { throw "tar: $LASTEXITCODE" }
+
+      - name: Kiểm nội dung và commit của bản đang thử
+        run: |
+          python tools/check_package.py $env:APP --commit $env:COMMIT
+          if ($LASTEXITCODE) { throw 'check_package' }
+          python tests/m0/tree.py list $env:APP out/tep.json
           python tests/m0/make_samples.py out/mau
-          # Bộ thử cần WebSocket có sẵn trong Node 22 trở lên
-          $node = Get-ChildItem "$env:RUNNER_TOOL_CACHE\node" -Directory | Sort-Object { [version]$_.Name } | Select-Object -Last 1
-          & "$($node.FullName)\x64\node.exe" tests/m0/run_app.mjs $env:APP out/mau out/ung-dung
-          $code = $LASTEXITCODE
-          & "$env:RUNNER_TEMP\bao.ps1" 'Bộ thử trên bản đã cài' out/ung-dung/ket-qua.txt
-          if ($code -ne 0) { throw "run_app: $code" }
+          if ($LASTEXITCODE) { throw 'thiếu tệp mẫu' }
+      - name: Chạy các bộ thử
+        run: |
+          # Bộ nào hỏng thì các bộ sau vẫn chạy, để một lượt cho biết hết. Mỗi bộ có thời hạn riêng.
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $suites = [ordered]@{
+            'Chuyển định dạng'                = { python tests/m0/convert_smoke.py $env:APP out/mau out/chuyen --package $env:PACKAGE }
+            'Tài liệu mới, hồ sơ trắng'       = { node tests/m0/new_documents.mjs $env:APP out/mau out/moi --package $env:PACKAGE }
+            'Mở từ nhiều nơi'                 = { node tests/m0/start_places.mjs $env:APP out/mau out/mo --package $env:PACKAGE }
+            'Gõ, lưu, đo mạng'                = { node tests/m0/run_app.mjs $env:APP out/mau out/ung-dung --package $env:PACKAGE }
+            'Chèn chữ vào PDF'                = { node tests/m0/pdf_matrix.mjs $env:APP out/mau out/pdf --package $env:PACKAGE }
+          }
+          if ('${{ matrix.form }}' -eq 'zip') { $suites.Remove('Chèn chữ vào PDF') }
+          $bad = @()
+          foreach ($name in $suites.Keys) {
+            Write-Host "::group::$name"
+            & $suites[$name] 2>&1 | Tee-Object -Variable said | Out-Host
+            $code = $LASTEXITCODE
+            Write-Host '::endgroup::'
+            $said | Out-File -Encoding utf8 out/vua-chay.txt
+            & "$env:RUNNER_TEMP\bao.ps1" "$name, ${{ matrix.name }}" out/vua-chay.txt
+            if ($code) { $bad += "$name (mã $code)" }
+            powershell -NoProfile -ExecutionPolicy Bypass -File tests/m0/stop_app.ps1 -Folder $env:APP
+          }
+          Remove-Item out/vua-chay.txt
+          if ($bad) { throw "Chưa đạt: $($bad -join ', ')" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: ket-qua-thu
+          name: ket-qua-${{ matrix.form }}
+          # Nhật ký mạng có thể chứa địa chỉ và đường dẫn, nên không đưa lên
           path: |
             out
-            !out/ung-dung/netlog.json
+            !out/**/netlog.json
+          retention-days: 14
+
+  readers:
+    name: Trình đọc độc lập và so hai gói
+    needs: [pick, windows]
+    if: always() && needs.pick.outputs.run != '' && needs.windows.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ket-qua-*
+          path: kq
+      - name: Bộ cài và ZIP có chứa cùng các tệp không
+        run: |
+          code=0
+          python3 tests/m0/tree.py diff kq/ket-qua-zip/tep.json kq/ket-qua-installer/tep.json | tee so.txt || code=$?
+          { echo '```'; cat so.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=So tệp của ZIP và bộ cài::$(sed 's/%/%25/g' so.txt | awk '{printf "%s%%0A", $0}')"
+          exit $code
+        shell: bash
+      - name: Cài LibreOffice
+        if: always()
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress > /dev/null
+          soffice --version
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install --quiet --disable-pip-version-check -r tests/requirements.txt
+      - name: LibreOffice mở những gì RaiivbovvOffice ghi ra
+        if: always()
+        run: |
+          code=0
+          "$RUNNER_TEMP/py/bin/python" tests/m0/libreoffice_check.py kq/ket-qua-installer/chuyen kq/ket-qua-installer/ung-dung doc | tee doc.txt || code=$?
+          { echo '```'; cat doc.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=LibreOffice đọc lại::$(sed 's/%/%25/g' doc.txt | awk '{printf "%s%%0A", $0}')"
+          exit $code
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ket-qua-doc-lap
+          path: doc
           retention-days: 14

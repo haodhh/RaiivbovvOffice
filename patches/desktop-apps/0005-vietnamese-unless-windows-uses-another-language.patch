@@ -1,0 +1,42 @@
+diff --git a/package/inno/common.iss b/package/inno/common.iss
+index cbb2c3b..9c2d372 100644
+--- a/package/inno/common.iss
++++ b/package/inno/common.iss
+@@ -118,7 +118,12 @@ SolidCompression=yes
+ Compression=lzma2/ultra64
+ LZMAUseSeparateProcess=yes
+ 
++; The language dialog starts with the first language of the list
++ShowLanguageDialog=yes
++LanguageDetectionMethod=none
++
+ [Languages]
++Name: vi; MessagesFile: compiler:Languages\Vietnamese.isl;
+ #ifdef _EuroOffice
+ Name: en; MessagesFile: compiler:Default.isl;
+ Name: ru; MessagesFile: compiler:Languages\Russian.isl;
+@@ -149,10 +154,8 @@ Name: sl; MessagesFile: compiler:Languages\Slovenian.isl;
+ Name: sv; MessagesFile: compiler:Languages\Swedish.isl;
+ Name: tr; MessagesFile: compiler:Languages\Turkish.isl;
+ #if Int(DecodeVer(PREPROCVER,1)) < 6
+-Name: vi; MessagesFile: compiler:Languages\Vietnamese.islu;
+ Name: hy_AM; MessagesFile: compiler:Languages\Armenian.islu;
+ #else
+-Name: vi; MessagesFile: compiler:Languages\Vietnamese.isl;
+ Name: hy_AM; MessagesFile: compiler:Languages\Armenian.isl;
+ #endif
+ Name: zh_CN; MessagesFile: compiler:Languages\ChineseSimplified.isl;
+diff --git a/win-linux/src/clangater.cpp b/win-linux/src/clangater.cpp
+index 658d6c7..e206ee1 100644
+--- a/win-linux/src/clangater.cpp
++++ b/win-linux/src/clangater.cpp
+@@ -396,6 +396,9 @@ void CLangater::init()
+         // neither the user nor the installer chose a language: follow the system's display languages
+         // in order of preference (Windows display languages; LANGUAGE, LC_ALL, LC_MESSAGES or LANG on Linux)
+         for ( const auto& l : QLocale::system().uiLanguages() ) {
++            // Many computers in Vietnam run Windows in English: that isn't a choice of language,
++            // so APP_DEFAULT_LOCALE applies. The installer and the settings offer English
++            if ( l == "en" || l.startsWith("en-") || l.startsWith("en_") ) continue;
+             if ( !(_lang = _find_lang(l)).isEmpty() ) break;
+         }
+     }

@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Kiểm nhanh mọi thay đổi trong vài phút, kể cả thay đổi chỉ sửa bài thử: bài kiểm của công cụ, cú pháp JavaScript và
+# PowerShell, bản vá còn áp được không. Không cần gói dựng sẵn và không có quyền gì ngoài đọc mã.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main, try]
+    paths-ignore: ["**.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tools:
+    name: Công cụ và bài thử
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Chuẩn bị Python và Node
+        run: |
+          python -m venv "$env:RUNNER_TEMP/py"
+          $bin = if ($IsWindows) { "$env:RUNNER_TEMP/py/Scripts" } else { "$env:RUNNER_TEMP/py/bin" }
+          & "$bin/python" -m pip install --quiet --disable-pip-version-check -r tests/requirements.txt
+          if ($LASTEXITCODE) { throw 'pip' }
+          $bin >> $env:GITHUB_PATH
+          # Bài thử cần Node 22 trở lên: lấy bản mới nhất có sẵn trên máy
+          $node = Get-ChildItem "$env:RUNNER_TOOL_CACHE/node" -Directory | Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          $(if ($IsWindows) { "$($node.FullName)/x64" } else { "$($node.FullName)/x64/bin" }) >> $env:GITHUB_PATH
+      - name: Cú pháp JavaScript và PowerShell
+        run: |
+          node --version
+          $bad = 0
+          foreach ($f in Get-ChildItem -Recurse tests -Include *.mjs) { node --check $f.FullName; if ($LASTEXITCODE) { $bad++ } }
+          foreach ($f in Get-ChildItem -Recurse tests, tools -Include *.ps1) {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)
+            foreach ($e in $errors) { $bad++; Write-Host "::error file=$($f.FullName),line=$($e.Extent.StartLineNumber)::$($e.Message)" }
+          }
+          if ($bad) { throw "$bad chỗ sai cú pháp" }
+      - name: PowerShell 5.1 đọc được các script
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          # Windows PowerShell đọc tệp không có dấu UTF-8 theo bảng mã của máy, nên chữ có dấu phải nằm trong tệp có dấu đó
+          $bad = 0
+          foreach ($f in Get-ChildItem -Recurse tests, tools -Include *.ps1) {
+            $errors = $null; $tokens = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors)
+            foreach ($e in $errors) { $bad++; Write-Host "::error file=$($f.FullName),line=$($e.Extent.StartLineNumber)::$($e.Message)" }
+            $marked = [IO.File]::ReadAllBytes($f.FullName)[0] -eq 0xEF
+            $spoken = @($tokens | Where-Object { $_.Kind -in 'StringLiteral', 'StringExpandable', 'HereStringLiteral', 'HereStringExpandable' -and $_.Text -match '[^\x00-\x7F]' })
+            if (-not $marked -and $spoken.Count) { $bad++; Write-Host "::error file=$($f.FullName),line=$($spoken[0].Extent.StartLineNumber)::chuỗi có dấu trong tệp thiếu dấu UTF-8" }
+          }
+          if ($bad) { throw "$bad loi" }
+      - name: Bài kiểm của công cụ
+        run: |
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE) { throw 'unittest' }
+
+  patches:
+    name: Bản vá trên mã đã ghim
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lấy phần mã sẽ vá
+        run: bash tools/fetch_upstream.sh "$RUNNER_TEMP/up" --light
+      - name: Thử áp thương hiệu và bản vá, không ghi
+        run: python3 tools/apply_brand.py "$RUNNER_TEMP/up" --check
+      - name: Tài liệu trống sinh lại phải giống bản trong kho
+        run: |
+          python3 tools/brand/blank_documents.py "$RUNNER_TEMP/up"
+          git diff --exit-code --stat -- brand/files/document-templates

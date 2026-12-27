@@ -1,0 +1,30 @@
+diff --git a/apps/documenteditor/main/app/controller/Main.js b/apps/documenteditor/main/app/controller/Main.js
+index db2f78e..c3cc6a4 100644
+--- a/apps/documenteditor/main/app/controller/Main.js
++++ b/apps/documenteditor/main/app/controller/Main.js
+@@ -3332,7 +3332,9 @@ define([
+                 Common.Utils.InternalSettings.set("de-settings-autoformat-smart-quotes", value);
+                 me.api.asc_SetAutoCorrectSmartQuotes(value);
+ 
+-                value = Common.localStorage.getBool("de-settings-autoformat-hyphens", true);
++                // Off unless the user turns it on: Vietnamese official documents are written with a hyphen,
++                // and replacing " - " with a dash changed what was typed
++                value = Common.localStorage.getBool("de-settings-autoformat-hyphens", false);
+                 Common.Utils.InternalSettings.set("de-settings-autoformat-hyphens", value);
+                 me.api.asc_SetAutoCorrectHyphensWithDash(value);
+    
+diff --git a/apps/presentationeditor/main/app/controller/Main.js b/apps/presentationeditor/main/app/controller/Main.js
+index 94d640d..11436c9 100644
+--- a/apps/presentationeditor/main/app/controller/Main.js
++++ b/apps/presentationeditor/main/app/controller/Main.js
+@@ -2750,7 +2750,9 @@ define([
+                 Common.Utils.InternalSettings.set("pe-settings-autoformat-smart-quotes", value);
+                 me.api.asc_SetAutoCorrectSmartQuotes(value);
+ 
+-                value = Common.localStorage.getBool("pe-settings-autoformat-hyphens", true);
++                // Off unless the user turns it on: Vietnamese official documents are written with a hyphen,
++                // and replacing " - " with a dash changed what was typed
++                value = Common.localStorage.getBool("pe-settings-autoformat-hyphens", false);
+                 Common.Utils.InternalSettings.set("pe-settings-autoformat-hyphens", value);
+                 me.api.asc_SetAutoCorrectHyphensWithDash(value);
+ 

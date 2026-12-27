@@ -5,7 +5,8 @@
     python tests/m0/report.py plan <bộ thử> <hồ sơ> [--only xlsx,docx] [--method telex|vni]
     python tests/m0/report.py judge <thư mục kết quả>
 
-Bộ thử: app (run_app.mjs), convert (convert_smoke.py), pdf (pdf_matrix.mjs).
+Bộ thử: app (run_app.mjs), convert (convert_smoke.py), pdf (pdf_matrix.mjs), new (new_documents.mjs),
+readers (libreoffice_check.py), start (start_places.mjs).
 Hồ sơ:
     smoke          chạy được trên máy CI không có WPS, không dùng để nghiệm thu
     qualification  nghiệm thu, thiếu một mục cũng không đạt
@@ -25,7 +26,7 @@ from pathlib import Path
 CATALOG = json.loads((Path(__file__).with_name("catalog.json")).read_text(encoding="utf-8"))
 STATUS = {"PASS": "ĐẠT", "FAIL": "SAI", "SKIP": "BỎ", "BLOCKED": "VƯỚNG", "N/A": "KHÔNG ÁP DỤNG"}
 PROFILES = ("smoke", "qualification", "selection", "real-keys")
-SUITES = ("app", "convert", "pdf")
+SUITES = ("app", "convert", "pdf", "new", "readers", "start")
 KINDS = tuple(CATALOG["samples"])
 
 
@@ -50,8 +51,8 @@ def plan(suite, profile, only=(), method=None):
         raise Broken("hồ sơ real-keys cần đúng một kiểu gõ: " + ", ".join(CATALOG["methods"]))
     if profile == "real-keys" and suite != "app":
         raise Broken("hồ sơ real-keys chỉ dùng cho bộ thử app")
-    if only and suite == "pdf":
-        raise Broken("bộ thử pdf luôn chạy đủ")
+    if only and suite in ("pdf", "new", "readers", "start"):
+        raise Broken(f"bộ thử {suite} luôn chạy đủ")
     out = {}
 
     def add(key, title, need="must", why=None, **more):
@@ -60,6 +61,15 @@ def plan(suite, profile, only=(), method=None):
     def picked(kind):
         return "không nằm trong phần được chọn" if only and kind not in only else None
 
+    if suite == "readers":
+        for kind, targets in CATALOG["conversions"].items():
+            for target in targets:
+                if target != "pdf":
+                    add(f"readers.{kind}.{target}", f"LibreOffice đọc {CATALOG['samples'][kind]} đã đổi sang {target.upper()}", kind=kind, target=target)
+        for m in CATALOG["methods"]:
+            for kind in CATALOG["conversions"]:
+                add(f"readers.typed.{m}.{kind}", f"LibreOffice đọc tệp {kind} đã gõ {m} và lưu", kind=kind, method=m)
+        return out
     add(f"{suite}.source", "biết rõ gói đang thử: commit, mã kiểm tra, khớp từng tệp", need="must" if profile in ("qualification", "real-keys") else "if-present")
     if suite == "convert":
         for kind, targets in CATALOG["conversions"].items():
@@ -77,6 +87,24 @@ def plan(suite, profile, only=(), method=None):
                     add(f"pdf.{size}.{k}.{n}", f"chèn 20 câu {k} vào PDF, cửa sổ {size}, lần {n}", window=size, method=k, folded=False, total=CATALOG["sentences"])
                 add(f"pdf.{size}.{k}.folded", f"như trên, thanh công cụ thu gọn, {k}, {size}", window=size, method=k, folded=True, total=CATALOG["sentences"])
         add("pdf.close", "đóng bằng nút X, không sót tiến trình")
+        return out
+
+    if suite == "new":
+        add("new.language", "giao diện lần đầu mở là tiếng Việt, hoặc theo Windows khi Windows không dùng tiếng Anh")
+        for n in (1, 2):
+            for kind in ("docx", "xlsx", "pptx"):
+                add(f"new.{n}.{kind}", f"tài liệu {kind} mới, lần mở ứng dụng thứ {n}: ngôn ngữ, khổ giấy, phông, đơn vị", kind=kind, turn=n)
+        add("new.options", "tham số gỡ lỗi của lượt trước không bị lưu lại")
+        add("new.close", "đóng bằng nút X, không sót tiến trình")
+        return out
+
+    if suite == "start":
+        for way, name in (("cli", "dòng lệnh"), ("explorer", "Explorer")):
+            for place, where in (("plain", "thư mục thường"), ("unicode", "đường dẫn tiếng Việt có dấu cách"), ("readonly", "thư mục chỉ đọc")):
+                # Bản ZIP không đăng ký với Windows nên không mở được từ Explorer theo loại tệp
+                add(f"start.{way}.{place}", f"mở tài liệu từ {name} ở {where}, không để lại tệp lạ", need="must" if way == "cli" else "if-present", way=way, place=place)
+        add("start.program", "thư mục chương trình không có tệp nhật ký mới")
+        add("start.close", "đóng bằng nút X, không sót tiến trình")
         return out
 
     typing_only = "hồ sơ này chỉ thử gõ bằng bộ gõ thật" if profile == "real-keys" else None

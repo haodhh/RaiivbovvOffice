@@ -1,0 +1,49 @@
+diff --git a/ChromiumBasedEditors/lib/src/applicationmanager_p.h b/ChromiumBasedEditors/lib/src/applicationmanager_p.h
+index c10453b..cf09bb3 100644
+--- a/ChromiumBasedEditors/lib/src/applicationmanager_p.h
++++ b/ChromiumBasedEditors/lib/src/applicationmanager_p.h
+@@ -1970,6 +1970,26 @@ public:
+ 		}
+ 	}
+ 
++	// Every option on the command line used to be stored and given to Chromium again at each start. For these
++	// that is dangerous: one run with a debugging port left the port open for good, so that any program could
++	// read and change the open documents, and a network log kept growing with the names of the files.
++	// They work for the run that asks for them, are never stored, and are dropped from profiles that have them
++	static bool IsForOneRunOnly(const std::string& sName)
++	{
++		static const char* const arNames[] = {
++			"remote-debugging-port", "remote-debugging-pipe", "remote-debugging-address", "remote-allow-origins",
++			"log-net-log", "net-log-capture-mode", "log-file", "enable-logging", "ssl-key-log-file",
++			"disable-web-security", "ignore-certificate-errors", "allow-running-insecure-content", "no-sandbox",
++			"load-extension", "proxy-server", "proxy-pac-url", "host-resolver-rules", "user-data-dir", "js-flags"
++		};
++		for (const char* szName : arNames)
++		{
++			if (sName == szName)
++				return true;
++		}
++		return false;
++	}
++
+ 	// работа с настройками редактора ----------------------------------------------------------
+ 	void LoadSettings()
+ 	{
+@@ -1993,7 +2013,7 @@ public:
+ 			std::wstring valueW = oSetting.GetText();
+ 			std::string value = U_TO_UTF8(valueW);
+ 
+-			if (value != "default")
++			if (value != "default" && !IsForOneRunOnly(name))
+ 				m_mapSettings.insert(std::pair<std::string, std::string>(name, value));
+ 		}
+ 	}
+@@ -2011,6 +2031,8 @@ public:
+ 		{
+ 			std::string name = pair->first;
+ 			std::string value = pair->second;
++			if (IsForOneRunOnly(name))
++				continue;
+ 			std::wstring nameW = UTF8_TO_U(name);
+ 			std::wstring valueW = UTF8_TO_U(value);
+ 
