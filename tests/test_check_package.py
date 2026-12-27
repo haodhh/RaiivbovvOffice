@@ -15,6 +15,8 @@ import check_package as C  # noqa: E402
 BRAND = json.loads((ROOT / "brand" / "brand.json").read_text(encoding="utf-8"))
 SHA = "a" * 40
 NAME, REPO = BRAND["name"], BRAND["repo"]
+sys.path.insert(0, str(ROOT / "tools" / "brand"))
+import templates  # noqa: E402
 CORE = json.loads((ROOT / "core-patches" / "allowed.json").read_text(encoding="utf-8"))
 
 
@@ -35,6 +37,10 @@ def build(folder):
         p = Path(folder) / name
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text.get(name, "x"), encoding="utf-8")
+    for name, data in templates.build().items():
+        dst = Path(folder) / "converter/templates" / name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(data)
     for ours in (ROOT / "brand/files/document-templates/new").rglob("new.*"):
         dst = Path(folder) / "converter/empty" / ours.parent.name / ours.name
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -93,6 +99,16 @@ class Package(unittest.TestCase):
         (self.app / "converter/templates/DE/a.docx").write_text("x")
         self.assertIn("bộ mẫu", "\n".join(self.faults()))
         shutil.rmtree(self.app / "converter/templates/DE")
+
+    def test_vietnamese_templates_are_the_declared_ones(self):
+        first = next(k for k in templates.build() if k.startswith("VI/Documents"))
+        self.assertIn("mẫu tiếng Việt", self.changed(f"converter/templates/{first}"))
+        self.assertIn("mẫu tiếng Việt", self.changed(f"converter/templates/{first}", "khác"))
+        self.assertIn("mẫu tiếng Việt", self.changed("converter/templates/manifest.json", "{}"))
+        extra = self.app / "converter/templates/VI/Documents/la.dotx"
+        extra.write_text("x")
+        self.assertIn("mẫu tiếng Việt", "\n".join(self.faults()))
+        extra.unlink()
 
 
 class Files(unittest.TestCase):

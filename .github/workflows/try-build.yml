@@ -237,6 +237,7 @@ jobs:
               'Tệp CSV và TSV'       = { node tests/compat/csv.mjs $env:APP out/csv }
               'Tính lại khi sửa dữ liệu' = { node tests/compat/recalc.mjs $env:APP out/tinh-lai }
               'Sắp xếp, lọc, nhóm, kéo điền' = { node tests/compat/table_ops.mjs $env:APP out/bang }
+              'Mẫu tài liệu' = { node tests/m0/templates.mjs $env:APP out/mau-tai-lieu }
               'Rà soát hợp đồng' = { node tests/compat/review.mjs $env:APP out/ra-soat }
               'Tính lại trong sổ ngẫu nhiên' = { node tests/compat/recalc_random.mjs $env:APP out/ngau-nhien --books 25 --turns 60 }
               # Bảng tính do LibreOffice vẽ ở việc sau: nó tính lại mọi công thức, còn bộ chuyển của ứng dụng in số lưu sẵn

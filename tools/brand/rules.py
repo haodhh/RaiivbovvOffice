@@ -81,9 +81,9 @@ RULES = [
     Rule("build/windows/packaging-helpers.ps1", '"{0}-DesktopEditors-{1}-windows-{2}"', '"{0}-{1}-windows-{2}"'),
     # Máy build không dùng bộ nhớ đệm Docker trên đĩa: chiếm nhiều GB mà lần sau không còn
     Rule("build/docker-bake.hcl", r"(?m)^  cache-(?:from|to) +=.*\n", "", 9, True),
-    # Chỉ giữ bộ mẫu tiếng Anh: chín ngôn ngữ kia nặng 194 MB và có tên tệp quá dài cho Windows
+    # Chỉ giữ bộ mẫu tiếng Anh: chín ngôn ngữ kia nặng 194 MB và có tên tệp quá dài cho Windows. Bộ tiếng Việt do tools/brand/templates.py dựng
     Rule("build/.docker/desktop-composer.bake.Dockerfile", "COPY desktop-apps/common/templates /converter/templates",
-         "COPY desktop-apps/common/templates/EN /converter/templates/EN"),
+         "COPY desktop-apps/common/templates/EN /converter/templates/EN\nCOPY desktop-apps/common/templates/VI /converter/templates/VI\nCOPY desktop-apps/common/templates/manifest.json /converter/templates/manifest.json"),
 ]
 
 # Thư mục được chép trước khi áp quy tắc, để bản gốc đổi gì thì mình nhận theo

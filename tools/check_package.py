@@ -115,8 +115,13 @@ def check(pkg, windows, commit=None):
         need([p["sha256"] for p in core.get("patches", [])] == [p["sha256"] for p in want["patches"]], "lõi trong gói không mang đúng các bản vá đang có trong core-patches")
         need(not want["patches"] or core.get("tree") == want["tree"], f"lõi trong gói có cây {str(core.get('tree'))[:12]}, cần {want['tree'][:12]}")
 
-    langs = {n.split("/")[2] for n in pkg.names if n.startswith("converter/templates/")}
-    need(langs == {"EN"}, f"bộ mẫu: {sorted(langs)}")
+    langs = {n.split("/")[2] for n in pkg.names if n.startswith("converter/templates/") and n.count("/") > 2}
+    need(langs == {"EN", "VI"}, f"bộ mẫu: {sorted(langs)}")
+    sys.path.insert(0, str(ROOT / "tools" / "brand"))
+    import templates
+    ours, there = {f"converter/templates/{k}": v for k, v in templates.build().items()}, {n for n in pkg.names if n.startswith("converter/templates/VI/") and not n.endswith("/")}
+    wrong = [k for k, v in ours.items() if k not in pkg.names or pkg.read(k) != v] + sorted(there - set(ours))
+    need(not wrong, f"mẫu tiếng Việt thiếu, thừa hoặc khác bản khai: {', '.join(wrong[:3])}")
     longest = max(pkg.names, key=len, default="")
     need(len(longest) < 200, f"đường dẫn quá dài ({len(longest)}): {longest}")
     size = len(pkg.names)

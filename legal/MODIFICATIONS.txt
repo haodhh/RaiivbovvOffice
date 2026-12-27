@@ -68,6 +68,9 @@ The modifications made by the @name@ contributors, with their dates:
 2026-12-27  Conditional formats and pick lists are saved in the form that every program reads.
 2026-12-27  One undo takes back a number together with the column that got wider for it.
 2026-12-27  Lists numbered with letters and Roman numerals keep them in LibreOffice.
+2026-12-27  With a Vietnamese interface the start page offers 33 Vietnamese templates: official letters,
+            contracts, forms, vouchers, stock, cash book, debts, timesheet, payroll and presentations.
+            Amounts are written in words with plain formulas, so every spreadsheet program shows them.
 2026-12-27  The Vietnamese spelling dictionary knows both ways to place the tone marks.
 2026-12-27  A CSV or TSV file that is opened, edited and saved keeps every other cell as it is: codes with
             leading zeros, long numbers, dates and amounts. Its formulas don't run. It also keeps its

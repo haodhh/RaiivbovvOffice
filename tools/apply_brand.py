@@ -20,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "brand"))
 import rules as R  # noqa: E402
+import templates  # noqa: E402
 import translations  # noqa: E402
 import words  # noqa: E402
 
@@ -223,7 +224,8 @@ def run(root, check=False, any_commit=False, log=print):
         translations.fill(tree, log)
         translations.fill_native(tree, log)
         words.fill(tree, log)
-    except (translations.Missing, words.Unknown) as e:
+        templates.fill(tree, log)
+    except (translations.Missing, words.Unknown, templates.Broken) as e:
         raise Failure(str(e))
     add_modifications(tree, expand)
     left = leftovers(tree)
