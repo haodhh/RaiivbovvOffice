@@ -75,7 +75,7 @@ async function suite(o, t) {
     const lost = (at - (last ? last[1] : marks[0][1])) / 1000;
     return { lost: Math.round(lost * 10) / 10, why: !last ? 'không còn dấu nào đã gõ' : holes.length ? `mất ${holes.length} dấu ở giữa` : lost > limit ? `mất ${lost.toFixed(0)} giây` : '' };
   }
-  const judgeOne = (id, r) => book.add(id, r.why ? 'FAIL' : 'PASS', { text: `${plan[id].title.split(':')[0]}${r.lost === undefined ? '' : `: mất ${r.lost} giây cuối`}`, expected: most, actual: r.lost, reason: r.why || undefined });
+  const judgeOne = (id, r) => book.add(id, r.why ? 'FAIL' : 'PASS', { text: `${plan[id].title.split(':')[0]}${r.lost === undefined ? '' : `: mất ${r.lost} giây cuối`}`, expected: plan[id].most, actual: r.lost, reason: r.why || undefined });
 
   try {
     if (await t.isRunning()) throw new Error('RaiivbovvOffice đang mở, hãy đóng rồi chạy lại');
@@ -207,7 +207,7 @@ async function suite(o, t) {
       try {
         const home = await homePage();
         known = new Set((await targets()).map(x => x.id));
-        const where = await home.eval(`(() => { const e = [...document.querySelectorAll('#box-recovery .file-list-body .row')].find(e => e.querySelector('.name').textContent.replace(/\\s/g, '') === 'mật.docx'); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + 120, r.y + r.height / 2]; })()`);
+        const where = await home.eval(`(() => { const e = [...document.querySelectorAll('#box-recovery .file-list-body .row')].find(e => e.querySelector('.name').textContent.replace(/\\s/g, '') === 'mật.docx'); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.x + 120, r.y + r.height / 2]; })()`);
         if (!where) throw new Error('không có trong danh sách khôi phục');
         await sleep(900);
         await home.click(...where);
