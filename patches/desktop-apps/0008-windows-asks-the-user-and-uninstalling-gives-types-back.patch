@@ -1,0 +1,111 @@
+diff --git a/package/inno/_code.iss b/package/inno/_code.iss
+index 3b14904..9deae63 100644
+--- a/package/inno/_code.iss
++++ b/package/inno/_code.iss
+@@ -590,6 +590,32 @@ begin
+   end;
+ end;
+ 
++// What a file type opened with before setup took it over
++procedure RememberPrevious(root: Integer; rootName, ext, ours: String);
++var
++  old: String;
++begin
++  if RegQueryStringValue(root, 'Software\Classes\.' + ext, '', old) and (old <> '') and (CompareText(old, ours) <> 0) then
++    RegWriteStringValue(HKEY_LOCAL_MACHINE, '{#APP_REG_PATH}\Previous', rootName + '.' + ext, old);
++end;
++
++// Uninstalling gives the type back, unless another program owns it by now or
++// the old one is gone too
++procedure GiveBack(root: Integer; rootName, ext, ours: String);
++var
++  current, old: String;
++begin
++  if not RegQueryStringValue(root, 'Software\Classes\.' + ext, '', current) then
++    Exit;
++  if CompareText(current, ours) <> 0 then
++    Exit;
++  if RegQueryStringValue(HKEY_LOCAL_MACHINE, '{#APP_REG_PATH}\Previous', rootName + '.' + ext, old) and (old <> '') and
++        RegKeyExists(HKEY_CLASSES_ROOT, old) then
++    RegWriteStringValue(root, 'Software\Classes\.' + ext, '', old)
++  else
++    RegDeleteValue(root, 'Software\Classes\.' + ext, '');
++end;
++
+ procedure DoPostInstall();
+ var
+   i, errorCode: Integer;
+@@ -628,6 +654,9 @@ begin
+ 
+       if isAssociateExtension(i) then
+       begin
++        RememberPrevious(HKEY_LOCAL_MACHINE, 'machine', ext, argsArray[0]);
++        RememberPrevious(HKEY_CURRENT_USER, 'user', ext, argsArray[0]);
++
+         if not RegValueExists(HKEY_LOCAL_MACHINE, 'Software\Classes\.' + ext, '') then begin
+           RegWriteStringValue(HKEY_LOCAL_MACHINE, 'Software\Classes\.' + ext, '', argsArray[0])
+         end else
+@@ -759,14 +788,10 @@ begin
+     RegDeleteValue(HKEY_LOCAL_MACHINE, 'Software\Classes\.' + ext + '\OpenWithProgids', argsArray[0]);
+     RegDeleteValue(HKEY_LOCAL_MACHINE, 'Software\Classes\.' + ext + '\OpenWithProgids', ExpandConstant('{#ASSOC_PROG_ID}'));
+ 
+-    RegQueryStringValue(HKEY_LOCAL_MACHINE, 'Software\Classes\.' + ext, '', str);
+-    if CompareText(str, argsArray[0]) = 0 then
+-      RegDeleteValue(HKEY_LOCAL_MACHINE, 'Software\Classes\.' + ext, '');
+-
+-    RegQueryStringValue(HKEY_CURRENT_USER, 'Software\Classes\.' + ext, '', str);
+-    if CompareText(str, argsArray[0]) = 0 then
+-      RegDeleteValue(HKEY_CURRENT_USER, 'Software\Classes\.' + ext, '');
++    GiveBack(HKEY_LOCAL_MACHINE, 'machine', ext, argsArray[0]);
++    GiveBack(HKEY_CURRENT_USER, 'user', ext, argsArray[0]);
+ 
++    str := '';
+     RegQueryStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.' + ext + '\UserChoice', 'Progid', str);
+     if CompareText(str, argsArray[0]) = 0 then
+       RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.' + ext + '\UserChoice');
+@@ -775,6 +800,7 @@ begin
+     RegDeleteKeyIncludingSubkeys(HKEY_LOCAL_MACHINE, ExpandConstant('Software\Classes\.' + ext + '\OpenWithList\{#NAME_EXE_OUT}'));
+   end;
+ 
++  RegDeleteKeyIncludingSubkeys(HKEY_LOCAL_MACHINE, '{#APP_REG_PATH}\Previous');
+   RegDeleteKeyIncludingSubkeys(HKEY_LOCAL_MACHINE, '{#APP_REG_PATH}\Capabilities');
+   RegDeleteValue(HKEY_LOCAL_MACHINE, 'Software\RegisteredApplications', '{#ASCC_REG_REGISTERED_APP_NAME}');
+   RegDeleteValue(HKEY_CLASSES_ROOT, 'Local Settings\Software\Microsoft\Windows\Shell\MuiCache', ExpandConstant('{app}\{#iconsExe}'));
+@@ -1040,6 +1066,9 @@ begin
+       Exec(ExpandConstant('{app}\updatesvc.exe'), '--delete', '', SW_HIDE, ewWaitUntilTerminated, ErrorCode);
+     end;
+ 
++    // Before the program's own keys go: they say what each type opened with
++    UnassociateExtensions();
++
+     RegQueryStringValue(GetHKLM(), ExpandConstant('{#APP_REG_PATH}'), 'uninstall', regValue);
+ 
+     if (regValue <> 'full') and
+@@ -1080,8 +1109,6 @@ begin
+       RegDeleteKeyIncludingSubkeys(GetHKLM(), 'Software\{#sIntCompanyName}');
+       RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\{#sIntCompanyName}');
+     end;
+-
+-    UnassociateExtensions();
+   end else
+   if CurUninstallStep = usPostUninstall then begin
+     RemoveExtraFiles();
+diff --git a/win-linux/extras/projicons/src/shellassoc.cpp b/win-linux/extras/projicons/src/shellassoc.cpp
+index af06f46..42a2774 100644
+--- a/win-linux/extras/projicons/src/shellassoc.cpp
++++ b/win-linux/extras/projicons/src/shellassoc.cpp
+@@ -532,10 +532,10 @@ bool SetUserFileAssoc(const std::vector<AssocPair> &assocList, bool openDefaultA
+         char progID[MAX_PATH];
+         wcstombs_s(&cbDest, progID, sizeof(progID), assoc.progId, sizeof(progID) - 1);
+ 
+-        // The User Choice Protection Driver (UCPD) guards these types: only
+-        // the user may change them, so leave their UserChoice untouched and
+-        // let the user decide in the Default apps settings.
+-        if (winVer > Win8_1 && IsSpecialUrlOrExtension(ext)) {
++        // Since Windows 8 the choice of a default program belongs to the user
++        // and is signed, so that no program can make it. This code used to
++        // imitate the signature. Now Windows asks, for every type.
++        if (winVer >= Win8) {
+             protectedList.push_back(assoc);
+             continue;
+         }

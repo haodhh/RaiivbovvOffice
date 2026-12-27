@@ -7,12 +7,15 @@ Bấm qua các trang của bộ cài như người chỉ chấp nhận giấy ph
 Chạy cùng lúc với installer_check.ps1, trên máy thử mà PowerShell có quyền quản trị (máy của GitHub). Trên máy
 thường, bộ cài chạy với quyền cao hơn nên không bấm hộ được. Hiểu giao diện bộ cài tiếng Việt, tiếng Séc và tiếng Anh.
 Mỗi trang được chụp lại và ghi vào cac-trang.txt; với danh sách lựa chọn thì ghi thêm mục nào đang được chọn.
+-Pick DOCX: ở trang chọn loại tệp, chọn "chỉ những loại được chọn" rồi đánh dấu đúng loại đó. -StopAt 3: bấm Hủy ở trang thứ ba.
 Mã thoát: 0 đã bấm tới Finish, 1 có hộp thông báo lạ, 2 hết giờ.
 #>
 param(
     [Parameter(Mandatory)][string]$Setup,
     [Parameter(Mandatory)][string]$Out,
-    [int]$Timeout = 420
+    [int]$Timeout = 420,
+    [string]$Pick = '',
+    [int]$StopAt = 0
 )
 $ErrorActionPreference = 'Stop'
 if ([Console]::IsOutputRedirected) { [Console]::OutputEncoding = [Text.Encoding]::UTF8 }
@@ -59,6 +62,17 @@ public static class Wizard {
         return found.ToArray();
     }
     public static bool IsChecked(IntPtr h) { IntPtr r; Ask(h, 0x00F0, IntPtr.Zero, IntPtr.Zero, 2, 1000, out r); return r != IntPtr.Zero; }
+    // Bấm chuột vào một mục của danh sách; danh sách của Inno Setup không có lệnh nào khác để chọn
+    public static void ClickItem(IntPtr window, IntPtr list, int index) {
+        SetForegroundWindow(window);
+        IntPtr r = Marshal.AllocHGlobal(16), x;
+        try {
+            Ask(list, 0x0198, (IntPtr)index, r, 2, 1000, out x);
+            int left = Marshal.ReadInt32(r, 0), top = Marshal.ReadInt32(r, 4), bottom = Marshal.ReadInt32(r, 12);
+            IntPtr at = (IntPtr)(((top + bottom) / 2 << 16) | (left + 12));
+            PostMessageW(list, 0x0201, (IntPtr)1, at); PostMessageW(list, 0x0202, IntPtr.Zero, at);
+        } finally { Marshal.FreeHGlobal(r); }
+    }
     public static void Click(IntPtr window, IntPtr button) { SetForegroundWindow(window); PostMessageW(button, 0x00F5, IntPtr.Zero, IntPtr.Zero); }
     // Các mục trong danh sách của Inno Setup, đọc qua cổng trợ năng vì danh sách này tự vẽ
     public static string[] Items(IntPtr h) {
@@ -85,14 +99,19 @@ function Write-Note([string]$Text) { Write-Host $Text; [void]$notes.Add($Text) }
 function Exit-With([int]$Code) { [IO.File]::WriteAllLines((Join-Path $Out 'cac-trang.txt'), [string[]]$notes, (New-Object System.Text.UTF8Encoding $false)); exit $Code }
 
 $end = (Get-Date).AddSeconds($Timeout)
-$last = ''; $page = 0; $started = $false; $finished = $false
+$last = ''; $page = 0; $started = $false; $finished = $false; $canceled = $false
 while ((Get-Date) -lt $end) {
     Start-Sleep -Milliseconds 400
     $ids = [int[]]@(Get-Process | Where-Object { $_.ProcessName -like "$name*" } | ForEach-Object { $_.Id })
-    if (-not $ids.Count) { if ($started) { if ($finished) { Exit-With 0 }; Write-Note 'Bộ cài tắt trước khi tới trang cuối'; Exit-With 1 }; continue }
+    if (-not $ids.Count) { if ($started) { if ($finished -or $canceled) { Exit-With 0 }; Write-Note 'Bộ cài tắt trước khi tới trang cuối'; Exit-With 1 }; continue }
     $started = $true
     $windows = @([Wizard]::Top($ids))
     $box = @($windows | Where-Object { $_.Class -eq '#32770' })[0]
+    if ($box -and $canceled) {
+        $yes = @([Wizard]::Inside($box.Handle) | Where-Object { $_.Text.Replace('&', '') -match '^(Yes|Có|Ano)$' })[0]
+        if ($yes) { Write-Note "      bấm: $($yes.Text.Replace('&', ''))"; [Wizard]::Click($box.Handle, $yes.Handle); Start-Sleep 1 }
+        continue
+    }
     if ($box) {
         Save-Picture $box.Handle (Join-Path $Out 'hop-thong-bao.png')
         Write-Note "Hộp thông báo: $($box.Text) | $((@([Wizard]::Inside($box.Handle)) | ForEach-Object { $_.Text }) -join ' | ')"
@@ -105,6 +124,13 @@ while ((Get-Date) -lt $end) {
     if ($accept -and -not [Wizard]::IsChecked($accept.Handle)) { [Wizard]::Click($w.Handle, $accept.Handle); Write-Note "      chọn: $($accept.Text)"; continue }
     $next = @($parts | Where-Object { $_.Class -eq 'TNewButton' -and $_.Enabled -and $_.Text.Replace('&', '') -match '^(Next|Install|Finish|OK|Tiếp theo|Cài đặt|Hoàn thành|Další|Instalovat|Dokončit)\b' })[0]
     if (-not $next) { continue }
+    $list = @($parts | Where-Object { $_.Class -eq 'TNewCheckListBox' })[0]
+    if ($Pick -and $list) {
+        $items = @([Wizard]::Items($list.Handle)); $want = -1
+        for ($i = 3; $i -lt $items.Count; $i++) { if ($items[$i].Substring(4) -eq $Pick) { $want = $i } }
+        if ($want -ge 0 -and $items[2].StartsWith('[ ]')) { [Wizard]::ClickItem($w.Handle, $list.Handle, 2); continue }
+        if ($want -ge 0 -and $items[$want].StartsWith('[ ]')) { [Wizard]::ClickItem($w.Handle, $list.Handle, $want); continue }
+    }
     $texts = @($parts | Where-Object { $_.Class -eq 'TNewStaticText' -and $_.Text } | ForEach-Object { ($_.Text -replace '\s+', ' ').Trim() })
     $now = ($texts -join '|') + $next.Text
     if ($now -eq $last) { continue }
@@ -112,6 +138,10 @@ while ((Get-Date) -lt $end) {
     Save-Picture $w.Handle (Join-Path $Out ('trang-{0:00}.png' -f $page))
     Write-Note ("Trang {0}: {1}" -f $page, (($texts | Select-Object -First 2) -join ' - '))
     foreach ($list in @($parts | Where-Object { $_.Class -eq 'TNewCheckListBox' })) { [Wizard]::Items($list.Handle) | Select-Object -First 6 | ForEach-Object { Write-Note "      $_" } }
+    if ($StopAt -and $page -eq $StopAt) {
+        $stop = @($parts | Where-Object { $_.Class -eq 'TNewButton' -and $_.Enabled -and $_.Text.Replace('&', '') -match '^(Cancel|Hủy|Storno|Zrušit)' })[0]
+        if ($stop) { $canceled = $true; Write-Note "      bấm: $($stop.Text.Replace('&', ''))"; [Wizard]::Click($w.Handle, $stop.Handle); continue }
+    }
     if ($next.Text.Replace('&', '') -match '^(Finish|Hoàn thành|Dokončit)') { $finished = $true }
     Write-Note "      bấm: $($next.Text.Replace('&', ''))"
     [Wizard]::Click($w.Handle, $next.Handle)
