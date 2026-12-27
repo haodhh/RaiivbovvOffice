@@ -1,0 +1,32 @@
+diff --git a/Common/3dParty/pole/pole.cpp b/Common/3dParty/pole/pole.cpp
+index 68baecb..0c0a3f9 100644
+--- a/Common/3dParty/pole/pole.cpp
++++ b/Common/3dParty/pole/pole.cpp
+@@ -1362,6 +1362,9 @@ void StorageIO::load(bool bWriteAccess)
+   // open the file, check for error
+   result = Storage::OpenFailed;
+ 
++  // The path can be that of a linked object, which may lie on any computer. See File.h
++  if (!NSFile::IsAllowedToOpen(filename)) return;
++
+ #if defined(POLE_USE_UTF16_FILENAMES)
+   if (bWriteAccess)
+       file.open(filename.c_str(), std::ios::binary | std::ios::in | std::ios::out);
+diff --git a/Common/cfcpp/Stream/fstream_utils.cpp b/Common/cfcpp/Stream/fstream_utils.cpp
+index ef60e82..983aaee 100644
+--- a/Common/cfcpp/Stream/fstream_utils.cpp
++++ b/Common/cfcpp/Stream/fstream_utils.cpp
+@@ -51,6 +51,13 @@ CFCPP::Stream CFCPP::OpenFileStream(const std::wstring & filename, bool bRewrite
+ #if defined(_WIN32) || defined(_WIN32_WCE) || defined(_WIN64)
+ 	CFCPP::Stream st;
+ 
++	// The path can be that of a linked object, which may lie on any computer. See File.h. It is answered like a file that isn't there
++	if (!NSFile::IsAllowedToOpen(filename))
++	{
++		st.reset(new FStreamWrapper(std::wstring(), std::ios::binary | std::ios::in));
++		return st;
++	}
++
+ 	// it's not good, but otherwise file doesn't create or if use ios::app, then the seek for writing will be blocked
+ 	if (bRewrite)
+ 		std::wfstream create(filename, std::ios::app | std::ios::out);

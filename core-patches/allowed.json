@@ -1,6 +1,6 @@
 {
   "core_commit": "75391c1a78c9b79852710c44f6fbbd6d69fd816f",
-  "tree": "3234b0ba74ebb77f242228a82772a0b289ec5446",
+  "tree": "516ee7ee163ad920cc3201fc29ba7e6db128dd3f",
   "patches": [
     {
       "file": "0001-text-from-pdf-keeps-columns-and-spaces.patch",
@@ -90,6 +90,17 @@
       "wasm": true,
       "why": "Danh sách chọn và giới hạn nhập của ô được ghi ở phần mở rộng của Excel 2010, vì phép kiểm bị viết ngược. Trình bảng tính khác, Google Sheets và trình xem trên điện thoại không thấy chúng. Quyết định này nằm ở chỗ ghi tệp của lõi, trình soạn thảo không can thiệp được.",
       "test": "tests/compat/table_ops.mjs"
+    },
+    {
+      "file": "0009-linked-objects-stay-on-this-computer.patch",
+      "sha256": "66a90a440fc5f0032a00f912a16482792c328bb01fa5e5ef0e1c784e39e0a979",
+      "paths": [
+        "Common/3dParty/pole/pole.cpp",
+        "Common/cfcpp/Stream/fstream_utils.cpp"
+      ],
+      "wasm": true,
+      "why": "DOCX có đối tượng liên kết tới \\\\máy\\thư-mục vẫn làm Windows gửi tên đăng nhập và mã băm mật khẩu: bộ dò loại tệp mở tệp OLE bằng hai thư viện riêng, không qua lớp mở tệp chung đã được chặn ở bản vá 0007. Chặn ở đúng hai chỗ mà hai thư viện đó mở tệp.",
+      "test": "tests/m0/untrusted.mjs"
     }
   ]
 }

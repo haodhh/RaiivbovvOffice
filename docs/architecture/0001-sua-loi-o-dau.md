@@ -39,11 +39,12 @@ Phần lõi C++ (`core`) nặng nhất: dựng từ mã nguồn mất hơn một
 | Mở rồi lưu CSV làm hỏng mã hàng, ngày, dấu ngăn cột, bảng mã, và chạy công thức lạ trong tệp | `brand/files/sdkjs/cell/model/TextFile.js` quyết định từng ô, `textfile.h` giữ dạng của tệp |
 | Tệp chữ không ghi bảng mã bị mở bằng UTF-8 hoặc bảng mã của tệp trước, nên `Kód` hỏng ngay khi bấm Đồng ý; gõ chữ Việt vào tệp Windows-1250 rồi lưu thì thành dấu hỏi mà không báo | `brand/files/sdkjs/common/TextEncoding.js` đoán bảng mã theo chữ và tìm chữ không ghi được; `patches/sdkjs`, `patches/web-apps` hỏi trước khi lưu |
 | Từ điển gạch đỏ "hóa, xóa, khóa, hủy, tùy" | `tools/brand/words.py`, bổ sung từ điển khi dựng |
+| Thả tệp không hỗ trợ vào trang chủ thì không có gì xảy ra; thả một đoạn chữ thì mở lại tệp của lần thả trước | `patches/desktop-sdk` 0012, `patches/desktop-apps` 0010 |
 | Lưu bài trình chiếu làm mất hết các phần (section) | `patches/sdkjs`; số trang của từng phần chỉ `core` biết (`OOXML/Binary/Presentation/Converter.cpp`) |
 | **Xuất PDF sang TXT mất cột của bảng và mất dấu cách** | **Chỉ có thể ở `core`** (`TxtFile/Source/TxtRenderer.cpp`) |
 | **Chữ trong PDF xuất ra không tìm và không sao chép được trong Chrome** | **Chỉ có thể ở `core`** (`PdfFile/SrcWriter/FontCidTT.cpp`) |
 | **Sửa rồi lưu PDF có bảng tra hỏng thì mất nội dung cũ** | **Chỉ có thể ở `core`** (`PdfFile/PdfEditor.cpp`) |
-| **Mở tệp HTML, Markdown thì bộ chuyển tự tải ảnh trên mạng; DOCX, XLSX, PPTX, ODT có liên kết `\\\\máy\\…` làm Windows gửi tên đăng nhập và mã băm mật khẩu cho máy đó** | **Chỉ có thể ở `core`** (`HtmlFile2`, `X2tConverter`, `DesktopEditor/common`) |
+| **Mở tệp HTML, Markdown thì bộ chuyển tự tải ảnh trên mạng; DOCX, XLSX, PPTX, ODT có liên kết `\\\\máy\\…` làm Windows gửi tên đăng nhập và mã băm mật khẩu cho máy đó** | **Chỉ có thể ở `core`** (`HtmlFile2`, `X2tConverter`, `DesktopEditor/common`; tệp OLE được mở bằng hai thư viện riêng ở `Common/3dParty/pole`, `Common/cfcpp`) |
 
 ## Quyết định
 
