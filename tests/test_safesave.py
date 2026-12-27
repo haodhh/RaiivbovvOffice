@@ -153,7 +153,7 @@ class SafeSave(unittest.TestCase):
             (root / name / "Editor.bin").write_text(name)
         (root / "DE_14B4").write_text("một tệp mang đúng tên kế tiếp")      # 5300
         runs = [subprocess.Popen([self.exe, "folders", str(root), "100", *start], stdout=subprocess.PIPE) for start in (["5000"], ["5000"], ["5299"], [])]
-        made = [Path(line).name for p in runs for line in p.communicate(timeout=60)[0].decode("utf-8").split("\n") if line.strip()]
+        made = [Path(line).name for p in runs for line in p.communicate(timeout=60)[0].decode("utf-8").split()]
         self.assertEqual((len(made), len(set(made)), set(made) & {*old, "DE_14B4"}), (400, 400, set()))
         self.assertEqual([n for n in made if any((root / n).iterdir())], [])
         self.assertEqual([n for n in old if (root / n / "Editor.bin").read_text() != n], [])
@@ -284,8 +284,8 @@ class SafeSave(unittest.TestCase):
         self.addCleanup(p.wait, 10)
         self.addCleanup(p.stdin.close)
 
-        def changed():
-            p.stdin.write(b"\n")
+        def changed(renew=False):
+            p.stdin.write(b"r\n" if renew else b"\n")
             p.stdin.flush()
             return p.stdout.readline().strip() == b"1"
         return p.stdout.readline().strip().decode(), changed
@@ -312,28 +312,26 @@ class SafeSave(unittest.TestCase):
         self.doc.unlink()
         self.assertFalse(changed(), "tệp mất hẳn thì ứng dụng hỏi chỗ lưu khác, không phải chuyện này")
 
-    def test_a_file_that_nobody_can_read_now_is_not_a_change(self):
-        """Lượt lưu hỏng trả bản cũ về chỗ, nên giờ của tệp mới hơn. Lượt sau tệp đang bị chương trình khác khóa: chưa đọc được thì chưa thể nói là đã đổi."""
+    def test_a_failed_save_is_no_change_made_elsewhere(self):
+        """Lượt lưu hỏng trả bản cũ về chỗ, nên giờ của tệp mới hơn. Ứng dụng nhớ lại giờ đó thì lần sau dù tệp đang bị khóa cũng không báo nhầm."""
         copy = self.temp / "ban chep"
         shutil.copy(self.doc, copy)
         _, changed = self.watch(self.doc, copy)
         free = self.forbid_writing(self.doc)
         self.assertEqual(self.put()["state"], "Restored")
         free()
-        self.assertFalse(changed())
+        self.assertFalse(changed(), "nội dung vẫn vậy")
+        self.assertFalse(changed(renew=True))
         free = self.hold("lock")
         self.assertFalse(changed())
         free()
-        self.assertFalse(changed())
         data = bytearray(self.doc.read_bytes())
         data[len(data) // 2 + 3] ^= 1
         self.doc.write_bytes(data)
-        free = self.hold("lock")                                          # người khác vừa sửa vừa còn giữ tệp: lưu vào đó cũng không đụng được tới bản của họ
-        theirs = digest(copy)
-        self.assertEqual(self.put()["state"], "Untouched")
+        os.utime(self.doc, (time.time() + 9, time.time() + 9))
+        free = self.hold("lock")                                          # người khác vừa sửa vừa còn khóa: không đọc được thì phải báo, đừng tráo mất bản của họ
+        self.assertTrue(changed())
         free()
-        self.assertNotEqual(digest(self.doc), theirs)
-        self.assertEqual(self.doc.read_bytes(), bytes(data))
         self.assertTrue(changed())
 
     def test_change_without_a_copy_to_compare(self):

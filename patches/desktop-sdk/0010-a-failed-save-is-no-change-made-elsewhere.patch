@@ -1,0 +1,71 @@
+diff --git a/ChromiumBasedEditors/lib/src/applicationmanager_p.h b/ChromiumBasedEditors/lib/src/applicationmanager_p.h
+index 3a5106c..890b39e 100644
+--- a/ChromiumBasedEditors/lib/src/applicationmanager_p.h
++++ b/ChromiumBasedEditors/lib/src/applicationmanager_p.h
+@@ -681,6 +681,8 @@ namespace NSSystem
+ 
+ 		// Where the old version of the document went when it could not be put back in its place
+ 		std::wstring m_sKept;
++		// Whether it was put back, which gives the document a new time
++		bool m_bRestored = false;
+ 
+ 		// из .local/share
+ 		bool SaveFile(const std::wstring& sFile)
+@@ -689,10 +691,12 @@ namespace NSSystem
+ 			// Writing over the document in place lost it when that failed halfway: with a full disk the file was even
+ 			// deleted. The new version now takes its place only when it is complete.
+ 			m_sKept.clear();
++			m_bRestored = false;
+ 			if (!NSSafeSave::IsComplete(sFile))
+ 				return false;
+ 			const NSSafeSave::Result oResult = NSSafeSave::Put(sFile, m_sFile, [this]() { Unlock(); }, [this]() { Lock(); });
+ 			m_sKept = oResult.kept;
++			m_bRestored = NSSafeSave::State::Restored == oResult.state;
+ 			return oResult.Saved();
+ #endif
+ 			DWORD nSection = 10 * 1024 * 1024;
+diff --git a/ChromiumBasedEditors/lib/src/cefview.cpp b/ChromiumBasedEditors/lib/src/cefview.cpp
+index 5320884..8f7ea11 100644
+--- a/ChromiumBasedEditors/lib/src/cefview.cpp
++++ b/ChromiumBasedEditors/lib/src/cefview.cpp
+@@ -6501,6 +6501,12 @@ void CCefView_Private::LocalFile_SaveEnd(int nError, const std::wstring& sPass)
+ 	{
+ 		bool bIsSaved = ((0 == nError) && NSFile::CFileBinary::Exists(m_oConverterFromEditor.m_oInfo.m_sFileSrc)) ? true : false;
+ 
++#ifdef _WIN32
++		// The old version is back, with a new time. Without this the next save would take it for a change made by somebody else
++		if (!bIsSaved && m_oConverterFromEditor.m_bRestored)
++			NSSafeSave::Renew(m_oOnDisk, m_oLocalInfo.m_oInfo.m_sFileSrc);
++#endif
++
+ 		if (!bIsSaved && m_pManager->GetEventListener() && m_pCefView != NULL)
+ 		{
+ 			// Saving was the answer to "save before closing?": the document has to stay open now
+diff --git a/ChromiumBasedEditors/lib/src/fileconverter.h b/ChromiumBasedEditors/lib/src/fileconverter.h
+index 9a7265b..bd4cfa1 100644
+--- a/ChromiumBasedEditors/lib/src/fileconverter.h
++++ b/ChromiumBasedEditors/lib/src/fileconverter.h
+@@ -975,6 +975,7 @@ public:
+ 
+ 	// Where the old version of the document is when saving failed and it could not be put back in its place
+ 	std::wstring m_sKept;
++	bool m_bRestored = false;
+ 
+ #ifdef _WIN32
+ 	// The document as it was saved last
+@@ -1060,6 +1061,7 @@ public:
+ 
+ 		std::wstring sLockerSavedPath;
+ 		m_sKept.clear();
++		m_bRestored = false;
+ #ifdef _WIN32
+ 		m_oOnDisk = NSSafeSave::Look();
+ 		// Save As goes through a temporary file too, so a failed conversion leaves the file that has this name alone
+@@ -1284,6 +1286,7 @@ public:
+ 				{
+ 					bIsSaved = m_pLocker->SaveFile(sLockerSavedPath);
+ 					m_sKept = m_pLocker->m_sKept;
++					m_bRestored = m_pLocker->m_bRestored;
+ 				}
+ #ifdef _WIN32
+ 				else if (NSSafeSave::IsComplete(sLockerSavedPath))

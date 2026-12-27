@@ -3,7 +3,7 @@
 //   safesave_test put <bản mới> <tài liệu> [khóa]    khóa: giữ tài liệu như ứng dụng đang giữ trong lúc soạn
 //   safesave_test complete <tệp>
 //   safesave_test folders <thư mục> <số> [bắt đầu]   tạo từng ấy thư mục mới, in tên mỗi cái; bắt đầu dò từ số nào
-//   safesave_test watch <tài liệu> [bản chép]        nhớ tài liệu, rồi mỗi dòng nhận vào thì trả lời 1 nếu nó đã bị nơi khác sửa
+//   safesave_test watch <tài liệu> [bản chép]        nhớ tài liệu, rồi mỗi dòng nhận vào thì trả lời 1 nếu nó đã bị nơi khác sửa; dòng "r" thì nhớ lại giờ trước đã
 #include "../../brand/files/desktop-sdk/ChromiumBasedEditors/lib/src/safesave.h"
 
 #include <cstdio>
@@ -37,11 +37,13 @@ int wmain(int argc, wchar_t** argv)
 	}
 	if (L"watch" == what && argc >= 3)
 	{
-		const NSSafeSave::Look look = NSSafeSave::LookAt(argv[2], argc > 3 ? argv[3] : L"");
+		NSSafeSave::Look look = NSSafeSave::LookAt(argv[2], argc > 3 ? argv[3] : L"");
 		printf("%s\n", !look.known ? "unknown" : look.summed ? "summed" : "known");
 		fflush(stdout);
 		for (int c = getchar(); EOF != c; c = getchar())
 		{
+			if ('r' == c)
+				NSSafeSave::Renew(look, argv[2]);
 			if ('\n' != c)
 				continue;
 			printf("%d\n", NSSafeSave::IsChanged(look, argv[2]) ? 1 : 0);

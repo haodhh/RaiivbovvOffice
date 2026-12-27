@@ -477,14 +477,17 @@ namespace NSSafeSave
 			return true;
 		if (0 == CompareFileTime(&now.time, &look.time))
 			return false;
-		if (!look.summed)
-			return true;
-		// A failed save gives the old version a new time. When another program holds the file after that, nobody can tell what
-		// is in it now: that is no change yet, and Put leaves a file alone that it can't read
+		// Not readable now counts as changed: with a new time on it nobody can tell, and Put can take the place of a file it can't read
 		unsigned long long sum = 0;
-		if (!Sum(path, now.size, sum))
-			return LookAt(path).size != now.size;
-		return sum != look.sum;
+		return !look.summed || !Sum(path, now.size, sum) || sum != look.sum;
+	}
+
+	// The document has the same content as before under a new time: a save failed and Put restored the old version
+	inline void Renew(Look& look, const std::wstring& path)
+	{
+		const Look now = LookAt(path);
+		if (look.known && now.known && now.size == look.size)
+			look.time = now.time;
 	}
 
 	// A converter that ran out of room may still report success. Looks at both ends of the file, not at its content.
