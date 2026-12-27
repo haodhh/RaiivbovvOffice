@@ -1,0 +1,164 @@
+diff --git a/ChromiumBasedEditors/lib/src/applicationmanager_p.h b/ChromiumBasedEditors/lib/src/applicationmanager_p.h
+index c10453b..e4725b9 100644
+--- a/ChromiumBasedEditors/lib/src/applicationmanager_p.h
++++ b/ChromiumBasedEditors/lib/src/applicationmanager_p.h
+@@ -69,6 +69,7 @@
+ #include "plugins.h"
+ #include "providers.h"
+ #include "filelocker.h"
++#include "safesave.h"
+ #include "portalauthorization.h"
+ 
+ #include "utils.h"
+@@ -677,9 +678,22 @@ namespace NSSystem
+ 			return m_sFile;
+ 		}
+ 
++		// Where the old version of the document went when it could not be put back in its place
++		std::wstring m_sKept;
++
+ 		// из .local/share
+ 		bool SaveFile(const std::wstring& sFile)
+ 		{
++#ifdef _WIN32
++			// Writing over the document in place lost it when that failed halfway: with a full disk the file was even
++			// deleted. The new version now takes its place only when it is complete.
++			m_sKept.clear();
++			if (!NSSafeSave::IsComplete(sFile))
++				return false;
++			const NSSafeSave::Result oResult = NSSafeSave::Put(sFile, m_sFile, [this]() { Unlock(); }, [this]() { Lock(); });
++			m_sKept = oResult.kept;
++			return oResult.Saved();
++#endif
+ 			DWORD nSection = 10 * 1024 * 1024;
+ 			DWORD nFileSize = 0;
+ 
+diff --git a/ChromiumBasedEditors/lib/src/cefview.cpp b/ChromiumBasedEditors/lib/src/cefview.cpp
+index e8e51f5..e5d684b 100644
+--- a/ChromiumBasedEditors/lib/src/cefview.cpp
++++ b/ChromiumBasedEditors/lib/src/cefview.cpp
+@@ -6378,6 +6378,18 @@ void CCefView_Private::LocalFile_SaveEnd(int nError, const std::wstring& sPass)
+ 	m_oConverterFromEditor.m_nTypeEditorFormat = -1;
+ 	m_oLocalInfo.m_bIsRetina = false;
+ 
++	if (!m_oConverterFromEditor.m_sKept.empty() && m_handler.get() && m_handler->GetBrowser())
++	{
++		std::wstring sKept = m_oConverterFromEditor.m_sKept;
++		m_oConverterFromEditor.m_sKept.clear();
++		NSStringUtils::string_replace(sKept, L"\\\\?\\", L"");
++		NSStringUtils::string_replace(sKept, L"\\", L"\\\\");
++
++		CefRefPtr<CefProcessMessage> messageKept = CefProcessMessage::Create("on_editor_warning");
++		messageKept->GetArgumentList()->SetString(0, L"The previous version of this document was kept here / B\x1EA3n c\x0169 c\x1EE7\x0061 t\x1EC7p \x0111\x01B0\x1EE3\x0063 gi\x1EEF \x1EDF \x0111\x00E2y:<br>" + sKept);
++		SEND_MESSAGE_TO_RENDERER_PROCESS(m_handler->GetBrowser(), messageKept);
++	}
++
+ 	std::wstring sNotEditableLocal;
+ 	int nError_Old = nError;
+ 
+@@ -6435,6 +6447,19 @@ void CCefView_Private::LocalFile_SaveEnd(int nError, const std::wstring& sPass)
+ 	{
+ 		bool bIsSaved = ((0 == nError) && NSFile::CFileBinary::Exists(m_oConverterFromEditor.m_oInfo.m_sFileSrc)) ? true : false;
+ 
++		if (!bIsSaved && m_pManager->GetEventListener() && m_pCefView != NULL)
++		{
++			// Saving was the answer to "save before closing?": the document has to stay open now
++			m_bIsSaving = false;
++
++			NSEditorApi::CAscCefMenuEvent* pEvent = m_pCefView->CreateCefEvent(ASC_MENU_EVENT_TYPE_CEF_ONSAVE);
++			NSEditorApi::CAscDocumentOnSaveData* pData = new NSEditorApi::CAscDocumentOnSaveData();
++			pData->put_Id(m_pCefView->GetId());
++			pData->put_IsCancel(true);
++			pEvent->m_pData = pData;
++			m_pManager->GetEventListener()->OnEvent(pEvent);
++		}
++
+ 		if (bIsSaved && !m_oLocalInfo.m_oInfo.m_bIsSaved)
+ 		{
+ 			m_oLocalInfo.m_oInfo.m_bIsSaved = true;
+diff --git a/ChromiumBasedEditors/lib/src/fileconverter.h b/ChromiumBasedEditors/lib/src/fileconverter.h
+index 91c7363..40f2a21 100644
+--- a/ChromiumBasedEditors/lib/src/fileconverter.h
++++ b/ChromiumBasedEditors/lib/src/fileconverter.h
+@@ -951,6 +951,9 @@ public:
+ 	// временный путь для сохранения (чтобы делать локфайл)
+ 	NSSystem::CLocalFileLocker* m_pLocker;
+ 
++	// Where the old version of the document is when saving failed and it could not be put back in its place
++	std::wstring m_sKept;
++
+ public:
+ 	CASCFileConverterFromEditor() : NSThreads::CBaseThread()
+ 	{
+@@ -978,6 +981,24 @@ public:
+ 		Stop();
+ 	}
+ 
++	// Formats that are written as one file, without a folder of pictures next to it
++	static bool IsOneFile(const int& nFormat)
++	{
++		if (nFormat & AVS_OFFICESTUDIO_FILE_IMAGE)
++			return false;
++		switch (nFormat)
++		{
++		case AVS_OFFICESTUDIO_FILE_DOCUMENT_HTML:
++		case AVS_OFFICESTUDIO_FILE_DOCUMENT_HTML_IN_CONTAINER:
++		case AVS_OFFICESTUDIO_FILE_DOCUMENT_MHT:
++		case AVS_OFFICESTUDIO_FILE_DOCUMENT_MD:
++		case AVS_OFFICESTUDIO_FILE_DOCUMENT_XML:
++			return false;
++		default:
++			return 0 != (nFormat & (AVS_OFFICESTUDIO_FILE_DOCUMENT | AVS_OFFICESTUDIO_FILE_SPREADSHEET | AVS_OFFICESTUDIO_FILE_PRESENTATION | AVS_OFFICESTUDIO_FILE_CROSSPLATFORM));
++		}
++	}
++
+ 	virtual DWORD ThreadProc()
+ 	{
+ 		std::wstring sLocalFilePath = m_oInfo.m_sFileSrc;
+@@ -1008,7 +1029,14 @@ public:
+ 		}
+ 
+ 		std::wstring sLockerSavedPath;
+-		if (m_pLocker)
++		m_sKept.clear();
++#ifdef _WIN32
++		// Save As goes through a temporary file too, so a failed conversion leaves the file that has this name alone
++		const bool bIsReadyFirst = m_pLocker || IsOneFile(m_oInfo.m_nCurrentFileFormat);
++#else
++		const bool bIsReadyFirst = (NULL != m_pLocker);
++#endif
++		if (bIsReadyFirst)
+ 		{
+ 			sLockerSavedPath = NSFile::CFileBinary::CreateTempFileWithUniqueName(NSDirectory::GetTempPath(), L"OL");
+ 			if (NSFile::CFileBinary::Exists(sLockerSavedPath))
+@@ -1196,9 +1224,28 @@ public:
+ 			NSDirectory::DeleteDirectory(sDstTmpDir);
+ 		}
+ 
+-		if (m_pLocker)
++		if (bIsReadyFirst)
+ 		{
+-			m_pLocker->SaveFile(sLockerSavedPath);
++			// The result of writing used to be ignored: the editor said "saved" after a failure
++			if (0 == nReturnCode)
++			{
++				bool bIsSaved = false;
++				if (m_pLocker)
++				{
++					bIsSaved = m_pLocker->SaveFile(sLockerSavedPath);
++					m_sKept = m_pLocker->m_sKept;
++				}
++#ifdef _WIN32
++				else if (NSSafeSave::IsComplete(sLockerSavedPath))
++				{
++					const NSSafeSave::Result oResult = NSSafeSave::Put(sLockerSavedPath, sLocalFilePath);
++					bIsSaved = oResult.Saved();
++					m_sKept = oResult.kept;
++				}
++#endif
++				if (!bIsSaved)
++					nReturnCode = 80; // AVS_FILEUTILS_ERROR_CONVERT
++			}
+ 			m_pLocker = NULL;
+ 
+ 			if (NSFile::CFileBinary::Exists(sLockerSavedPath))

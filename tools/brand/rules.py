@@ -90,4 +90,5 @@ RULES = [
 COPIES = [("web-apps/theme/euro-office", "web-apps/theme/@theme@")]
 
 # Tệp mới của mình; mọi tệp khác trong brand/files phải thay một tệp đã có sẵn
-NEW_FILES = ("desktop-apps/package/inno/branding.iss", "web-apps/theme/@theme@/assets/img/about/logo-dark.svg")
+NEW_FILES = ("desktop-apps/package/inno/branding.iss", "web-apps/theme/@theme@/assets/img/about/logo-dark.svg",
+             "desktop-sdk/ChromiumBasedEditors/lib/src/safesave.h")
