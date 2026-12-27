@@ -5,7 +5,9 @@
     python tests/compat/render.py <thư mục mẫu> <thư mục kết quả của roundtrip.mjs> <kết quả> --with soffice[=đường dẫn] | app=<thư mục cài>
         [--only DOCX-01,XLSX] [--jobs 4] [--dpi 150]
 
-soffice: LibreOffice đổi hai tệp sang PDF. Nó không chung mã nguồn với ứng dụng, nên nói lên điều người nhận thấy. app: bộ chuyển của chính bản đang thử.
+soffice: LibreOffice đổi hai tệp sang PDF. Nó không chung mã nguồn với ứng dụng, nên nói lên điều người nhận thấy, kể cả những thứ mà bộ chuyển của ứng
+dụng vẽ giống nhau vì nó không biết tới, như viền kép. Chiều cao hàng do ứng dụng đo lại có thể khác vài phần mười điểm, nên ở đây không so từng điểm ảnh
+mà so từng chữ, vị trí, trang, hình và số nét vẽ. app: bộ chuyển của chính bản đang thử, so từng điểm ảnh.
 PDF thì không đổi, PDFium vẽ thẳng. Trang nào khác thì khoanh vùng khác, ghi ở bao-cao.html kèm hai hình cạnh nhau để người duyệt xem.
 Kết quả: hinh.json. Mã 1 khi có trang thiếu, thừa, đổi khổ hoặc khác hình, trừ những tệp mà known.json ghi là lỗi đã biết.
 """
@@ -86,6 +88,17 @@ def draw(doc, number, dpi):
         page.close()
 
 
+def draw_page(path, number, dpi):
+    """Hình của một trang, trang trắng nếu tệp không có trang đó."""
+    from PIL import Image
+    with ONE:
+        doc = open_pdf(path)
+        try:
+            return draw(doc, number - 1, dpi)[1] if number <= len(doc) else Image.new("RGB", (100, 100), "white")
+        finally:
+            doc.close()
+
+
 def areas(a, b, hide=()):
     """Những vùng khác nhau của hai hình cùng cỡ: [(trái, trên, phải, dưới)] theo điểm ảnh. hide: vùng không so."""
     import numpy
@@ -147,6 +160,94 @@ def compare(want, got, dpi=150, hide=None, password=""):
             a.close()
             b.close()
     return found, shown
+
+
+def words(page):
+    """[(chữ, trái, trên, phải, dưới)] của một trang theo thứ tự trong PDF, tính bằng điểm từ góc trên bên trái."""
+    text, high, out, open_ = page.get_textpage(), page.get_height(), [], False
+    for i in range(text.count_chars()):
+        c = text.get_text_range(i, 1)
+        if not c or not c.strip():
+            open_ = False
+            continue
+        left, bottom, right, top = text.get_charbox(i)
+        box = (left, high - top, right, high - bottom)
+        last = out[-1] if open_ else None
+        if last and abs(last[4] - box[3]) < 4 and -1 < box[0] - last[3] < 1.5:
+            last[0] += c
+            last[2], last[3], last[4] = min(last[2], box[1]), box[2], max(last[4], box[3])
+        else:
+            out.append([c, *box])
+        open_ = True
+    text.close()
+    return [tuple(w) for w in out]
+
+
+def look(path, password=""):
+    """Từng trang: khổ, chữ, khung từng hình, số nét vẽ."""
+    import pypdfium2.raw as raw
+    pages = []
+    with ONE:
+        doc = open_pdf(path, password)
+        try:
+            for number in range(len(doc)):
+                page = doc[number]
+                high, images, strokes = page.get_height(), [], 0
+                for o in page.get_objects(max_depth=6):
+                    if o.type == raw.FPDF_PAGEOBJ_IMAGE:
+                        left, bottom, right, top = o.get_bounds() if hasattr(o, "get_bounds") else o.get_pos()
+                        images.append((left, high - top, right, high - bottom))
+                    elif o.type == raw.FPDF_PAGEOBJ_PATH:
+                        strokes += raw.FPDFPath_CountSegments(o)
+                pages.append({"size": tuple(round(v) for v in page.get_size()), "words": words(page), "images": sorted(images, key=lambda b: (round(b[1]), b[0])), "strokes": strokes})
+                page.close()
+        finally:
+            doc.close()
+    return pages
+
+
+def compare_words(want, got, across, down):
+    """So hai bản PDF do cùng một trình ngoài vẽ: [(trang, chuyện gì, vùng)]. across, down: số điểm một chữ được phép xê dịch."""
+    import difflib
+    a, b, found = look(want), look(got), []
+    if len(a) != len(b):
+        found.append((0, f"cần {len(a)} trang, thấy {len(b)}", []))
+    for i, (x, y) in enumerate(zip(a, b), 1):
+        if x["size"] != y["size"]:
+            found.append((i, f"khổ trang {x['size'][0]}x{x['size'][1]} thành {y['size'][0]}x{y['size'][1]} điểm", []))
+    one, two = ([(w, i) for i, p in enumerate(pages, 1) for w in p["words"]] for pages in (a, b))
+    pairs, lost, more = [], [], []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, [w[0] for w, _ in one], [w[0] for w, _ in two], autojunk=False).get_opcodes():
+        if op == "equal":
+            pairs += zip(one[i1:i2], two[j1:j2])
+        elif "".join(w[0] for w, _ in one[i1:i2]) == "".join(w[0] for w, _ in two[j1:j2]):
+            pairs += [(one[i1], two[j1])]                             # cùng chữ, chỉ cắt thành mẩu khác nhau
+        else:
+            lost += one[i1:i2]
+            more += two[j1:j2]
+    for name, group in (("mất", lost), ("thừa", more)):
+        if group:
+            found.append((group[0][1], f"{name} {len(group)} chữ: “{' '.join(w[0] for w, _ in group[:12])}”", [list(map(round, w[1:])) for w, i in group[:3]]))
+    moved = [(p, q) for p, q in pairs if p[1] != q[1]]
+    if moved:
+        found.append((moved[0][0][1], f"{len(moved)} chữ sang trang khác, đầu tiên là “{moved[0][0][0][0]}”", []))
+    stay = [(abs(p[0][1] - q[0][1]), abs(p[0][4] - q[0][4]), p) for p, q in pairs if p[1] == q[1]]
+    for which, limit, name in ((0, across, "ngang"), (1, down, "dọc")):
+        far = [s for s in stay if s[which] > limit]
+        if far:
+            most = max(far, key=lambda s: s[which])
+            found.append((most[2][1], f"{len(far)} chữ lệch {name}, nhiều nhất {most[which]:.1f} điểm ở “{most[2][0][0]}”", [list(map(round, most[2][0][1:]))]))
+    for i, (x, y) in enumerate(zip(a, b), 1):
+        if len(x["images"]) != len(y["images"]):
+            found.append((i, f"{len(x['images'])} hình thành {len(y['images'])}", []))
+        else:
+            far = [p for p, q in zip(x["images"], y["images"]) if max(abs(p[0] - q[0]), abs(p[2] - q[2])) > across + 1 or max(abs(p[1] - q[1]), abs(p[3] - q[3])) > down + 1]
+            if far:
+                found.append((i, f"{len(far)} hình lệch chỗ hoặc đổi cỡ", [list(map(round, far[0]))]))
+        # Viền kép thành viền đơn, mất nền, mất đường kẻ: số nét giảm hẳn. Một hai nét khác nhau là do cách nối nét
+        if abs(x["strokes"] - y["strokes"]) > max(4, 0.12 * max(x["strokes"], y["strokes"])):
+            found.append((i, f"{x['strokes']} nét vẽ thành {y['strokes']}", []))
+    return found
 
 
 def covered(pdf, answer, times):
@@ -235,7 +336,11 @@ def main(argv):
                 missing = [p.name for p in (want, got) if not p.is_file()]
                 if missing:
                     raise RuntimeError(f"không đổi được {', '.join(missing)}: {said}")
-            row["found"], shown = compare(want, got, a.dpi, hide, password)
+            if kind == "soffice" and entry["kind"] != "pdf":
+                row["found"] = compare_words(want, got, *((3, 14) if entry["kind"] == "xlsx" else (1.5, 3)))
+                shown = [(p, *(draw_page(f, p, a.dpi) for f in (want, got)), [[v * a.dpi / 72 for v in b] for _, _, boxes in row["found"] for b in boxes if _ == p]) for p in sorted({p for p, _, _ in row["found"] if p})[:3]]
+            else:
+                row["found"], shown = compare(want, got, a.dpi, hide, password)
             from PIL import ImageDraw
             for page, x, y, boxes in shown:
                 for name, image in (("chuan", x), ("luu", y)):

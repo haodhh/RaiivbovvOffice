@@ -369,7 +369,7 @@ def phong_cu(name, font, encode):
 def chu_doc():
     d = Doc("Giấy khen có khung trang")
     d.page["borders"] = 1
-    d.keep["borders"] = True
+    d.keep["borders"] = {"trang": {"double": 4}}
     titles(d, "GIẤY KHEN")
     d.p("T", frame='<w:framePr w:dropCap="drop" w:lines="3" w:wrap="around" w:vAnchor="text" w:hAnchor="text"/>', after=0)
     d.p("ặng bạn Lê Minh Châu, lớp 5A, đã đạt thành tích xuất sắc trong năm học 2025 - 2026.", align="both", line=1.5)
@@ -404,6 +404,23 @@ def bao_cao_dai():
     d.p("Hết báo cáo thường niên.", before=12)
     return d, after("Hết báo cáo thường niên.", again="Đoạn 4.2.3. " + text + " " + text)
 
+
+def kieu_vien():
+    """Đường kẻ dưới quốc hiệu, dòng chấm để điền tay, khung kép: giấy tờ nào cũng gặp, mất kiểu là hỏng thể thức."""
+    d = Doc("Các kiểu đường kẻ")
+    d.page["borders"] = 1
+    kinds = ("double", "thinThickSmallGap", "thickThinSmallGap", "dotted", "dashed", "dotDash", "dotDotDash", "triple", "wave", "thick")
+    titles(d, "CÁC KIỂU ĐƯỜNG KẺ")
+    for k in kinds:
+        d.p(f"Đoạn có đường kẻ dưới kiểu {k}", edges=[("bottom", k, 12)], after=6)
+    d.p("Đoạn có khung kép và gạch", edges=[("top", "double", 6), ("left", "dashed", 6), ("bottom", "double", 6), ("right", "dashed", 6)], before=6)
+    d.table([["Họ và tên", ""], ["Ngày sinh", ""], ["Nơi ở", ""]], [40, 110], borders=("double", "dotted"))
+    d.p("Hết phần thử đường kẻ.", before=12)
+    d.keep["borders"] = {"trang": {"double": 4}, "đoạn": {**{k: 1 for k in sorted(kinds)}, "dashed": 3, "double": 3}, "bảng": {"dotted": 2, "double": 4}}
+    return d, after("Hết phần thử đường kẻ.", again="Đoạn có đường kẻ dưới kiểu dotted")
+
+
+EXTRA = [("PHU-DOCX-01", "kieu-duong-ke", kieu_vien, 0, "mười kiểu đường kẻ ở đoạn, bảng và khung trang")]
 
 FILES = [
     ("DOCX-01", "cong-van", cong_van, 1, "thể thức công văn: hai cột đầu trang, nơi nhận, chữ ký"), ("DOCX-02", "to-trinh", to_trinh, 0, "đánh số bốn cấp"), ("DOCX-03", "hop-dong", hop_dong, 1, "mục lục, số trang, 10 điều"),

@@ -1,0 +1,166 @@
+diff --git a/cell/model/Serialize.js b/cell/model/Serialize.js
+index 2572cb2..4ce1b7f 100644
+--- a/cell/model/Serialize.js
++++ b/cell/model/Serialize.js
+@@ -6254,7 +6254,9 @@
+                 this.memory.WriteByte(c_oSerPropLenType.Byte);
+                 this.memory.WriteBool(oPageSetup.useFirstPageNumber);
+             }
+-            if (null != oPageSetup.usePrinterDefaults) {
++            // Yes is what it means anyway when it is not written. Written out, other programs take the paper of the printer
++            // instead of the paper of the document: an invoice on A5 came out on A4
++            if (false === oPageSetup.usePrinterDefaults) {
+                 this.memory.WriteByte(c_oSer_PageSetup.UsePrinterDefaults);
+                 this.memory.WriteByte(c_oSerPropLenType.Byte);
+                 this.memory.WriteBool(oPageSetup.usePrinterDefaults);
+diff --git a/word/Editor/Paragraph.js b/word/Editor/Paragraph.js
+index 03f7d90..0d71e0f 100644
+--- a/word/Editor/Paragraph.js
++++ b/word/Editor/Paragraph.js
+@@ -12004,6 +12004,7 @@ Paragraph.prototype.Set_Borders = function(Borders)
+ 			NewBorder.Space   = ( undefined != Borders.Between.Space ? Borders.Between.Space : OldBorders.Between.Space );
+ 			NewBorder.Size    = ( undefined != Borders.Between.Size ? Borders.Between.Size : OldBorders.Between.Size  );
+ 			NewBorder.Value   = ( undefined != Borders.Between.Value ? Borders.Between.Value : OldBorders.Between.Value );
++			NewBorder.Type    = Borders.Between.Type;
+ 			NewBorder.Unifill = ( undefined != Borders.Between.Unifill ? Borders.Between.Unifill.createDuplicate() : OldBorders.Between.Unifill );
+ 		}
+ 
+@@ -12022,6 +12023,7 @@ Paragraph.prototype.Set_Borders = function(Borders)
+ 			NewBorder.Space   = ( undefined != Borders.Top.Space ? Borders.Top.Space : OldBorders.Top.Space );
+ 			NewBorder.Size    = ( undefined != Borders.Top.Size ? Borders.Top.Size : OldBorders.Top.Size  );
+ 			NewBorder.Value   = ( undefined != Borders.Top.Value ? Borders.Top.Value : OldBorders.Top.Value );
++			NewBorder.Type    = Borders.Top.Type;
+ 			NewBorder.Unifill = ( undefined != Borders.Top.Unifill ? Borders.Top.Unifill.createDuplicate() : OldBorders.Top.Unifill );
+ 
+ 		}
+@@ -12041,6 +12043,7 @@ Paragraph.prototype.Set_Borders = function(Borders)
+ 			NewBorder.Space   = ( undefined != Borders.Right.Space ? Borders.Right.Space : OldBorders.Right.Space );
+ 			NewBorder.Size    = ( undefined != Borders.Right.Size ? Borders.Right.Size : OldBorders.Right.Size  );
+ 			NewBorder.Value   = ( undefined != Borders.Right.Value ? Borders.Right.Value : OldBorders.Right.Value );
++			NewBorder.Type    = Borders.Right.Type;
+ 			NewBorder.Unifill = ( undefined != Borders.Right.Unifill ? Borders.Right.Unifill.createDuplicate() : OldBorders.Right.Unifill );
+ 
+ 		}
+@@ -12060,6 +12063,7 @@ Paragraph.prototype.Set_Borders = function(Borders)
+ 			NewBorder.Space   = ( undefined != Borders.Bottom.Space ? Borders.Bottom.Space : OldBorders.Bottom.Space );
+ 			NewBorder.Size    = ( undefined != Borders.Bottom.Size ? Borders.Bottom.Size : OldBorders.Bottom.Size  );
+ 			NewBorder.Value   = ( undefined != Borders.Bottom.Value ? Borders.Bottom.Value : OldBorders.Bottom.Value );
++			NewBorder.Type    = Borders.Bottom.Type;
+ 			NewBorder.Unifill = ( undefined != Borders.Bottom.Unifill ? Borders.Bottom.Unifill.createDuplicate() : OldBorders.Bottom.Unifill );
+ 		}
+ 
+@@ -12078,6 +12082,7 @@ Paragraph.prototype.Set_Borders = function(Borders)
+ 			NewBorder.Space   = ( undefined != Borders.Left.Space ? Borders.Left.Space : OldBorders.Left.Space );
+ 			NewBorder.Size    = ( undefined != Borders.Left.Size ? Borders.Left.Size : OldBorders.Left.Size  );
+ 			NewBorder.Value   = ( undefined != Borders.Left.Value ? Borders.Left.Value : OldBorders.Left.Value );
++			NewBorder.Type    = Borders.Left.Type;
+ 			NewBorder.Unifill = ( undefined != Borders.Left.Unifill ? Borders.Left.Unifill.createDuplicate() : OldBorders.Left.Unifill );
+ 
+ 		}
+diff --git a/word/Editor/Serialize2.js b/word/Editor/Serialize2.js
+index 179ebe3..697fecb 100644
+--- a/word/Editor/Serialize2.js
++++ b/word/Editor/Serialize2.js
+@@ -3193,7 +3193,7 @@ function Binary_pPrWriter(memory, oNumIdMap, oBinaryHeaderFooterTableWriter, sav
+ 			if(border_None == border.Value){
+ 				this.memory.WriteLong(-1);
+ 			} else {
+-				this.memory.WriteLong(1);
++				this.memory.WriteLong(border.getValue());
+ 			}
+ 		}
+ 	}
+@@ -10194,12 +10194,7 @@ function Binary_pPrReader(doc, oReadResult, stream)
+ 		}
+ 		else if( c_oSerPageBorders.Val === type )
+ 		{
+-			var val = this.stream.GetLongLE();
+-			if (-1 == val || 0 == val) {
+-				Border.Value = border_None;
+-			} else {
+-				Border.Value = border_Single;
+-			}
++			Border.setValue(this.stream.GetLongLE());
+ 		}
+ 		else if( c_oSerPageBorders.ColorTheme === type )
+ 		{
+diff --git a/word/Editor/Styles.js b/word/Editor/Styles.js
+index fdf4e20..f1fc9b8 100644
+--- a/word/Editor/Styles.js
++++ b/word/Editor/Styles.js
+@@ -10443,6 +10443,7 @@ function CDocumentBorder()
+ 	this.Space   = 0;                      // Это значение учитывается всегда, даже когда Value = none (поэтому важно, что по умолчанию 0)
+ 	this.Size    = 0.5 * g_dKoef_pt_to_mm; // Размер учитываем в зависимости от Value
+ 	this.Value   = AscWord.BorderType.none;
++	this.Type    = undefined;              // The style in the file when it is no simple line: double, dotted... Kept for saving
+ }
+ CDocumentBorder.FromObject = function(obj)
+ {
+@@ -10490,6 +10491,8 @@ CDocumentBorder.prototype =
+         else
+             Border.Value = this.Value;
+ 
++        Border.Type = this.Type;
++
+         return Border;
+     },
+ 
+@@ -10515,7 +10518,7 @@ CDocumentBorder.prototype =
+         if ( Math.abs( this.Space - Border.Space ) > 0.001 )
+             return false;
+ 
+-        if ( this.Value != Border.Value )
++        if ( this.Value != Border.Value || this.Type !== Border.Type )
+             return false;
+ 
+         return true;
+@@ -10571,6 +10574,7 @@ CDocumentBorder.prototype =
+         this.Space = Border.Space;
+         this.Size  = Border.Size;
+         this.Value = Border.Value;
++        this.Type  = Border.Type;
+ 
+         if ( undefined != Border.Color )
+             this.Color = new CDocumentColor( Border.Color.r, Border.Color.g, Border.Color.b );
+@@ -10604,7 +10608,7 @@ CDocumentBorder.prototype =
+ 
+         Writer.WriteDouble( this.Size );
+         Writer.WriteLong( this.Space );
+-        Writer.WriteLong( this.Value );
++        Writer.WriteLong( this.getValue() );
+         this.Color.Write_ToBinary( Writer );
+         if(this.Unifill)
+         {
+@@ -10637,6 +10641,8 @@ CDocumentBorder.prototype =
+         this.Size  = Reader.GetDouble();
+         this.Space = Reader.GetLong();
+         this.Value = Reader.GetLong();
++        if (this.Value > AscWord.BorderType.single)
++            this.setValue(this.Value);
+         this.Color.Read_FromBinary( Reader );
+         if(Reader.GetBool())
+         {
+@@ -10689,10 +10695,12 @@ CDocumentBorder.prototype.setValue = function(value)
+ 		this.Value = AscWord.BorderType.none;
+ 	else
+ 		this.Value = AscWord.BorderType.single;
++
++	this.Type = this.IsNone() || AscWord.BorderType.single === value ? undefined : value;
+ };
+ CDocumentBorder.prototype.getValue = function()
+ {
+-	return this.Value;
++	return undefined === this.Type || this.Value !== AscWord.BorderType.single ? this.Value : this.Type;
+ };
+ /**
+  * Получаем рассчитанную толщину линии в зависимости от типа.
+@@ -10723,7 +10731,8 @@ CDocumentBorder.prototype.IsEqual = function(oBorder)
+ 	if (this.IsNone())
+ 		return true;
+ 
+-	return (IsEqualStyleObjects(this.Color, oBorder.Color)
++	return (this.Type === oBorder.Type
++		&& IsEqualStyleObjects(this.Color, oBorder.Color)
+ 		&& IsEqualStyleObjects(this.Unifill, oBorder.Unifill)
+ 		&& this.Space === oBorder.Space
+ 		&& this.Size === oBorder.Size);

@@ -1,0 +1,411 @@
+diff --git a/common/Drawings/GraphicsBase.js b/common/Drawings/GraphicsBase.js
+index 3e84f2c..c28a5bf 100644
+--- a/common/Drawings/GraphicsBase.js
++++ b/common/Drawings/GraphicsBase.js
+@@ -544,8 +544,8 @@
+ 				_y = y - penW / 2;
+ 			}
+ 		}
+-		this._m(x, y);
+-		this._l(r, y);
++		this._m(x, _y);
++		this._l(r, _y);
+ 
+ 		this.ds();
+ 
+@@ -590,6 +590,9 @@
+ 
+ 	CGraphicsBase.prototype.drawVerLine = function(align, x, y, b, penW)
+ 	{
++		if (this.borderType && this.drawBorderInStyle(false, align, x, y, b, penW))
++			return;
++
+ 		this.p_width(1000 * penW);
+ 		this._s();
+ 
+@@ -618,6 +621,9 @@
+ 
+ 	CGraphicsBase.prototype.drawHorLineExt = function(align, y, x, r, penW, leftMW, rightMW)
+ 	{
++		if (this.borderType && this.drawBorderInStyle(true, align, y, x, r, penW, leftMW, rightMW))
++			return;
++
+ 		this.drawHorLine(align, y, x + leftMW, r + rightMW, penW);
+ 	};
+ 
+@@ -908,8 +914,125 @@
+ 	{
+ 	};
+ 	
+-	CGraphicsBase.prototype.SetBorder = function(border)
++	/**
++	 * What a border is made of when it is no simple line, from the top or from the left: width, gap, width...
++	 * @param type {number} one of AscWord.BorderType
++	 * @param size {number} the width in the file, in millimetres
++	 * @returns {?number[]} null for borders of one line
++	 */
++	AscCommon.getBorderLines = function(type, size)
++	{
++		const thin = 0.75 * 25.4 / 72;
++		switch (type)
++		{
++			case 3:  return [size, size, size];                                 // double
++			case 8:  return [size, size, size, size, size];                     // triple
++			case 9:  return [thin, thin, size];                                 // thinThickSmallGap
++			case 10: return [size, thin, thin];                                 // thickThinSmallGap
++			case 11: return [thin, thin, size, thin, thin];                     // thinThickThinSmallGap
++			case 12: return [size / 2, size / 2, size];                         // thinThickMediumGap
++			case 13: return [size, size / 2, size / 2];                         // thickThinMediumGap
++			case 14: return [size / 2, size / 2, size, size / 2, size / 2];     // thinThickThinMediumGap
++			case 15: return [thin, size, 2 * thin];                             // thinThickLargeGap
++			case 16: return [2 * thin, size, thin];                             // thickThinLargeGap
++			case 17: return [thin, size, 2 * thin, size, thin];                 // thinThickThinLargeGap
++		}
++		return null;
++	};
++
++	// Dashes and gaps in widths of the line
++	const borderDashes = {
++		4  : [1, 1],             // dotted
++		5  : [4, 4],             // dashed
++		6  : [6, 3, 1, 3],       // dotDash
++		7  : [6, 3, 1, 3, 1, 3], // dotDotDash
++		20 : [4, 2],             // dashSmallGap
++		21 : [6, 3, 1, 3]        // dashDotStroked
++	};
++
++	/**
++	 * The border that drawHorLineExt and drawVerLine draw from now on, null when what follows is no border
++	 * @param border {?AscWord.CDocumentBorder}
++	 * @param [grow] {number} where several lines go that take more room than one: -1 up or left, 1 down or right, otherwise to both sides
++	 */
++	CGraphicsBase.prototype.SetBorder = function(border, grow)
++	{
++		this.borderType = border && border.Type ? border.Type : 0;
++		this.borderGrow = grow || 0;
++	};
++	/**
++	 * Millimetres in a pixel of the screen, 0 where lines are not put on whole pixels
++	 */
++	CGraphicsBase.prototype.getPixelSize = function()
+ 	{
++		return 0;
++	};
++	/**
++	 * Draws a border that is no simple line
++	 * @param isHor {boolean}
++	 * @param align {number} as in drawHorLine and drawVerLine
++	 * @param at {number} y of a horizontal line, x of a vertical one
++	 * @returns {boolean} false when the border is a simple line and still has to be drawn
++	 */
++	CGraphicsBase.prototype.drawBorderInStyle = function(isHor, align, at, start, end, width, startMW, endMW)
++	{
++		const type = this.borderType;
++		if (!type)
++			return false;
++
++		const pixel = this.getPixelSize();
++		const from  = at - align * width / 2;
++		this.borderType = 0; // the parts are simple lines
++		if (borderDashes[type])
++		{
++			const unit = Math.max(width, pixel) / (pixel || 1); // the canvas counts dashes in pixels
++			this.p_dash(borderDashes[type].map(function(n) { return n * unit; }));
++			isHor ? this.drawHorLineExt(align, at, start, end, width, startMW, endMW) : this.drawVerLine(align, at, start, end, width);
++			this.p_dash(null);
++		}
++		else if (18 === type || 19 === type) // wave, doubleWave
++		{
++			const step = Math.max(25.4 / 72, 2 * pixel);
++			const rows = 19 === type ? [-step, step] : [0];
++			this.p_width(1000 * Math.max(Math.min(width, step / 2), pixel));
++			rows.forEach(function(shift) {
++				this._s();
++				for (let n = 0, count = Math.max(1, Math.round((end - start) / step)); n <= count; ++n)
++				{
++					const along  = start + n * (end - start) / count;
++					const across = from + width / 2 + shift + (n % 2 ? step / 2 : -step / 2);
++					if (0 === n)
++						isHor ? this._m(along, across) : this._m(across, along);
++					else
++						isHor ? this._l(along, across) : this._l(across, along);
++				}
++				this.ds();
++				this._e();
++			}, this);
++		}
++		else
++		{
++			const parts = AscCommon.getBorderLines(type, width);
++			if (!parts)
++			{
++				isHor ? this.drawHorLineExt(align, at, start, end, width, startMW, endMW) : this.drawVerLine(align, at, start, end, width);
++			}
++			else
++			{
++				// Lines and gaps of at least one pixel, or they run into each other
++				const sizes = pixel ? parts.map(function(size) { return Math.max(1, Math.round(size / pixel)) * pixel; }) : parts;
++				let pos = from + (width - sizes.reduce(function(a, b) { return a + b; })) * (1 - this.borderGrow) / 2;
++				if (pixel)
++					pos = (Math.round(pos / pixel) + 0.01) * pixel;
++				sizes.forEach(function(size, n) {
++					if (0 === n % 2)
++						isHor ? this.drawHorLineExt(0, pos, start, end, size, startMW, endMW) : this.drawVerLine(0, pos, start, end, size);
++					pos += size;
++				}, this);
++			}
++		}
++		this.borderType = type;
++		return true;
+ 	};
+ 
+ 	//------------------------------------------------------------export----------------------------------------------------
+diff --git a/word/Drawing/Graphics.js b/word/Drawing/Graphics.js
+index 5b025f5..3a8d643 100644
+--- a/word/Drawing/Graphics.js
++++ b/word/Drawing/Graphics.js
+@@ -2343,8 +2343,16 @@
+ 
+ 		ctx.beginPath();
+ 	};
++	CGraphics.prototype.getPixelSize = function()
++	{
++		return global_MatrixTransformer.IsIdentity2(this.m_oTransform) ? g_dKoef_in_to_mm / this.m_dDpiX : 0;
++	};
++
+ 	CGraphics.prototype.drawVerLine = function(align, x, y, b, penW)
+ 	{
++		if (this.borderType && this.drawBorderInStyle(false, align, x, y, b, penW))
++			return;
++
+ 		var _check_transform = global_MatrixTransformer.IsIdentity2(this.m_oTransform);
+ 		if (!this.m_bIntegerGrid || !_check_transform)
+ 		{
+@@ -2429,6 +2437,9 @@
+ 	// мега крутые функции для таблиц
+ 	CGraphics.prototype.drawHorLineExt = function(align, y, x, r, penW, leftMW, rightMW)
+ 	{
++		if (this.borderType && this.drawBorderInStyle(true, align, y, x, r, penW, leftMW, rightMW))
++			return;
++
+ 		var _check_transform = global_MatrixTransformer.IsIdentity2(this.m_oTransform);
+ 		if (!this.m_bIntegerGrid || !_check_transform)
+ 		{
+diff --git a/word/Editor/Document.js b/word/Editor/Document.js
+index 6cf1522..cb280e9 100644
+--- a/word/Editor/Document.js
++++ b/word/Editor/Document.js
+@@ -5615,6 +5615,35 @@ CDocument.prototype.DrawPageBorders = function(Graphics, oSectPr, nPageIndex)
+ 	var RBorder = oSectPr.Get_Borders_Right();
+ 	var BBorder = oSectPr.Get_Borders_Bottom();
+ 
++	// A frame of several lines is several frames inside each other. The styles say the lines from the top and from the left
++	const all   = [LBorder, TBorder, RBorder, BBorder].filter(function(border) { return border_None !== border.Value; });
++	const sizes = all.map(function(border) { return border.Type ? AscCommon.getBorderLines(border.Type, border.Size) : null; });
++	if (all.length > 0 && sizes.every(function(lines) { return lines && lines.length === sizes[0].length; }))
++	{
++		const fromPage = section_borders_OffsetFromPage === oSectPr.GetBordersOffsetFrom();
++		for (let line = 0; line < sizes[0].length; line += 2)
++		{
++			const part = function(border)
++			{
++				const result = border.Copy();
++				result.Type  = undefined;
++				if (border_None === border.Value)
++					return result;
++				let lines = AscCommon.getBorderLines(border.Type, border.Size);
++				if ((border === RBorder || border === BBorder) === fromPage)
++					lines = lines.reverse(); // from where the distance is measured
++				result.Size  = lines[line];
++				result.Space = border.Space + lines.slice(0, line).reduce(function(a, b) { return a + b; }, 0);
++				return result;
++			};
++			this.private_DrawPageBorders(Graphics, oSectPr, nPageIndex, part(LBorder), part(TBorder), part(RBorder), part(BBorder));
++		}
++		return;
++	}
++	this.private_DrawPageBorders(Graphics, oSectPr, nPageIndex, LBorder, TBorder, RBorder, BBorder);
++};
++CDocument.prototype.private_DrawPageBorders = function(Graphics, oSectPr, nPageIndex, LBorder, TBorder, RBorder, BBorder)
++{
+ 	var W = oSectPr.GetPageWidth();
+ 	var H = oSectPr.GetPageHeight();
+ 
+@@ -5631,6 +5660,7 @@ CDocument.prototype.DrawPageBorders = function(Graphics, oSectPr, nPageIndex)
+ 			var Y1 = ( border_None !== BBorder.Value ? H - BBorder.Space - BBorder.Size / 2 : H );
+ 
+ 			Graphics.p_color(LBorder.Color.r, LBorder.Color.g, LBorder.Color.b, 255);
++			Graphics.SetBorder(LBorder);
+ 			Graphics.drawVerLine(c_oAscLineDrawingRule.Center, X, Y0, Y1, LBorder.Size);
+ 		}
+ 
+@@ -5642,6 +5672,7 @@ CDocument.prototype.DrawPageBorders = function(Graphics, oSectPr, nPageIndex)
+ 			var Y1 = ( border_None !== BBorder.Value ? H - BBorder.Space - BBorder.Size / 2 : H );
+ 
+ 			Graphics.p_color(RBorder.Color.r, RBorder.Color.g, RBorder.Color.b, 255);
++			Graphics.SetBorder(RBorder);
+ 			Graphics.drawVerLine(c_oAscLineDrawingRule.Center, X, Y0, Y1, RBorder.Size);
+ 		}
+ 
+@@ -5653,6 +5684,7 @@ CDocument.prototype.DrawPageBorders = function(Graphics, oSectPr, nPageIndex)
+ 			var X1 = ( border_None !== RBorder.Value ? W - RBorder.Space - RBorder.Size / 2 : W );
+ 
+ 			Graphics.p_color(TBorder.Color.r, TBorder.Color.g, TBorder.Color.b, 255);
++			Graphics.SetBorder(TBorder);
+ 			Graphics.drawHorLineExt(c_oAscLineDrawingRule.Top, Y, X0, X1, TBorder.Size, ( border_None !== LBorder.Value ? -LBorder.Size / 2 : 0 ), ( border_None !== RBorder.Value ? RBorder.Size / 2 : 0 ));
+ 		}
+ 
+@@ -5664,6 +5696,7 @@ CDocument.prototype.DrawPageBorders = function(Graphics, oSectPr, nPageIndex)
+ 			var X1 = ( border_None !== RBorder.Value ? W - RBorder.Space - RBorder.Size / 2 : W );
+ 
+ 			Graphics.p_color(BBorder.Color.r, BBorder.Color.g, BBorder.Color.b, 255);
++			Graphics.SetBorder(BBorder);
+ 			Graphics.drawHorLineExt(c_oAscLineDrawingRule.Bottom, Y, X0, X1, BBorder.Size, ( border_None !== LBorder.Value ? -LBorder.Size / 2 : 0 ), ( border_None !== RBorder.Value ? RBorder.Size / 2 : 0 ));
+ 		}
+ 	}
+@@ -5684,6 +5717,7 @@ CDocument.prototype.DrawPageBorders = function(Graphics, oSectPr, nPageIndex)
+ 			var Y1 = ( border_None !== BBorder.Value ? _Y1 + BBorder.Space + BBorder.Size / 2 : _Y1 );
+ 
+ 			Graphics.p_color(LBorder.Color.r, LBorder.Color.g, LBorder.Color.b, 255);
++			Graphics.SetBorder(LBorder);
+ 			Graphics.drawVerLine(c_oAscLineDrawingRule.Right, X, Y0, Y1, LBorder.Size);
+ 		}
+ 
+@@ -5695,6 +5729,7 @@ CDocument.prototype.DrawPageBorders = function(Graphics, oSectPr, nPageIndex)
+ 			var Y1 = ( border_None !== BBorder.Value ? _Y1 + BBorder.Space + BBorder.Size / 2 : _Y1 );
+ 
+ 			Graphics.p_color(RBorder.Color.r, RBorder.Color.g, RBorder.Color.b, 255);
++			Graphics.SetBorder(RBorder);
+ 			Graphics.drawVerLine(c_oAscLineDrawingRule.Left, X, Y0, Y1, RBorder.Size);
+ 		}
+ 
+@@ -5706,6 +5741,7 @@ CDocument.prototype.DrawPageBorders = function(Graphics, oSectPr, nPageIndex)
+ 			var X1 = ( border_None !== RBorder.Value ? _X1 + RBorder.Space : _X1 );
+ 
+ 			Graphics.p_color(TBorder.Color.r, TBorder.Color.g, TBorder.Color.b, 255);
++			Graphics.SetBorder(TBorder);
+ 			Graphics.drawHorLineExt(c_oAscLineDrawingRule.Bottom, Y, X0, X1, TBorder.Size, ( border_None !== LBorder.Value ? -LBorder.Size : 0 ), ( border_None !== RBorder.Value ? RBorder.Size : 0 ));
+ 		}
+ 
+@@ -5717,10 +5753,13 @@ CDocument.prototype.DrawPageBorders = function(Graphics, oSectPr, nPageIndex)
+ 			var X1 = ( border_None !== RBorder.Value ? _X1 + RBorder.Space : _X1 );
+ 
+ 			Graphics.p_color(BBorder.Color.r, BBorder.Color.g, BBorder.Color.b, 255);
++			Graphics.SetBorder(BBorder);
+ 			Graphics.drawHorLineExt(c_oAscLineDrawingRule.Top, Y, X0, X1, BBorder.Size, ( border_None !== LBorder.Value ? -LBorder.Size : 0 ), ( border_None !== RBorder.Value ? RBorder.Size : 0 ));
+ 		}
+ 	}
+ 
++	Graphics.SetBorder(null);
++
+ 	// TODO: Реализовать:
+ 	//       1. ArtBorders
+ 	//       2. Различные типы обычных границ. Причем, если пересакающиеся границы имеют одинаковый тип и размер,
+diff --git a/word/Editor/Paragraph.js b/word/Editor/Paragraph.js
+index 0d71e0f..864a094 100644
+--- a/word/Editor/Paragraph.js
++++ b/word/Editor/Paragraph.js
+@@ -3077,7 +3077,7 @@ Paragraph.prototype.drawRunHighlight = function(CurPage, pGraphics, Pr, drawStat
+ 			{
+ 				let RGBA = Pr.ParaPr.Brd.Right.Get_Color(this);
+ 				pGraphics.p_color(RGBA.r, RGBA.g, RGBA.b, 255);
+-				pGraphics.SetBorder(Pr.ParaPr.Brd.Right);
++				pGraphics.SetBorder(Pr.ParaPr.Brd.Right, 1);
+ 				pGraphics.drawVerLine(c_oAscLineDrawingRule.Right, x1 + 0.5 + Pr.ParaPr.Brd.Right.Size + Pr.ParaPr.Brd.Right.Space, this.Pages[CurPage].Y + TempTop, this.Pages[CurPage].Y + TempBottom, Pr.ParaPr.Brd.Right.Size);
+ 			}
+ 
+@@ -3085,9 +3085,10 @@ Paragraph.prototype.drawRunHighlight = function(CurPage, pGraphics, Pr, drawStat
+ 			{
+ 				let RGBA = Pr.ParaPr.Brd.Left.Get_Color(this);
+ 				pGraphics.p_color(RGBA.r, RGBA.g, RGBA.b, 255);
+-				pGraphics.SetBorder(Pr.ParaPr.Brd.Left);
++				pGraphics.SetBorder(Pr.ParaPr.Brd.Left, -1);
+ 				pGraphics.drawVerLine(c_oAscLineDrawingRule.Left, x0 - 0.5 - Pr.ParaPr.Brd.Left.Size - Pr.ParaPr.Brd.Left.Space, this.Pages[CurPage].Y + TempTop, this.Pages[CurPage].Y + TempBottom, Pr.ParaPr.Brd.Left.Size);
+ 			}
++			pGraphics.SetBorder(null);
+ 		}
+ 		pGraphics.End_Command();
+ 	}
+@@ -3503,12 +3504,12 @@ Paragraph.prototype.drawPolygons = function(graphics, areas, colors, lineWidth,
+ 		graphics.drawPolygonByRects(areas[i], lineWidth[i], shift);
+ 	}
+ };
+-Paragraph.prototype.drawHorizontalBorder = function(graphics, curLine, border, lineAlign, y, isEmptyPara, X_left, X_right, leftMW, rightMW)
++Paragraph.prototype.drawHorizontalBorder = function(graphics, curLine, border, lineAlign, y, isEmptyPara, X_left, X_right, leftMW, rightMW, grow)
+ {
+ 	let isRtl = this.isRtlDirection();
+ 	let RGBA = border.Get_Color(this);
+ 	graphics.p_color(RGBA.r, RGBA.g, RGBA.b, 255);
+-	graphics.SetBorder(border);
++	graphics.SetBorder(border, grow);
+ 
+ 	graphics.Start_Command(AscFormat.DRAW_COMMAND_LINE, this.Lines[curLine], curLine, AscFormat.CLineStructure_DrawType_Borders);
+ 
+@@ -3535,6 +3536,7 @@ Paragraph.prototype.drawHorizontalBorder = function(graphics, curLine, border, l
+ 			graphics.drawHorLineExt(lineAlign, y, x0, x1, border.Size, lMW, rMW);
+ 	}
+ 
++	graphics.SetBorder(null);
+ 	graphics.End_Command();
+ }
+ Paragraph.prototype.Internal_Draw_6 = function(CurPage, pGraphics, Pr)
+@@ -3638,7 +3640,7 @@ Paragraph.prototype.Internal_Draw_6 = function(CurPage, pGraphics, Pr)
+ 			y += paraPr.Spacing.Before;
+ 
+ 		let startLine = this.Pages[CurPage].StartLine;
+-		this.drawHorizontalBorder(pGraphics, startLine, paraPr.Brd.Top, c_oAscLineDrawingRule.Top, y, bEmpty, X_left, X_right, leftMW, rightMW);
++		this.drawHorizontalBorder(pGraphics, startLine, paraPr.Brd.Top, c_oAscLineDrawingRule.Top, y, bEmpty, X_left, X_right, leftMW, rightMW, -1);
+ 	}
+ 
+ 	if (bDrawBetween)
+@@ -3683,7 +3685,7 @@ Paragraph.prototype.Internal_Draw_6 = function(CurPage, pGraphics, Pr)
+ 		}
+ 
+ 		let endLine = this.Pages[CurPage].EndLine;
+-		this.drawHorizontalBorder(pGraphics, endLine, paraPr.Brd.Bottom, lineAlign, y, bEmpty, X_left, X_right, leftMW, rightMW);
++		this.drawHorizontalBorder(pGraphics, endLine, paraPr.Brd.Bottom, lineAlign, y, bEmpty, X_left, X_right, leftMW, rightMW, 1);
+ 	}
+ };
+ /**
+diff --git a/word/Editor/Styles.js b/word/Editor/Styles.js
+index f1fc9b8..e8bf3c8 100644
+--- a/word/Editor/Styles.js
++++ b/word/Editor/Styles.js
+@@ -10711,7 +10711,8 @@ CDocumentBorder.prototype.GetWidth = function()
+ 	if (border_None === this.Value)
+ 		return 0;
+ 
+-	return this.Size;
++	const lines = this.Type ? AscCommon.getBorderLines(this.Type, this.Size) : null;
++	return lines ? lines.reduce(function(a, b) { return a + b; }) : this.Size;
+ };
+ CDocumentBorder.prototype.SetSimpleColor = function(r, g, b)
+ {
+diff --git a/word/Editor/Table/TableDraw.js b/word/Editor/Table/TableDraw.js
+index d06f2d5..641e2db 100644
+--- a/word/Editor/Table/TableDraw.js
++++ b/word/Editor/Table/TableDraw.js
+@@ -84,6 +84,7 @@ CTable.prototype.Draw = function(CurPage, pGraphics, isDrawContent)
+     // 1. Сначала заливаем таблицу и если есть Spacing, тогда обводим внешнюю рамку таблицы
+     //-------------------------------------------------------------------------------------
+     this.private_DrawTableBackgroundAndOuterBorder(pGraphics, CurPage, Row_start, Row_last);
++	pGraphics.SetBorder && pGraphics.SetBorder(null);
+     //-------------------------------------------------------------------------------------
+     // 2. Рисуем заливку всех ячеек таблицы
+     //-------------------------------------------------------------------------------------
+@@ -94,6 +95,7 @@ CTable.prototype.Draw = function(CurPage, pGraphics, isDrawContent)
+ 			// 3. Рисуем границы всех ячеек таблицы
+ 			//-------------------------------------------------------------------------------------
+ 			this.private_DrawCellsBorders(pGraphics, CurPage, Row_start, Row_last);
++			pGraphics.SetBorder && pGraphics.SetBorder(null);
+ 			//-------------------------------------------------------------------------------------
+ 			// 4. Рисуем содержимое ячеек
+ 			//-------------------------------------------------------------------------------------
+@@ -111,6 +113,7 @@ CTable.prototype.Draw = function(CurPage, pGraphics, isDrawContent)
+ 			// 4. Рисуем границы всех ячеек таблицы
+ 			//-------------------------------------------------------------------------------------
+ 			this.private_DrawCellsBorders(pGraphics, CurPage, Row_start, Row_last);
++			pGraphics.SetBorder && pGraphics.SetBorder(null);
+ 		}
+ 
+     if (pGraphics.EndCheckTableDraw)

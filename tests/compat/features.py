@@ -281,8 +281,6 @@ class Word:
             g, m, c = s.find(W + "pgSz"), s.find(W + "pgMar"), s.find(W + "cols")
             w, h = mm(g.get(W + "w")), mm(g.get(W + "h"))
             out["sections"].append([w, h, "landscape" if w > h else "portrait", [mm(m.get(W + k)) for k in ("top", "right", "bottom", "left")], int(c.get(W + "num", 1)) if c is not None else 1])
-            if s.find(W + "pgBorders") is not None and len(s.find(W + "pgBorders")):
-                out["borders"] = True
         seen, inside = [], lambda tree: [p for p in tree.iter(W + "p") if p not in {q for b in tree.iter(W + "txbxContent") for q in b.iter(W + "p")}]  # noqa: E731
         for s in body.iter(W + "sectPr"):
             for where in ("header", "footer"):
@@ -301,6 +299,11 @@ class Word:
             x = tree.find(W + "documentProtection")
             if x is not None and x.get(W + "enforcement") in ("1", "true"):
                 out["protection"] = x.get(W + "edit")
+        # Kiểu viền khác nét đơn: kép, chấm, gạch, đậm mảnh... Nét đơn thì ứng dụng nào cũng giữ
+        for place, tag in (("trang", "pgBorders"), ("đoạn", "pBdr"), ("bảng", "tblBorders"), ("ô", "tcBorders")):
+            kinds = [e.get(W + "val") for b in body.iter(W + tag) for e in b if e.get(W + "val") not in (None, "none", "nil", "single")]
+            if kinds:
+                out.setdefault("borders", {})[place] = {k: kinds.count(k) for k in sorted(set(kinds))}
         # Bảng
         merged, nested = [], 0
         for t in body.iter(W + "tbl"):
@@ -538,7 +541,8 @@ class Sheets:
         setup, edge, fit = root.find(S + "pageSetup"), root.find(S + "headerFooter"), root.find(f"{S}sheetPr/{S}pageSetUpPr")
         info = {"area": marks.get("Print_Area", "").split("!")[-1], "titles": marks.get("Print_Titles", "").split("!")[-1]}
         if setup is not None:
-            info.update(paper=int(setup.get("paperSize", 1)), turn=setup.get("orientation", "portrait"))
+            # usePrinterDefaults ghi rõ là 1 thì chương trình khác lấy khổ giấy của máy in, bỏ khổ giấy của tài liệu
+            info.update(paper="của máy in" if setup.get("usePrinterDefaults") in ("1", "true") else int(setup.get("paperSize", 1)), turn=setup.get("orientation", "portrait"))
             if fit is not None and fit.get("fitToPage") in ("1", "true"):
                 info["fit"] = [int(setup.get("fitToWidth", 1)), int(setup.get("fitToHeight", 1))]
         if edge is not None:

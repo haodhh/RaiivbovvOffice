@@ -71,11 +71,12 @@ class Cell:
         self.text = "".join(r.text for r in self.runs)
 
 
-def para(*runs, style="", align="", num=None, left=0, right=0, first=0, tabs=(), before=None, after=None, line=None, keep=0, new_page=0, border="", shade="", frame="", level=None, sect=""):
+def para(*runs, style="", align="", num=None, left=0, right=0, first=0, tabs=(), before=None, after=None, line=None, keep=0, new_page=0, border="", shade="", frame="", level=None, sect="", edges=()):
     runs = [as_run(r) for r in runs]
     p = (f'<w:pStyle w:val="{style}"/>' if style else "") + "<w:keepNext/>" * keep + "<w:pageBreakBefore/>" * new_page + frame
     p += f'<w:numPr><w:ilvl w:val="{num[1]}"/><w:numId w:val="{num[0]}"/></w:numPr>' if num else ""
     p += "<w:pBdr>" + "".join(f'<w:{s} w:val="single" w:sz="8" w:space="4" w:color="{border}"/>' for s in ("top", "left", "bottom", "right")) + "</w:pBdr>" if border else ""
+    p += "<w:pBdr>" + "".join(f'<w:{s} w:val="{kind}" w:sz="{size}" w:space="1" w:color="auto"/>' for s, kind, size in edges) + "</w:pBdr>" if edges else ""
     p += f'<w:shd w:val="clear" w:color="auto" w:fill="{shade}"/>' if shade else ""
     p += "<w:tabs>" + "".join(f'<w:tab w:val="{kind}"{f" w:leader={chr(34)}{lead}{chr(34)}" if lead else ""} w:pos="{tw(at)}"/>' for at, kind, lead in tabs) + "</w:tabs>" if tabs else ""
     if before is not None or after is not None or line is not None:
@@ -151,7 +152,9 @@ class Doc:
             tr = '<w:cantSplit/>' + (f'<w:trHeight w:val="{tw(height)}"/>' if height else "") + ("<w:tblHeader/>" if r < head else "")
             out += f"<w:tr><w:trPr>{tr}</w:trPr>{cells}</w:tr>"
             texts.append(line)
-        none = "" if borders else "<w:tblBorders>" + "".join(f'<w:{s} w:val="nil"/>' for s in ("top", "left", "bottom", "right", "insideH", "insideV")) + "</w:tblBorders>"
+        sides = ("top", "left", "bottom", "right", "insideH", "insideV")      # borders: True theo kiểu bảng, False không viền, hoặc (kiểu viền ngoài, kiểu viền trong)
+        kinds = borders if isinstance(borders, tuple) else ("nil", "nil")
+        none = "" if borders is True else "<w:tblBorders>" + "".join(f'<w:{s} w:val="{k}"' + (' w:sz="6" w:space="0" w:color="auto"' if k != "nil" else "") + "/>" for s in sides for k in [kinds[s.startswith("inside")]]) + "</w:tblBorders>"
         xml = (f'<w:tbl><w:tblPr><w:tblStyle w:val="{style}"/>{place}<w:tblW w:w="{tw(sum(widths))}" w:type="dxa"/>{none}<w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr>'
                f'<w:tblGrid>{"".join(f"<w:gridCol w:w={chr(34)}{tw(w)}{chr(34)}/>" for w in widths)}</w:tblGrid>{out}</w:tbl>')
         return xml, texts, joined

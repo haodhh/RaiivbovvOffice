@@ -447,7 +447,7 @@
    ],
    "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
    "sha256": "ed20ec43d9c794ed1e5b9121d95f93514b950dc9c7c3ee73b19a27703b238b83",
-   "answer_sha256": "bcaf37e16af38faecb951e767427e548b137608f25a736a393066d0ca334105d"
+   "answer_sha256": "8535c7d0166c85647d06b8ce7e9166404226332099d4236b36df3e94b0ef3b84"
   },
   {
    "id": "DOCX-29",
@@ -1780,6 +1780,23 @@
    "origin": "real",
    "rights": "",
    "sha256": null
+  },
+  {
+   "set": "extra",
+   "id": "PHU-DOCX-01",
+   "file": "phu-docx-01-kieu-duong-ke.docx",
+   "kind": "docx",
+   "critical": false,
+   "about": "mười kiểu đường kẻ ở đoạn, bảng và khung trang",
+   "origin": "generated",
+   "rights": "AGPL-3.0-only, dữ liệu bịa",
+   "locale": "vi-VN",
+   "fonts": [
+    "Times New Roman"
+   ],
+   "made_by": "tests/compat/corpus, theo cấu trúc của Microsoft Office Word",
+   "sha256": "6f60ccb73967b45ac8d756c93f9c90abd57a9a52a38e489966d0cf30acb6ae2d",
+   "answer_sha256": "3d7663b87b5f59524fa02a36fc046eac4c934220e6e5651d71cf60ff7ac31ea0"
   },
   {
    "set": "extra",
