@@ -379,13 +379,14 @@ class SafeSave(unittest.TestCase):
         image, mount = self.dir / f"{system}.vhd", self.dir / f"o-{system}"
         mount.mkdir()
 
-        def disk(*lines):
+        def disk(*lines, done):
             script = self.dir / "diskpart.txt"
             script.write_text("\n".join(lines) + "\n", encoding="ascii")
             r = subprocess.run(["diskpart", "/s", str(script)], capture_output=True, text=True, errors="replace")
-            self.assertEqual(r.returncode, 0, r.stdout)
-        disk(f'create vdisk file="{image}" maximum={megabytes} type=fixed', f'select vdisk file="{image}"', "attach vdisk", "create partition primary", f"format fs={system} quick", f'assign mount="{mount}"')
-        self.addCleanup(disk, f'select vdisk file="{image}"', "detach vdisk")
+            # diskpart có lần làm xong việc rồi mới tự hỏng lúc thoát
+            self.assertTrue(r.returncode == 0 or done in r.stdout, f"{r.returncode}: {r.stdout}")
+        disk(f'create vdisk file="{image}" maximum={megabytes} type=fixed', f'select vdisk file="{image}"', "attach vdisk", "create partition primary", f"format fs={system} quick", f'assign mount="{mount}"', done="successfully assigned")
+        self.addCleanup(disk, f'select vdisk file="{image}"', "detach vdisk", done="successfully detached")
         return mount
 
     def fill(self, folder, leave):

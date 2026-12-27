@@ -1,6 +1,7 @@
 {
  "btnLogin": "Přihlásit",
  "menuLogout": "Odhlásit",
+ "menuClear": "Vymazat seznam",
  "menuFilePin": "Připnout",
  "menuFileUnpin": "Odepnout",
  "textBrowserLogin": "Pokračujte v přihlášení ve webovém prohlížeči. Toto okno se aktualizuje samo.",

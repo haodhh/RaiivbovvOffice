@@ -12,17 +12,26 @@ const args = process.argv.slice(2), hidden = args.includes('--hidden'), [app, sa
 if (!out) { console.log('node tests/m0/home.mjs <thư mục cài> <thư mục tệp mẫu> <thư mục kết quả> [--hidden]'); process.exit(2); }
 fs.mkdirSync(out, { recursive: true });
 const t = realTools({ app, out, hidden, window: '1366x768' }), names = t.catalog.samples, kept = path.join(out, 'ho-so-cu'), docs = path.join(out, 'Hồ sơ & giấy tờ');
-let bad = 0, running = false, saved = false;
+let bad = 0, running = false, saved = false, home = null;
 const say = (why, what) => { bad += !!why; console.log(`${why ? 'SAI ' : 'ĐẠT '}  ${what}${why ? `: ${why}` : ''}`); };
-const step = async (what, work) => { try { say(await work() || '', what); } catch (e) { say(e.message.split('\n')[0].slice(0, 300), what); } };
+const step = async (what, work) => {
+  try {
+    if (!running || !home) { if (running) await stop(); await start(); home = await homePage(); }              // bước trước hỏng nửa chừng
+    say(await work() || '', what);
+  } catch (e) {
+    say(e.message.split('\n')[0].slice(0, 300), what);
+    home = null;                                            // chưa biết ứng dụng đang ở trạng thái nào: bước sau mở lại từ đầu
+  }
+};
 const until = async (test, ms = 8000) => { for (const end = Date.now() + ms; ; await sleep(150)) { const r = await test().catch(() => null); if (r) return r; if (Date.now() > end) return null; } };
+const HOME_PAGE = 'https://github.com/haodhh/RaiivbovvOffice';         // nơi duy nhất mà mục Trợ giúp dẫn tới
 const LIST = `[...document.querySelectorAll('#box-recent .file-list-body .row:not(.lost)')].map(e => ({ name: e.querySelector('.name').textContent.replace(/\\s+/g, ' ').trim().replace(/ (?=\\.\\w+$)/, ''), pinned: e.classList.contains('pinned'), gone: e.classList.contains('unavail') }))`;
 const at = (home, selector) => home.eval(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
 const row = (home, name) => home.eval(`(() => { const e = [...document.querySelectorAll('#box-recent .file-list-body .row:not(.lost)')].find(e => e.querySelector('.name').textContent.replace(/\\s/g, '') === ${JSON.stringify(name.replace(/\s/g, ''))}); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { id: e.id, at: [r.x + 140, r.y + r.height / 2] }; })()`);
 const pick = async (home, text) => { const p = await until(() => home.eval(`(() => { const e = [...document.querySelectorAll('#pp-menu-files a, #pp-menu-files li')].find(e => e.getClientRects().length && e.textContent.trim() === ${JSON.stringify(text)}); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`)); if (!p) throw new Error(`trong menu không có "${text}"`); await home.click(...p); await sleep(400); };
 const dialogs = async () => (await t.desk().ask({ do: 'dialogs' })).dialogs, answer = text => t.desk().ask({ do: 'answer', text });
 const tabs = async () => (await targets()).filter(x => x.type === 'page' && x.url.includes('doctype')).length;
-const start = async () => { await t.start(); running = true; }, stop = async () => { const c = await t.close(); running = false; return c; };
+const start = async () => { running = true; await t.start(); }, stop = async () => { const c = await t.close(); running = false; return c; };
 const file = (name, kind) => { const f = path.join(docs, name); fs.copyFileSync(path.join(samples, names[kind]), f); return f; };
 const open = async f => { const o = await t.open(f); if (!o.state?.loaded) throw new Error(`không mở được ${path.basename(f)}`); return o; };
 const shut = async id => { const p = await Page.open(id, true); await t.closePage(p); p.close(); };
@@ -35,11 +44,11 @@ try {
   fs.mkdirSync(docs, { recursive: true });
   const three = { 'Báo cáo & kế hoạch.docx': 'docx', "Bảng giá 'mới' 100%.xlsx": 'xlsx', 'Trình bày (bản 2).pptx': 'pptx' }, last = Object.keys(three).at(-1), first = Object.keys(three)[0];
   await start();
-  let home = await homePage();
+  home = await homePage();
   await step('lần đầu mở: đủ bốn ô tạo mới, không mời đăng nhập, không quảng cáo', async () => {
     const s = await home.eval(`({ tiles: ['newDoc', 'newXlsx', 'newPptx', 'newForm'].filter(k => { const e = document.querySelector('[l10n="' + k + '"]'); return e && e.getClientRects().length; }).length, text: document.body.innerText, links: [...document.querySelectorAll('a[href^=http]')].filter(a => a.getClientRects().length).map(a => a.href) })`);
     await home.shot(path.join(out, 'trang-chu.png'));
-    return s.tiles !== 4 ? `chỉ thấy ${s.tiles} ô` : /đăng nhập|đăng ký|nâng cấp|dùng thử|premium|sign in|log in|upgrade/i.test(s.text) ? 'có lời mời đăng nhập hoặc nâng cấp' : s.links.length ? `có liên kết ra ngoài: ${s.links.join(', ')}` : '';
+    return s.tiles !== 4 ? `chỉ thấy ${s.tiles} ô` : /đăng nhập|đăng ký|nâng cấp|dùng thử|premium|sign in|log in|upgrade/i.test(s.text) ? 'có lời mời đăng nhập hoặc nâng cấp' : s.links.some(l => !l.startsWith(HOME_PAGE)) ? `có liên kết ra ngoài: ${s.links.join(', ')}` : '';
   });
   await step('mở ba tệp có tên khó: cả ba vào danh sách, tệp mở sau đứng trước, tên hiện đúng', async () => {
     for (const [name, kind] of Object.entries(three)) await shut((await open(file(name, kind))).id);
@@ -177,6 +186,7 @@ try {
 } catch (e) { say(e.message, 'bài thử'); }
 finally {
   if (running) await t.close().catch(() => {});
+  powershell('stop_app.ps1', ['-Folder', app], 60000);        // còn sót thì tắt hẳn, nếu không hồ sơ cũ không trả lại được
   if (saved) { const r = powershell('fresh_profile.ps1', ['-Folder', kept, '-Restore'], 60000); if (r.status !== 0) say(`hồ sơ cũ đang ở ${kept}: ${r.out || r.err}`, 'trả lại hồ sơ cũ'); }
 }
 console.log(bad ? `${bad} mục SAI` : 'Tất cả đạt');
