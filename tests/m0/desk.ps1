@@ -185,6 +185,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             'answer' { @{ pressed = [bool]@(Get-Dialogs | Where-Object { [Desk]::Press($_.Handle, $c.text) }).Count } }
             'file' { @{ picked = [bool]@(Get-Dialogs | Where-Object { [Desk]::PickFile($_.Handle, $c.file) }).Count } }
             'shot' { @{ saved = [Desk]::Shot([long]$c.handle, $c.file) } }
+            # Hộp thông báo của Windows tự vẽ chữ, nên chỉ đọc được qua đường dành cho trình đọc màn hình. Chỉ dùng trên màn hình đang hiện
+            'read' { Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; $e = [Windows.Automation.AutomationElement]::FromHandle([IntPtr][long]$c.handle); @{ text = @($e.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join "`n" } }
             'size' { $m = @(Get-Main); foreach ($w in $m) { [void][Desk]::Size($w.Handle, [int]$c.w, [int]$c.h) }; @{ sized = $m.Count } }
             'close' { $m = @(Get-Main); foreach ($w in $m) { [void][Desk]::Close($w.Handle) }; @{ asked = $m.Count } }
             'count' { @{ count = @(Get-Ours).Count } }

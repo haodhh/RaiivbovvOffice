@@ -1,0 +1,48 @@
+diff --git a/ChromiumBasedEditors/lib/src/cefview.cpp b/ChromiumBasedEditors/lib/src/cefview.cpp
+index 352c584..531234e 100644
+--- a/ChromiumBasedEditors/lib/src/cefview.cpp
++++ b/ChromiumBasedEditors/lib/src/cefview.cpp
+@@ -3647,13 +3647,9 @@ public:
+ 			int nCount = (int)args->GetSize();
+ 			std::vector<std::wstring>& arFolder = pData->get_Files();
+ 
++			// A file that can't be opened goes along: the window tells which one and why. Left out here, the drop did nothing at all
+ 			for (int i = 0; i < nCount; i++)
+-			{
+-				std::wstring sValue = args->GetString(i).ToWString();
+-				COfficeFileFormatCheckerWrapper oChecker;
+-				if (oChecker.isOfficeFile2(sValue, true))
+-					arFolder.push_back(sValue);
+-			}
++				arFolder.push_back(args->GetString(i).ToWString());
+ 
+ 			NSEditorApi::CAscCefMenuEvent* pEvent = m_pParent->CreateCefEvent(ASC_MENU_EVENT_TYPE_CEF_LOCALFILES_OPEN);
+ 			pEvent->m_pData = pData;
+@@ -6263,6 +6259,12 @@ bool OnDragEnter(CefRefPtr<CefBrowser> browser,
+ 		}
+ 		SEND_MESSAGE_TO_RENDERER_PROCESS(browser, message);
+ 	}
++	else
++	{
++		// A piece of text is dragged in: the files of a drag before, given up or not, are not meant
++		CefRefPtr<CefProcessMessage> message = CefProcessMessage::Create("clear_drop_files");
++		SEND_MESSAGE_TO_RENDERER_PROCESS(browser, message);
++	}
+ 
+ 	// разруливаем на стороне js
+ 	return false;
+diff --git a/ChromiumBasedEditors/lib/src/cefwrapper/client_renderer_wrapper.cpp b/ChromiumBasedEditors/lib/src/cefwrapper/client_renderer_wrapper.cpp
+index d5a6180..4a69528 100644
+--- a/ChromiumBasedEditors/lib/src/cefwrapper/client_renderer_wrapper.cpp
++++ b/ChromiumBasedEditors/lib/src/cefwrapper/client_renderer_wrapper.cpp
+@@ -2284,6 +2284,10 @@ if (main.DisableVersionHistory) main.DisableVersionHistory(); \
+ 				int nCurrent = 0;
+ 				for (std::vector<std::wstring>::iterator i = m_arDropFiles.begin(); i != m_arDropFiles.end(); i++)
+ 					message->GetArgumentList()->SetString(nCurrent++, *i);
++				// Answered. The next drop brings its own files
++				m_arDropFiles.clear();
++				if (0 == nCurrent)
++					return true;
+ 
+ 				SEND_MESSAGE_TO_BROWSER_PROCESS(message);
+ 				return true;

@@ -1,0 +1,38 @@
+diff --git a/win-linux/src/cascapplicationmanagerwrapper.cpp b/win-linux/src/cascapplicationmanagerwrapper.cpp
+index a80c2a2..d5d94be 100644
+--- a/win-linux/src/cascapplicationmanagerwrapper.cpp
++++ b/win-linux/src/cascapplicationmanagerwrapper.cpp
+@@ -776,6 +776,7 @@ bool CAscApplicationManagerWrapper::processCommonEvent(NSEditorApi::CAscCefMenuE
+ //#endif
+             }
+         }
++        break; // the data below is of another kind
+     }
+ 
+     case ASC_MENU_EVENT_TYPE_CEF_LOCALFILE_RECOVEROPEN:
+diff --git a/win-linux/src/windows/cmainwindow.cpp b/win-linux/src/windows/cmainwindow.cpp
+index 89d1979..b16c161 100644
+--- a/win-linux/src/windows/cmainwindow.cpp
++++ b/win-linux/src/windows/cmainwindow.cpp
+@@ -1121,10 +1121,21 @@ void CMainWindow::doOpenLocalFiles(const std::vector<std::wstring> * vec)
+ {
+     if (qApp->activeModalWidget()) return;
+ 
++    // Anything can be dropped from Explorer, a folder too. One message names all that can't be opened, the others open
++    QStringList refused;
+     for (const auto& wstr : (*vec)) {
+         COpenOptions opts = {wstr, etLocalFile};
++        const QFileInfo info(opts.url);
++        if (info.exists() && (!info.isFile() || 0 == CCefViewEditor::GetFileFormat(wstr))) {
++            refused << info.fileName().toHtmlEscaped();
++            continue;
++        }
+         doOpenLocalFile(opts);
+     }
++    if (!refused.isEmpty()) {
++        const QString text = tr("File format not supported.") + "<br>" + QStringList(refused.mid(0, 10)).join("<br>") + (refused.size() > 10 ? "<br>…" : "");
++        QTimer::singleShot(0, this, [=] { CMessage::error(this, text); });
++    }
+ 
+     if (vec->size())
+         Utils::keepLastPath(LOCAL_PATH_OPEN,

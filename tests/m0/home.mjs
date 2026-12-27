@@ -116,19 +116,51 @@ try {
     if (page) { await sleep(3500); await shut(page.id); }
     return !all ? 'danh sách không hiện sau 15 giây' : !page ? 'bấm tệp trên máy mà 8 giây không mở' : opened > 14 ? `${opened.toFixed(0)} giây mới mở được tệp trên máy` : (console.log(`      danh sách hiện sau ${shown.toFixed(1)} giây, tệp trên máy mở sau ${opened.toFixed(1)} giây kể từ lúc chạy ứng dụng`), '');
   });
-  if (hidden) console.log('BỎ    kéo một tệp thả vào trang chủ: cần chuột và màn hình đang hiện');
-  else await step('kéo một tệp thả vào trang chủ thì tệp mở ra', async () => {
-    // Ứng dụng lấy tên tệp từ phép kéo thả của Windows, nên phải kéo bằng chuột thật
-    const f = file('Kéo thả.docx', 'docx'), before = new Set((await targets()).map(x => x.id)), w = (await t.desk().ask({ do: 'windows' })).windows.find(w => !w.owned && w.w > 600);
-    if (!w) return 'không thấy cửa sổ chính';
-    const r = powershell('drag_file.ps1', ['-File', f, '-X', String(w.x + Math.round(w.w * 0.6)), '-Y', String(w.y + Math.round(w.h * 0.55))], 60000), said = (r.out || r.err).trim();
-    if (said !== 'Copy') return `nơi nhận trả lời ${said}`;
-    const page = await until(async () => (await targets()).find(q => !before.has(q.id) && q.type === 'page'), 10000);
-    if (!page) return 'thả vào mà không mở';
-    await sleep(3500);
-    await shut(page.id);
-    return '';
-  });
+  // Ứng dụng lấy tên tệp từ phép kéo thả của Windows, nên phải kéo bằng chuột thật từ một cửa sổ khác, như từ Explorer
+  const list = path.join(out, 'keo.txt'), editors = async () => (await targets()).filter(q => q.type === 'page' && q.url.includes('doctype'));
+  // Kéo rồi chờ. want: tên những tài liệu phải đang mở sau đó, mỗi cái đúng một thẻ. first: về trang chủ trước khi thả
+  const drop = async (files, want, { first = false } = {}) => {
+    const w = (await t.desk().ask({ do: 'windows' })).windows.find(w => !w.owned && w.w > 600);
+    if (!w) throw new Error('không thấy cửa sổ chính');
+    fs.writeFileSync(list, files.join('\n') + '\n');
+    const r = powershell('drag_file.ps1', ['-List', list, '-X', String(w.x + Math.round(w.w * 0.6)), '-Y', String(w.y + Math.round(w.h * 0.55)), ...(first ? ['-FirstX', String(w.x + 40), '-FirstY', String(w.y + 14)] : [])], 60000), said = (r.out || r.err).trim();
+    if (said !== 'Copy') throw new Error(`nơi nhận trả lời ${said}`);
+    const names = async () => { const out = []; for (const q of await editors()) { const p = await Page.open(q.id, true); try { out.push(await p.eval(`!!(window.Asc && Asc.editor && Asc.editor.isDocumentLoadComplete) && Asc.editor.documentTitle`, 'main/index')); } finally { p.close(); } } return out.sort(); };
+    const right = JSON.stringify([...want].sort());
+    await until(async () => JSON.stringify(await names()) === right, 20000);
+    await sleep(1500);                                      // mở thừa một thẻ nữa thì cũng phải thấy
+    const now = await names().catch(e => [e.message]);
+    if (JSON.stringify(now) !== right) throw new Error(`đang mở ${now.map(n => n || 'thẻ chưa nạp xong').join(', ') || 'không gì'}; phải là ${want.join(', ') || 'không gì'}`);
+  };
+  const shutAll = async () => { for (const q of await editors()) await shut(q.id); };
+  const refusal = async name => {                           // lời báo phải nêu tên tệp không mở được
+    const box = await until(async () => (await dialogs())[0], 6000);
+    if (!box) return 'không có lời báo nào';
+    const said = (await t.desk().ask({ do: 'read', handle: box.handle }).catch(e => ({ text: e.message }))).text;
+    await t.desk().ask({ do: 'shot', handle: box.handle, file: path.join(out, 'keo-khong-nhan.png') }).catch(() => {});
+    await answer('OK');
+    await sleep(600);
+    return said.includes(name) ? '' : `lời báo không nêu tên tệp: ${said.replace(/\s+/g, ' ').slice(0, 200)}`;
+  };
+  if (hidden) console.log('BỎ    kéo thả tệp vào trang chủ: cần chuột và màn hình đang hiện');
+  else {
+    const three = async work => { for (let n = 1; n <= 3; n++) { try { const why = await work(n); if (why) throw new Error(why); } catch (e) { await home.shot(path.join(out, `keo-tha-loi-${n}.png`)).catch(() => {}); await shutAll().catch(() => {}); throw new Error(`lần ${n}: ${e.message}`); } } return ''; };
+    fs.mkdirSync(path.join(docs, 'Tháng 12 & ngày Tết'), { recursive: true });
+    const one = file('Kéo thả.docx', 'docx'), deep = path.join(docs, 'Tháng 12 & ngày Tết', "Bảng kê số 5 'mới' 100%.xlsx"), odd = path.join(docs, 'Bản vẽ.xyz');
+    fs.copyFileSync(path.join(samples, names.xlsx), deep);
+    fs.writeFileSync(odd, 'không phải tài liệu');
+    await step('kéo một tệp thả vào trang chủ thì tệp đó mở ra, đúng một lần (ba lần)', () => three(async () => { await drop([one], [path.basename(one)]); await shutAll(); }));
+    await step('kéo tệp ở thư mục con có tên tiếng Việt, dấu nháy và dấu %', () => three(async () => { await drop([deep], [path.basename(deep)]); await shutAll(); }));
+    await step('kéo hai tệp cùng lúc: cả hai mở, mỗi tệp một thẻ', () => three(async () => { await drop([one, deep], [path.basename(one), path.basename(deep)]); await shutAll(); }));
+    await step('đang mở một tài liệu, về trang chủ kéo thêm tệp khác rồi kéo lại chính tệp đang mở: không có thẻ thừa', () => three(async () => {
+      await drop([one], [path.basename(one)]);
+      await drop([deep], [path.basename(one), path.basename(deep)], { first: true });
+      await drop([one], [path.basename(one), path.basename(deep)], { first: true });
+      await shutAll();
+    }));
+    await step('kéo tệp có đuôi không hỗ trợ: không mở, và nói rõ tệp nào', () => three(async () => { await drop([odd], []); return refusal(path.basename(odd)); }));
+    await step('kéo lẫn tệp mở được và tệp không mở được: tệp kia vẫn mở, và nói rõ tệp nào không mở', () => three(async () => { await drop([one, odd], [path.basename(one)]); const why = await refusal(path.basename(odd)); await shutAll(); return why; }));
+  }
   await step('tắt lịch sử trong Thiết lập: tệp mở sau đó không vào danh sách, kể cả sau khi mở lại', async () => {
     await home.click(...await at(home, '.tool-menu a[action="settings"]'));
     await sleep(900);
