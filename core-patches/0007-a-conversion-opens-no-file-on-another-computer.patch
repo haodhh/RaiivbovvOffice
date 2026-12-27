@@ -1,0 +1,204 @@
+diff --git a/DesktopEditor/common/Directory.cpp b/DesktopEditor/common/Directory.cpp
+index 1deef86..5fd5cd7 100644
+--- a/DesktopEditor/common/Directory.cpp
++++ b/DesktopEditor/common/Directory.cpp
+@@ -381,6 +381,9 @@ namespace NSDirectory
+ 	}
+ 	bool Exists(const std::wstring& strDirectory)
+ 	{
++		if (!NSFile::IsAllowedToOpen(strDirectory))
++			return false;
++
+ #if defined(_WIN32) || defined (_WIN64)
+ 		DWORD dwAttrib = ::GetFileAttributesW(strDirectory.c_str());
+ 		return (dwAttrib != INVALID_FILE_ATTRIBUTES && 0 != (dwAttrib & FILE_ATTRIBUTE_DIRECTORY));
+diff --git a/DesktopEditor/common/File.cpp b/DesktopEditor/common/File.cpp
+index b09e955..45a2a6f 100644
+--- a/DesktopEditor/common/File.cpp
++++ b/DesktopEditor/common/File.cpp
+@@ -93,6 +93,7 @@
+ std::wstring g_overrideTmpPath = L"";
+ 
+ #include "File.h"
++#include "OtherComputer.h"
+ 
+ #if defined(_WIN32) || defined(_WIN32_WCE) || defined(_WIN64)
+ #include <wchar.h>
+@@ -1127,8 +1128,27 @@ namespace NSFile
+ 		return (unsigned long)m_lFilePosition;
+ 	}
+ 
++	static std::vector<std::wstring> g_arOwnFiles;
++
++	void OpenNoOtherComputers(const std::vector<std::wstring>& arOwnFiles)
++	{
++		g_arOwnFiles = arOwnFiles;
++	}
++
++	bool IsAllowedToOpen(const std::wstring& sPath)
++	{
++		for (const std::wstring& sOwnFile : g_arOwnFiles)
++			if (!NSSystemPath::IsOnAnotherComputer(sPath, sOwnFile))
++				return true;
++
++		return g_arOwnFiles.empty();
++	}
++
+ 	bool CFileBinary::OpenFile(const std::wstring& sFileName, bool bRewrite)
+ 	{
++		if (!IsAllowedToOpen(sFileName))
++			return false;
++
+ #if defined(_WIN32) || defined(_WIN32_WCE) || defined(_WIN64)
+ 		if ( NULL == (m_pFile = _wfsopen( sFileName.c_str(), bRewrite ? L"rb+" : L"rb", _SH_DENYNO)))
+ 			return false;
+@@ -1178,6 +1198,9 @@ namespace NSFile
+ 
+ 	bool CFileBinary::CreateFileW(const std::wstring& sFileName)
+ 	{
++		if (!IsAllowedToOpen(sFileName))
++			return false;
++
+ #if defined(_WIN32) || defined(_WIN32_WCE) || defined(_WIN64)
+ 		if ( 0 != _wfopen_s(&m_pFile, sFileName.c_str(), L"wb"))
+ 			return false;
+@@ -1437,6 +1460,9 @@ namespace NSFile
+ 	}
+ 	bool CFileBinary::Exists(const std::wstring&  strFileName)
+ 	{
++		if (!IsAllowedToOpen(strFileName))
++			return false;
++
+ #if defined(_WIN32) || defined(_WIN32_WCE) || defined(_WIN64)
+ 		FILE* pFile = NULL;
+ 		if ( NULL == (pFile = _wfsopen( strFileName.c_str(), L"rb", _SH_DENYNO)))
+@@ -1461,6 +1487,9 @@ namespace NSFile
+ 		if (strSrc == strDst)
+ 			return true;
+ 
++		if (!IsAllowedToOpen(strSrc) || !IsAllowedToOpen(strDst))
++			return false;
++
+ #ifdef READ_WRITE_FULL
+ 		BYTE* pFileData = NULL;
+ 		DWORD dwChunkSize = READ_WRITE_FULL_BUFFER_SIZE;
+@@ -1806,6 +1835,9 @@ namespace NSFile
+ 
+ 	FILE* CFileBinary::OpenFileNative(const std::wstring& sFileName, const std::wstring& sMode)
+ 	{
++		if (!IsAllowedToOpen(sFileName))
++			return NULL;
++
+ #if defined(_WIN32) || defined(_WIN32_WCE) || defined(_WIN64)
+ 		FILE* pFile = NULL;
+ 		_wfopen_s(&pFile, sFileName.c_str(), sMode.c_str());
+diff --git a/DesktopEditor/common/File.h b/DesktopEditor/common/File.h
+index 3dc7b66..171808b 100644
+--- a/DesktopEditor/common/File.h
++++ b/DesktopEditor/common/File.h
+@@ -58,6 +58,7 @@
+ #include <string>
+ #include <string.h>
+ #include <stdio.h>
++#include <vector>
+ #include "Base64.h"
+ 
+ #include "../../Common/kernel_config.h"
+@@ -234,6 +235,11 @@ namespace NSFile
+ namespace NSFile
+ {
+ #define NS_FILE_MAX_PATH 32768
++	// Windows sends the user's name and a hash of the password to every computer it opens a file on, and a document can name a
++	// picture on any of them. From this call on, the process opens files on this computer and on those where the given files are.
++	KERNEL_DECL void OpenNoOtherComputers(const std::vector<std::wstring>& arOwnFiles);
++	KERNEL_DECL bool IsAllowedToOpen(const std::wstring& sPath);
++
+ 	KERNEL_DECL std::wstring GetProcessPath();
+ 	KERNEL_DECL std::wstring GetProcessDirectory();
+ 
+diff --git a/DesktopEditor/common/OtherComputer.h b/DesktopEditor/common/OtherComputer.h
+index 8fca96e..1611101 100644
+--- a/DesktopEditor/common/OtherComputer.h
++++ b/DesktopEditor/common/OtherComputer.h
+@@ -11,25 +11,39 @@
+ 
+ namespace NSSystemPath
+ {
+-	// The first name in \\computer\share\file in small letters, empty for a path without a computer
+-	inline std::wstring GetComputer(const std::wstring& wsPath)
++	// The name that begins at nBegin or after the slashes there, in small letters
++	inline std::wstring GetPathName(const std::wstring& wsPath, size_t nBegin)
+ 	{
+-		const wchar_t* const pSlashes = L"/\\";
+-
+-		if (0 != wsPath.find_first_of(pSlashes) || 1 != wsPath.find_first_of(pSlashes, 1))
+-			return std::wstring();
+-
+-		const size_t nBegin = wsPath.find_first_not_of(pSlashes);
++		nBegin = wsPath.find_first_not_of(L"/\\", nBegin);
+ 
+ 		if (std::wstring::npos == nBegin)
+ 			return std::wstring();
+ 
+-		std::wstring wsComputer = wsPath.substr(nBegin, wsPath.find_first_of(pSlashes, nBegin) - nBegin);
++		std::wstring wsName = wsPath.substr(nBegin, wsPath.find_first_of(L"/\\", nBegin) - nBegin);
+ 
+-		for (wchar_t& wChar : wsComputer)
++		for (wchar_t& wChar : wsName)
+ 			wChar = static_cast<wchar_t>(towlower(wChar));
+ 
+-		return wsComputer;
++		return wsName;
++	}
++
++	// The computer in \\computer\share\file, empty for a path on this computer, ? for one that can lead anywhere
++	inline std::wstring GetComputer(const std::wstring& wsPath)
++	{
++		const auto isSlash = [&wsPath](size_t nAt) { return nAt < wsPath.length() && (L'/' == wsPath[nAt] || L'\\' == wsPath[nAt]); };
++
++		// \\?\C:\file is what Windows wants for a long path, \\?\UNC\computer\share is another computer. \\.\ and \??\ do the same
++		if (isSlash(0) && isSlash(3) && ((isSlash(1) && (L'?' == wsPath[2] || L'.' == wsPath[2])) || (L'?' == wsPath[1] && L'?' == wsPath[2])))
++		{
++			const std::wstring wsName = GetPathName(wsPath, 4);
++
++			if (2 == wsName.length() && L':' == wsName[1])
++				return std::wstring();
++
++			return L"unc" == wsName ? GetPathName(wsPath, wsPath.find_first_of(L"/\\", 5)) : L"?";
++		}
++
++		return isSlash(0) && isSlash(1) ? GetPathName(wsPath, 0) : std::wstring();
+ 	}
+ 
+ 	// Whether opening wsPath makes this computer talk to another one than wsOwnDirectory is on. Windows sends the user's name and a
+@@ -39,11 +53,7 @@ namespace NSSystemPath
+ #if defined(_WIN32) || defined(_WIN64)
+ 		const std::wstring wsComputer = GetComputer(wsPath);
+ 
+-		// These forms can lead anywhere
+-		if (L"?" == wsComputer || L"." == wsComputer || 0 == wsPath.compare(0, 4, L"\\?" L"?\\"))
+-			return !IsPathInDirectory(wsOwnDirectory, wsPath);
+-
+-		return !wsComputer.empty() && wsComputer != GetComputer(wsOwnDirectory);
++		return !wsComputer.empty() && (L"?" == wsComputer || wsComputer != GetComputer(wsOwnDirectory));
+ #else
+ 		return false;
+ #endif
+diff --git a/X2tConverter/src/ASCConverters.cpp b/X2tConverter/src/ASCConverters.cpp
+index fb4b956..ab14f05 100644
+--- a/X2tConverter/src/ASCConverters.cpp
++++ b/X2tConverter/src/ASCConverters.cpp
+@@ -1688,6 +1688,13 @@ namespace NExtractTools
+ 		if (!NSProcessEnv::IsPresent(NSProcessEnv::Converter::gc_allowNetworkRequest))
+ 			NSProcessEnv::SetBoolValue(NSProcessEnv::Converter::gc_allowNetworkRequest, false);
+ 
++		// It must not reach for a picture, a template or an object on another computer either
++		std::vector<std::wstring> arOwnFiles = { NSFile::GetProcessDirectory() };
++		for (const std::wstring* pPath : { oInputParams.m_sFileFrom, oInputParams.m_sFileTo, oInputParams.m_sFontDir, oInputParams.m_sAllFontsPath, oInputParams.m_sThemeDir, oInputParams.m_sTempDir })
++			if (nullptr != pPath)
++				arOwnFiles.push_back(*pPath);
++		NSFile::OpenNoOtherComputers(arOwnFiles);
++
+ 		_CP_LOG << L"start/detect conversion" << std::endl;
+ 		TConversionDirection conversion = oInputParams.getConversionDirection();
+ 		
